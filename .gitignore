@@ -218,3 +218,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Mô hình đã huấn luyện (phụ thuộc phiên bản scikit-learn, app tự huấn luyện lại)
+ml_pipeline/models/*.joblib

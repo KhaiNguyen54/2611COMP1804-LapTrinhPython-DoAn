@@ -1,0 +1,70 @@
+{
+  "rows": 13580,
+  "cols": 21,
+  "target": "Price",
+  "kinds": {
+    "numeric": [
+      "Rooms",
+      "Price",
+      "Distance",
+      "Postcode",
+      "Bedroom2",
+      "Bathroom",
+      "Car",
+      "Landsize",
+      "BuildingArea",
+      "YearBuilt",
+      "Lattitude",
+      "Longtitude",
+      "Propertycount"
+    ],
+    "categorical": [
+      "Suburb",
+      "Address",
+      "Type",
+      "Method",
+      "SellerG",
+      "CouncilArea",
+      "Regionname"
+    ],
+    "datetime": [
+      "Date"
+    ]
+  },
+  "missing": {
+    "Car": 62,
+    "BuildingArea": 6450,
+    "YearBuilt": 5375,
+    "CouncilArea": 1369
+  },
+  "duplicates": 0,
+  "date_range": [
+    "2016-01-28",
+    "2017-09-23"
+  ],
+  "leakage_suspects": {
+    "Address": "gần như định danh duy nhất từng căn (13,378/13,580 giá trị) -> loại khỏi mô hình",
+    "Bedroom2": "gần trùng Rooms (nguồn khác) -> dư thừa",
+    "Method/SellerG": "thông tin về quá trình bán, không chắc có tại thời điểm định giá -> cân nhắc"
+  },
+  "invalid_values": {
+    "Landsize==0": 1939,
+    "BuildingArea==0": 17,
+    "YearBuilt<1800": 1,
+    "Bedroom2==0": 16,
+    "Landsize>100000": 1
+  },
+  "traits": {
+    "task": "regression",
+    "size": "medium (13,580)",
+    "has_datetime": true,
+    "has_groups": false,
+    "high_card_categoricals": [
+      "Suburb",
+      "SellerG",
+      "CouncilArea",
+      "Postcode"
+    ],
+    "target_skew": 2.239624312529873
+  }
+}
