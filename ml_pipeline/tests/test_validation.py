@@ -1,0 +1,40 @@
+import datetime as dt
+import math
+
+from validation import normalize_house, validate_house
+from conftest import house
+
+
+def test_hop_le():
+    assert validate_house(house()) == []
+
+
+def test_chuan_hoa_nan_va_chuoi_rong_thanh_none():
+    d = normalize_house(house(bathroom=math.nan, car="", landsize="  ", sale_date="2017-05-20", rooms="3"))
+    assert d["bathroom"] is None and d["car"] is None and d["landsize"] is None
+    assert d["rooms"] == 3 and d["sale_date"] == dt.date(2017, 5, 20)
+
+
+def test_thieu_truong_bat_buoc():
+    errs = validate_house(house(suburb="", price=None, rooms=None))
+    assert len(errs) == 3
+
+
+def test_ngoai_khoang():
+    for bad in ({"rooms": 0}, {"rooms": 21}, {"price": 0}, {"price": -5}, {"bathroom": 11}, {"car": -1},
+                {"year_built": 1700}, {"year_built": 2031}, {"landsize": 0}, {"landsize": 200_000},
+                {"building_area": 20_000}, {"property_type": "x"}, {"sale_date": "không phải ngày"}):
+        assert validate_house(house(**bad)), bad
+
+
+def test_sai_kieu_khong_gay_ngoai_le():
+    assert validate_house(house(rooms="abc", price="xyz", landsize="lớn"))
+
+
+def test_trường_tuy_chon_cho_phep_none():
+    assert validate_house(house(bathroom=None, car=None, landsize=None, building_area=None, year_built=None, address=None)) == []
+
+
+def test_chuoi_qua_dai():
+    assert validate_house(house(address="x" * 121))
+    assert validate_house(house(note="x" * 256))

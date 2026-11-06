@@ -1,0 +1,187 @@
+"""Giao diện Streamlit cho cơ sở dữ liệu: quản lý nhà (thêm/xem/sửa/xóa, tìm kiếm, lọc) và lịch sử dự đoán."""
+import datetime as dt
+
+import pandas as pd
+import streamlit as st
+
+import db
+from validation import PROPERTY_TYPES
+
+HOUSE_COLUMNS = {"house_id": "Mã", "suburb": "Suburb", "property_type": "Loại", "rooms": "Phòng", "bathroom": "Tắm",
+                 "car": "Xe", "landsize": "Đất (m²)", "building_area": "Xây dựng (m²)", "year_built": "Năm xây",
+                 "sale_date": "Ngày bán", "price": "Giá (AUD)", "address": "Địa chỉ", "note": "Ghi chú"}
+PRED_COLUMNS = {"prediction_id": "Mã", "created_at": "Thời điểm", "suburb": "Suburb", "property_type": "Loại",
+                "rooms": "Phòng", "sale_month": "Tháng", "sale_year": "Năm", "predicted_price": "Dự đoán (AUD)",
+                "price_low": "Cận dưới", "price_high": "Cận trên", "actual_price": "Giá thực tế", "model_version": "Mô hình"}
+UNKNOWN = "Không rõ"
+
+
+def db_gate(key: str = "retry") -> bool:
+    """Hiện hướng dẫn nếu chưa dùng được MySQL; trả True khi sẵn sàng. `key` khác nhau cho mỗi nơi gọi."""
+    ok, msg = db.check()
+    if not ok:
+        st.warning(msg + " Xem hướng dẫn trong docs/03_CoSoDuLieu.md.")
+        if st.button("Thử kết nối lại", key=key):
+            st.rerun()
+    return ok
+
+
+def _frame(rows, mapping) -> pd.DataFrame:
+    return pd.DataFrame(rows).reindex(columns=list(mapping)).rename(columns=mapping)
+
+
+def _opt_choice(label, d, key, upto, container):
+    cur = d.get(key)
+    opts = [UNKNOWN] + list(range(0 if key == "car" else 1, upto + 1))
+    idx = opts.index(cur) if cur in opts else 0
+    v = container.selectbox(label, opts, index=idx)
+    return None if v == UNKNOWN else int(v)
+
+
+def _opt_number(label, d, key, container, **kw):
+    v = container.number_input(label + " (0 = không rõ)", min_value=0, value=int(d.get(key) or 0), **kw)
+    return None if v == 0 else v
+
+
+def house_fields(suburbs: list, d: dict) -> dict:
+    """Các ô nhập của một căn nhà (dùng trong st.form). Trả về dict giá trị."""
+    c1, c2, c3 = st.columns(3)
+    sub_idx = suburbs.index(d["suburb"]) if d.get("suburb") in suburbs else 0
+    suburb = c1.selectbox("Suburb", suburbs, index=sub_idx)
+    types = list(PROPERTY_TYPES)
+    ptype = c2.selectbox("Loại nhà", types, index=types.index(d.get("property_type", "h")), format_func=PROPERTY_TYPES.get)
+    rooms = c3.number_input("Số phòng", 1, 20, int(d.get("rooms") or 3))
+    c4, c5, c6 = st.columns(3)
+    bathroom = _opt_choice("Phòng tắm", d, "bathroom", 10, c4)
+    car = _opt_choice("Chỗ đậu xe", d, "car", 20, c5)
+    year = _opt_number("Năm xây", d, "year_built", c6, max_value=2030, step=1)
+    c7, c8 = st.columns(2)
+    land = _opt_number("Đất (m²)", d, "landsize", c7, max_value=100_000, step=10)
+    bld = _opt_number("Xây dựng (m²)", d, "building_area", c8, max_value=10_000, step=5)
+    c9, c10 = st.columns(2)
+    sale_date = c9.date_input("Ngày bán", d.get("sale_date") or dt.date.today())
+    price = c10.number_input("Giá bán (AUD)", 0, 100_000_000, int(d.get("price") or 0), step=10_000)
+    address = st.text_input("Địa chỉ (tùy chọn)", d.get("address") or "", max_chars=120)
+    note = st.text_input("Ghi chú (tùy chọn)", d.get("note") or "", max_chars=255)
+    return {"suburb": suburb, "property_type": ptype, "rooms": rooms, "bathroom": bathroom, "car": car,
+            "landsize": land, "building_area": bld, "year_built": year, "sale_date": sale_date,
+            "price": price, "address": address, "note": note}
+
+
+# ------------------------------------------------------------------ quản lý nhà
+def render_houses():
+    st.subheader("Quản lý dữ liệu nhà")
+    if not db_gate("retry_houses"):
+        return
+    suburbs = [s["suburb"] for s in db.list_suburbs()]
+    mode = st.radio("Thao tác", ["Danh sách / tìm kiếm", "Thêm", "Sửa / Xóa"], horizontal=True, key="house_mode")
+    if mode == "Danh sách / tìm kiếm":
+        _house_list(suburbs)
+    elif mode == "Thêm":
+        _house_add(suburbs)
+    else:
+        _house_edit(suburbs)
+
+
+def _house_list(suburbs):
+    stats = db.house_stats()
+    with st.expander("Bộ lọc", expanded=True):
+        c1, c2 = st.columns(2)
+        sel_sub = c1.multiselect("Suburb", suburbs)
+        sel_type = c2.multiselect("Loại nhà", list(PROPERTY_TYPES), format_func=PROPERTY_TYPES.get)
+        c3, c4 = st.columns(2)
+        pmin = c3.number_input("Giá từ (AUD)", 0, 100_000_000, 0, step=50_000)
+        pmax = c4.number_input("Giá đến (AUD, 0 = không giới hạn)", 0, 100_000_000, 0, step=50_000)
+        c5, c6 = st.columns(2)
+        rooms = c5.slider("Số phòng", 1, 20, (1, 20))
+        dr = c6.date_input("Ngày bán", value=(), help="Chọn ngày bắt đầu và kết thúc; để trống nếu không lọc.")
+        kw = st.text_input("Tìm theo từ khóa (địa chỉ, ghi chú, suburb)")
+        c7, c8 = st.columns(2)
+        order = c7.selectbox("Sắp xếp", list(db.ORDERS))
+        size = c8.selectbox("Số dòng mỗi trang", [10, 20, 50, 100], index=1)
+    filters = {"suburbs": sel_sub, "types": sel_type, "price_min": pmin or None, "price_max": pmax or None,
+               "rooms_min": rooms[0] if rooms[0] > 1 else None, "rooms_max": rooms[1] if rooms[1] < 20 else None,
+               "keyword": kw}
+    if isinstance(dr, (tuple, list)) and len(dr) == 2:
+        filters["date_from"], filters["date_to"] = dr
+    _, total = db.search_houses(filters, order, 1, 1)
+    pages = max((total + size - 1) // size, 1)
+    page = st.number_input("Trang", 1, pages, 1)
+    rows, total = db.search_houses(filters, order, page, size)
+    st.caption(f"{total:,} nhà khớp bộ lọc (tổng {stats['n']:,}). Trang {page}/{pages}.")
+    if rows:
+        st.dataframe(_frame(rows, HOUSE_COLUMNS), hide_index=True)
+    else:
+        st.info("Không có nhà nào khớp bộ lọc.")
+
+
+def _house_add(suburbs):
+    with st.form("form_add_house", clear_on_submit=False):
+        data = house_fields(suburbs, {})
+        if st.form_submit_button("Thêm nhà"):
+            try:
+                new_id = db.add_house(data)
+                st.success(f"Đã thêm nhà mã {new_id}.")
+            except ValueError as e:
+                st.error(str(e))
+            except db.DBError as e:
+                st.error(f"Lỗi CSDL: {e}")
+
+
+def _house_edit(suburbs):
+    stats = db.house_stats()
+    hid = int(st.number_input("Mã nhà cần sửa/xóa", 1, 2_000_000_000, 1, step=1))
+    house = db.get_house(hid)
+    if not house:
+        st.info(f"Không có nhà mã {hid} (tổng {stats['n']:,} nhà). Xem mã ở tab Danh sách.")
+        return
+    with st.form(f"form_edit_house_{hid}"):
+        data = house_fields(suburbs, house)
+        if st.form_submit_button("Cập nhật"):
+            try:
+                st.success("Đã cập nhật.") if db.update_house(hid, data) else st.warning("Không có bản ghi nào thay đổi.")
+            except ValueError as e:
+                st.error(str(e))
+            except db.DBError as e:
+                st.error(f"Lỗi CSDL: {e}")
+    st.divider()
+    confirm = st.checkbox(f"Tôi xác nhận xóa nhà mã {hid}", key=f"confirm_del_{hid}")
+    if st.button("Xóa nhà", disabled=not confirm, key=f"del_{hid}"):
+        try:
+            st.success("Đã xóa.") if db.delete_house(hid) else st.warning("Nhà này không còn tồn tại.")
+        except db.DBError as e:
+            st.error(f"Lỗi CSDL: {e}")
+
+
+# ------------------------------------------------------------------ lịch sử dự đoán
+def render_history():
+    st.subheader("Lịch sử dự đoán")
+    if not db_gate("retry_history"):
+        return
+    suburbs = [s["suburb"] for s in db.list_suburbs()]
+    c1, c2 = st.columns(2)
+    flt = c1.selectbox("Lọc theo suburb", [""] + suburbs, format_func=lambda s: s or "Tất cả")
+    size = c2.selectbox("Số dòng mỗi trang", [10, 20, 50], index=1, key="hist_size")
+    _, total = db.list_predictions(flt or None, 1, 1)
+    pages = max((total + size - 1) // size, 1)
+    page = st.number_input("Trang", 1, pages, 1, key="hist_page")
+    rows, total = db.list_predictions(flt or None, page, size)
+    st.caption(f"{total:,} lượt dự đoán. Trang {page}/{pages}.")
+    if not rows:
+        st.info("Chưa có lượt dự đoán nào. Hãy dự đoán ở tab Dự đoán rồi bấm Lưu.")
+        return
+    st.dataframe(_frame(rows, PRED_COLUMNS), hide_index=True)
+    st.markdown("**Cập nhật giá thực tế hoặc xóa một lượt**")
+    pid = int(st.number_input("Mã lượt dự đoán", 1, 2_000_000_000, int(rows[0]["prediction_id"]), step=1, key="hist_id"))
+    a, b = st.columns(2)
+    with a.form("form_actual"):
+        actual = st.number_input("Giá thực tế (AUD, 0 = xóa giá)", 0, 100_000_000, 0, step=10_000)
+        if st.form_submit_button("Lưu giá thực tế"):
+            try:
+                ok = db.set_actual_price(pid, actual or None)
+                st.success("Đã cập nhật.") if ok else st.warning(f"Không có lượt mã {pid}.")
+            except (ValueError, db.DBError) as e:
+                st.error(str(e))
+    confirm = b.checkbox(f"Tôi xác nhận xóa lượt mã {pid}", key=f"confirm_delp_{pid}")
+    if b.button("Xóa lượt dự đoán", disabled=not confirm, key=f"delp_{pid}"):
+        st.success("Đã xóa.") if db.delete_prediction(pid) else st.warning(f"Không có lượt mã {pid}.")

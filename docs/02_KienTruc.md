@@ -1,0 +1,44 @@
+# Kiến trúc tổng quan
+
+Ứng dụng Streamlit duy nhất, gồm bốn lớp: dữ liệu, xử lý, mô hình, giao diện, và một CSDL MySQL.
+
+```mermaid
+flowchart LR
+    CSV[data/melb_data.csv] --> CLEAN[features.clean / engineer]
+    CLEAN --> SPLIT[Chia theo thời gian<br/>train · val · test]
+    SPLIT --> PRE[Tiền xử lý<br/>fit chỉ trên train]
+    PRE --> MODEL[HistGradientBoosting<br/>train_model.py]
+    MODEL --> PRED[predictor.py]
+    CLEAN --> AN[analysis.py]
+    CLEAN --> SEED[init_db.py]
+    SEED --> DB[(MySQL<br/>suburbs · houses · predictions)]
+    PRED --> UI[app.py · Streamlit]
+    AN --> UI
+    DB <--> UI
+```
+
+## Thành phần (thư mục `ml_pipeline/`)
+| Tệp | Vai trò |
+|---|---|
+| `features.py` | Làm sạch, tạo biến, bộ tiền xử lý. Dùng chung cho huấn luyện và giao diện nên hai phía không lệch nhau |
+| `01_eda.py` … `05_final_test.py`, `03_model.py` | Các bước pipeline ML (notebook marimo), nhật ký ở `PIPELINE.md` |
+| `train_model.py` | Huấn luyện lại mô hình cuối tại máy (chỉ dùng tập train) |
+| `predictor.py` | Nạp mô hình, dựng dòng đầu vào, dự đoán và khoảng sai số 80% |
+| `analysis.py` | Thống kê (`groupby`), nhận xét tính từ dữ liệu, 6 biểu đồ |
+| `validation.py` | Kiểm tra và chuẩn hóa dữ liệu nhà, ngưỡng khớp ràng buộc CSDL |
+| `db.py`, `sql/schema.sql`, `init_db.py` | Lớp MySQL, lược đồ, tạo và nạp CSDL |
+| `app.py`, `ui_manage.py` | Giao diện: 5 tab (Dự đoán, Phân tích dữ liệu, Quản lý nhà, Lịch sử dự đoán, Về mô hình) |
+| `tests/` | Kiểm thử `pytest` (xử lý dữ liệu, CSDL thật, mô hình, giao diện) |
+
+## Luồng dữ liệu của ứng dụng
+1. Người dùng nhập thông tin nhà ở tab **Dự đoán**; `predictor.py` dựng đầu vào và trả giá dự đoán cùng khoảng 80%.
+2. Bấm **Lưu vào lịch sử** để ghi vào bảng `predictions`.
+3. Tab **Quản lý nhà** thêm, xem, sửa, xóa, tìm kiếm, lọc trên bảng `houses`; tab **Lịch sử dự đoán** xem, cập nhật giá thực tế, xóa.
+4. Tab **Phân tích dữ liệu** đọc dữ liệu đã làm sạch và hiển thị thống kê, biểu đồ, nhận xét.
+
+Khi chưa kết nối được MySQL, các tab dự đoán, phân tích và thông tin mô hình vẫn dùng được; hai tab CSDL hiện hướng dẫn kết nối.
+
+## Quyết định thiết kế
+- Mô hình huấn luyện trên log(giá), chia dữ liệu theo thời gian, tập test chỉ chạy một lần (chi tiết ở `ml_pipeline/PIPELINE.md`).
+- Không lưu file mô hình `.joblib` trong Git vì phụ thuộc phiên bản scikit-learn; ứng dụng tự huấn luyện lại ở lần chạy đầu.
+- Mọi truy vấn dùng tham số; tên cột sắp xếp lấy từ danh sách cố định; mật khẩu chỉ đọc từ biến môi trường hoặc `.env`.
