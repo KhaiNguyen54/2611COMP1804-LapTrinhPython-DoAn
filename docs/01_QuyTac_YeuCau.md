@@ -55,7 +55,8 @@ Tiêu chí đạt:
 **Quy tắc:** ứng dụng phải kết nối và lưu trữ dữ liệu trong một CSDL, có đủ thao tác cơ bản.
 
 Tiêu chí đạt:
-- Dùng một hệ CSDL quan hệ (SQLite mặc định nếu giảng viên không yêu cầu khác); tệp tạo CSDL có trong repo và chạy lặp lại không lỗi.
+- Dùng **MySQL** (yêu cầu của môn học); script tạo CSDL có trong repo và chạy lặp lại không lỗi.
+- Thông tin kết nối (máy chủ, tài khoản, mật khẩu) đọc từ biến môi trường hoặc tệp cấu hình không đưa lên repo; repo chỉ có tệp mẫu.
 - Thêm, xem, sửa, xóa được bản ghi trên giao diện.
 - Tìm kiếm và lọc được theo ít nhất các điều kiện chính (suburb, loại nhà, khoảng giá, thời gian).
 - Có ràng buộc dữ liệu (khóa chính, kiểu, NOT NULL, UNIQUE khi cần) và ca kiểm thử khóa các lỗi đã gặp.
