@@ -1,0 +1,77 @@
+-- Lược đồ MySQL cho ứng dụng dự đoán giá nhà Melbourne.
+-- Chạy lặp lại an toàn (CREATE TABLE IF NOT EXISTS). Mỗi câu lệnh kết thúc bằng dấu chấm phẩy ở cuối dòng.
+
+CREATE TABLE IF NOT EXISTS suburbs (
+    suburb          VARCHAR(60)  NOT NULL,
+    council_area    VARCHAR(60)  NOT NULL,
+    region_name     VARCHAR(60)  NOT NULL,
+    distance        DOUBLE       NOT NULL,
+    latitude        DOUBLE       NOT NULL,
+    longitude       DOUBLE       NOT NULL,
+    property_count  INT          NOT NULL,
+    PRIMARY KEY (suburb),
+    CONSTRAINT chk_suburb_distance CHECK (distance >= 0),
+    CONSTRAINT chk_suburb_propcount CHECK (property_count >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS houses (
+    house_id        INT          NOT NULL AUTO_INCREMENT,
+    suburb          VARCHAR(60)  NOT NULL,
+    property_type   CHAR(1)      NOT NULL,
+    rooms           TINYINT UNSIGNED NOT NULL,
+    bathroom        TINYINT UNSIGNED NULL,
+    car             TINYINT UNSIGNED NULL,
+    landsize        DOUBLE       NULL,
+    building_area   DOUBLE       NULL,
+    year_built      SMALLINT UNSIGNED NULL,
+    sale_date       DATE         NOT NULL,
+    price           BIGINT UNSIGNED NOT NULL,
+    address         VARCHAR(120) NULL,
+    note            VARCHAR(255) NULL,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (house_id),
+    KEY idx_houses_suburb (suburb),
+    KEY idx_houses_type_price (property_type, price),
+    KEY idx_houses_sale_date (sale_date),
+    KEY idx_houses_price (price),
+    CONSTRAINT fk_houses_suburb FOREIGN KEY (suburb) REFERENCES suburbs (suburb) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT chk_houses_type CHECK (property_type IN ('h', 't', 'u')),
+    CONSTRAINT chk_houses_rooms CHECK (rooms BETWEEN 1 AND 20),
+    CONSTRAINT chk_houses_bathroom CHECK (bathroom IS NULL OR bathroom BETWEEN 1 AND 10),
+    CONSTRAINT chk_houses_car CHECK (car IS NULL OR car BETWEEN 0 AND 20),
+    CONSTRAINT chk_houses_landsize CHECK (landsize IS NULL OR (landsize > 0 AND landsize <= 100000)),
+    CONSTRAINT chk_houses_building CHECK (building_area IS NULL OR (building_area > 0 AND building_area <= 10000)),
+    CONSTRAINT chk_houses_year CHECK (year_built IS NULL OR year_built BETWEEN 1800 AND 2030),
+    CONSTRAINT chk_houses_price CHECK (price > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS predictions (
+    prediction_id   INT          NOT NULL AUTO_INCREMENT,
+    house_id        INT          NULL,
+    suburb          VARCHAR(60)  NOT NULL,
+    property_type   CHAR(1)      NOT NULL,
+    rooms           TINYINT UNSIGNED NOT NULL,
+    bathroom        TINYINT UNSIGNED NULL,
+    car             TINYINT UNSIGNED NULL,
+    distance        DOUBLE       NOT NULL,
+    landsize        DOUBLE       NULL,
+    building_area   DOUBLE       NULL,
+    year_built      SMALLINT UNSIGNED NULL,
+    sale_month      TINYINT UNSIGNED NOT NULL,
+    sale_year       SMALLINT UNSIGNED NOT NULL,
+    predicted_price BIGINT UNSIGNED NOT NULL,
+    price_low       BIGINT UNSIGNED NOT NULL,
+    price_high      BIGINT UNSIGNED NOT NULL,
+    actual_price    BIGINT UNSIGNED NULL,
+    model_version   VARCHAR(40)  NOT NULL,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (prediction_id),
+    KEY idx_pred_suburb (suburb),
+    KEY idx_pred_created (created_at),
+    CONSTRAINT fk_pred_house FOREIGN KEY (house_id) REFERENCES houses (house_id) ON DELETE SET NULL,
+    CONSTRAINT fk_pred_suburb FOREIGN KEY (suburb) REFERENCES suburbs (suburb) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT chk_pred_type CHECK (property_type IN ('h', 't', 'u')),
+    CONSTRAINT chk_pred_month CHECK (sale_month BETWEEN 1 AND 12),
+    CONSTRAINT chk_pred_price CHECK (predicted_price > 0 AND price_low <= predicted_price AND predicted_price <= price_high),
+    CONSTRAINT chk_pred_actual CHECK (actual_price IS NULL OR actual_price > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
