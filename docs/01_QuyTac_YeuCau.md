@@ -1,0 +1,85 @@
+# Bộ quy tắc và tiêu chí nghiệm thu
+
+Đề tài 8: **Ứng dụng dự đoán giá bằng Machine Learning** (dữ liệu nhà đất, mô hình hồi quy).
+Kết quả cần đạt: tiền xử lý dữ liệu, huấn luyện mô hình, đánh giá sai số, giao diện nhập dữ liệu và hiển thị kết quả dự đoán.
+
+Tài liệu này là chuẩn để đối chiếu trước mỗi lần nộp. Mỗi quy tắc có **tiêu chí đạt** kiểm tra được.
+
+## 1. Dữ liệu
+**Quy tắc:** dùng dữ liệu thực tế (file, API, web scraping hoặc Open Data) và mô tả rõ nguồn.
+
+Tiêu chí đạt:
+- README và notebook có mục "Nguồn dữ liệu": tên bộ dữ liệu, nơi lấy, giấy phép, ngày tải, cách thu thập, số bản ghi và số thuộc tính, ý nghĩa từng cột chính.
+- Dữ liệu thô giữ nguyên trong `data/`, không sửa tay. Mọi biến đổi đều qua mã.
+- Quy mô tối thiểu khoảng 500 bản ghi và 5 thuộc tính.
+
+## 2. Xử lý dữ liệu
+**Quy tắc:** dùng thư viện Python phù hợp (NumPy, Pandas, scikit-learn) để làm sạch, biến đổi, tổng hợp.
+
+Tiêu chí đạt:
+- Có bước kiểm tra kiểu dữ liệu, dữ liệu thiếu, trùng lặp, giá trị lỗi, kèm số liệu.
+- Mỗi quy tắc làm sạch ghi rõ số dòng bị ảnh hưởng, không xóa dòng khi chưa nêu lý do.
+- Dùng `groupby`, lọc, sắp xếp hoặc tổng hợp.
+- Phần tiền xử lý dùng chung giữa huấn luyện và giao diện (một nguồn duy nhất, `features.py`) để hai phía không lệch nhau.
+- Thống kê dùng để điền, chuẩn hóa, mã hóa chỉ học từ tập train.
+
+## 3. Phân tích và trực quan hóa
+**Quy tắc:** có thống kê, chỉ số và biểu đồ giúp người dùng hiểu dữ liệu.
+
+Tiêu chí đạt:
+- Ít nhất 5 phép phân tích/thống kê, 4 biểu đồ thuộc ít nhất 3 dạng khác nhau, 3 nhận xét có ý nghĩa rút ra từ dữ liệu, mỗi nhận xét dẫn số liệu cụ thể.
+- Biểu đồ có tiêu đề, nhãn trục, đơn vị.
+- Phần phân tích hiển thị được trong ứng dụng (không chỉ nằm trong notebook).
+- Notebook theo luồng: Dataset → Data Cleaning → Analysis → Visualization → Conclusions.
+
+## 4. Mô hình Machine Learning (theo đề tài 8)
+**Quy tắc:** làm đủ chuỗi tiền xử lý, huấn luyện, đánh giá sai số, dự đoán, và báo cáo trung thực.
+
+Tiêu chí đạt:
+- Chia dữ liệu trước khi học thống kê; dữ liệu có thời gian thì chia theo thời gian.
+- Có baseline để so sánh; mô hình được chọn dựa trên validation.
+- Tập test chỉ chạy một lần ở cuối, báo cáo cả khi kết quả không đẹp.
+- Báo cáo sai số bằng đơn vị gốc (MAE, MAPE, RMSE, R²) và nêu phân khúc mô hình yếu.
+- Mô hình không phụ thuộc file nhị phân gắn với phiên bản thư viện: có `train_model.py` huấn luyện lại tại máy.
+- Nhật ký các bước và quyết định lưu trong `ml_pipeline/PIPELINE.md`.
+
+## 5. Giao diện
+**Quy tắc:** ứng dụng web tương tác bằng Streamlit.
+
+Tiêu chí đạt:
+- Có form nhập dữ liệu, nút/kết quả hiển thị dự đoán rõ ràng, kèm khoảng sai số và cảnh báo khi dự đoán kém chắc chắn.
+- Kiểm tra đầu vào, báo lỗi dễ hiểu, không để ứng dụng sập khi nhập giá trị bất thường.
+- Chạy được bằng một lệnh: `streamlit run app.py`.
+
+## 6. Cơ sở dữ liệu
+**Quy tắc:** ứng dụng phải kết nối và lưu trữ dữ liệu trong một CSDL, có đủ thao tác cơ bản.
+
+Tiêu chí đạt:
+- Dùng một hệ CSDL quan hệ (SQLite mặc định nếu giảng viên không yêu cầu khác); tệp tạo CSDL có trong repo và chạy lặp lại không lỗi.
+- Thêm, xem, sửa, xóa được bản ghi trên giao diện.
+- Tìm kiếm và lọc được theo ít nhất các điều kiện chính (suburb, loại nhà, khoảng giá, thời gian).
+- Có ràng buộc dữ liệu (khóa chính, kiểu, NOT NULL, UNIQUE khi cần) và ca kiểm thử khóa các lỗi đã gặp.
+- Truy vấn dùng tham số, không ghép chuỗi SQL từ dữ liệu người dùng.
+
+## 7. Tích hợp
+**Quy tắc:** giao diện, xử lý dữ liệu, mô hình và CSDL là một ứng dụng thống nhất, hoạt động ổn định.
+
+Tiêu chí đạt:
+- Một luồng chạy xuyên suốt: nhập liệu → xử lý → dự đoán → lưu CSDL → xem/lọc/sửa/xóa lại.
+- Cài và chạy từ máy sạch chỉ bằng `requirements.txt` và README; không cần thao tác thủ công ẩn.
+- Có kiểm thử cho phần xử lý, mô hình và CSDL; chạy kiểm thử trước khi push.
+
+## 8. Khuyến khích (làm thêm khi dư thời gian)
+- Lấy dữ liệu trực tuyến/thời gian thực qua API hoặc Web Scraping.
+- Triển khai ứng dụng lên Internet (ví dụ Streamlit Community Cloud).
+- Tiêu chí: có hướng dẫn truy cập và không lộ khóa/mật khẩu trong repo.
+
+## 9. Tiêu chí đánh giá chính (đề cương)
+Thu thập và tổ chức dữ liệu · Xử lý dữ liệu bằng thư viện Python · Phân tích và trực quan hóa · Giao diện người dùng · Cơ sở dữ liệu · Mức độ hoàn thiện của ứng dụng.
+
+## 10. Làm việc nhóm với Git, kiểm thử, báo cáo
+- Mỗi commit một dòng nội dung ngắn, không thân commit, không thông tin phiên làm việc.
+- Chạy kiểm thử và tóm tắt kết quả trước khi push `main`; đẩy nhánh làm việc để kiểm trước, `main` chỉ gộp khi đã xem tóm tắt.
+- Đổi hành vi thì cập nhật cùng lúc mã, kiểm thử, README, docs và báo cáo; rà lại số liệu cũ.
+- Không dùng ảnh chụp màn hình giả; chưa có ảnh thì để khung giữ chỗ.
+- Sau mỗi công việc phải có tóm tắt: đã làm gì, kết quả kiểm thử, còn gì chưa làm.

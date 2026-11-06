@@ -23,3 +23,5 @@ Notebook nộp bài: `ml_pipeline/Housing_Price_Analysis.ipynb`. Nhật ký các
 
 ## Lưu ý về phiên bản thư viện
 Gói không kèm file mô hình đã huấn luyện (`best_pipeline.joblib`) vì file này chỉ đọc được bằng đúng phiên bản scikit-learn đã tạo ra nó. Lần đầu chạy `streamlit run app.py`, app tự huấn luyện lại mô hình (khoảng vài chục giây) rồi lưu lại để các lần sau mở nhanh. Có thể chạy trước bằng `python train_model.py`. Nếu gặp lỗi khác về phiên bản: `pip install -U scikit-learn`.
+
+Bộ quy tắc và tiêu chí nghiệm thu: [docs/01_QuyTac_YeuCau.md](docs/01_QuyTac_YeuCau.md).
