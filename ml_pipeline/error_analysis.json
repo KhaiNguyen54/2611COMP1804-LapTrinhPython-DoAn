@@ -1,0 +1,206 @@
+{
+ "by_type": [
+  {
+   "Type": "h",
+   "n": 1606,
+   "MAE": 156659.0,
+   "MAPE": 14.0,
+   "bias": -21002.0
+  },
+  {
+   "Type": "t",
+   "n": 185,
+   "MAE": 117583.0,
+   "MAPE": 12.0,
+   "bias": -31820.0
+  },
+  {
+   "Type": "u",
+   "n": 448,
+   "MAE": 81696.0,
+   "MAPE": 13.0,
+   "bias": -9290.0
+  }
+ ],
+ "by_region": [
+  {
+   "Regionname": "Western Victoria",
+   "n": 21,
+   "MAE": 54186.0,
+   "MAPE": 15.0,
+   "bias": 22708.0
+  },
+  {
+   "Regionname": "Northern Victoria",
+   "n": 17,
+   "MAE": 60825.0,
+   "MAPE": 11.0,
+   "bias": 19741.0
+  },
+  {
+   "Regionname": "Western Metropolitan",
+   "n": 485,
+   "MAE": 92453.0,
+   "MAPE": 12.0,
+   "bias": -25942.0
+  },
+  {
+   "Regionname": "Northern Metropolitan",
+   "n": 624,
+   "MAE": 107975.0,
+   "MAPE": 13.0,
+   "bias": -40120.0
+  },
+  {
+   "Regionname": "Eastern Victoria",
+   "n": 31,
+   "MAE": 145293.0,
+   "MAPE": 24.0,
+   "bias": 100687.0
+  },
+  {
+   "Regionname": "Eastern Metropolitan",
+   "n": 368,
+   "MAE": 158809.0,
+   "MAPE": 14.0,
+   "bias": -7531.0
+  },
+  {
+   "Regionname": "South-Eastern Metropolitan",
+   "n": 200,
+   "MAE": 163280.0,
+   "MAPE": 14.0,
+   "bias": 12714.0
+  },
+  {
+   "Regionname": "Southern Metropolitan",
+   "n": 493,
+   "MAE": 202753.0,
+   "MAPE": 15.0,
+   "bias": -15690.0
+  }
+ ],
+ "by_missing_area": [
+  {
+   "area_missing": "có BuildingArea",
+   "n": 1089,
+   "MAE": 134204.0,
+   "MAPE": 13.0
+  },
+  {
+   "area_missing": "thiếu BuildingArea",
+   "n": 1150,
+   "MAE": 142434.0,
+   "MAPE": 14.0
+  }
+ ],
+ "by_distance": [
+  {
+   "Distance": "(-0.001, 7.2]",
+   "n": 571,
+   "MAE": 153574.0,
+   "MAPE": 14.0
+  },
+  {
+   "Distance": "(7.2, 12.1]",
+   "n": 556,
+   "MAE": 146003.0,
+   "MAPE": 12.0
+  },
+  {
+   "Distance": "(12.1, 17.2]",
+   "n": 557,
+   "MAE": 138273.0,
+   "MAPE": 14.0
+  },
+  {
+   "Distance": "(17.2, 47.4]",
+   "n": 555,
+   "MAE": 115424.0,
+   "MAPE": 14.0
+  }
+ ],
+ "worst": [
+  {
+   "Suburb": "Mulgrave",
+   "Type": "h",
+   "Rooms": 3,
+   "Landsize": 744.0,
+   "BuildingArea": 117.0,
+   "Price": 9000000.0,
+   "pred": 969607.0,
+   "err": -8030393.0
+  },
+  {
+   "Suburb": "Hawthorn",
+   "Type": "h",
+   "Rooms": 4,
+   "Landsize": 1690.0,
+   "BuildingArea": 284.0,
+   "Price": 7650000.0,
+   "pred": 4232066.0,
+   "err": -3417934.0
+  },
+  {
+   "Suburb": "Armadale",
+   "Type": "h",
+   "Rooms": 5,
+   "Landsize": 761.0,
+   "BuildingArea": NaN,
+   "Price": 5200000.0,
+   "pred": 3097019.0,
+   "err": -2102981.0
+  },
+  {
+   "Suburb": "Sandringham",
+   "Type": "h",
+   "Rooms": 4,
+   "Landsize": 709.0,
+   "BuildingArea": 327.0,
+   "Price": 850000.0,
+   "pred": 2925929.0,
+   "err": 2075929.0
+  },
+  {
+   "Suburb": "Brighton",
+   "Type": "t",
+   "Rooms": 3,
+   "Landsize": 289.0,
+   "BuildingArea": 372.0,
+   "Price": 3275000.0,
+   "pred": 1695831.0,
+   "err": -1579169.0
+  },
+  {
+   "Suburb": "Balwyn",
+   "Type": "h",
+   "Rooms": 5,
+   "Landsize": 729.0,
+   "BuildingArea": 1.0,
+   "Price": 3812000.0,
+   "pred": 2338182.0,
+   "err": -1473818.0
+  },
+  {
+   "Suburb": "Glen Waverley",
+   "Type": "h",
+   "Rooms": 5,
+   "Landsize": 662.0,
+   "BuildingArea": 119.0,
+   "Price": 2650000.0,
+   "pred": 1296081.0,
+   "err": -1353919.0
+  },
+  {
+   "Suburb": "Port Melbourne",
+   "Type": "h",
+   "Rooms": 3,
+   "Landsize": 324.0,
+   "BuildingArea": NaN,
+   "Price": 2730000.0,
+   "pred": 1461898.0,
+   "err": -1268102.0
+  }
+ ],
+ "share_error_top5pct": 0.27543481094620803
+}
