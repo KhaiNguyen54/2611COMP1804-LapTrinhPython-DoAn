@@ -1,0 +1,236 @@
+"""Kiểm thử bộ huấn luyện cho dữ liệu giá bất kỳ (automl.py), gồm các bài chống rò rỉ."""
+import numpy as np
+import pandas as pd
+import pytest
+
+import automl as A
+
+
+def make_df(n=700, seed=1, price_fmt=None):
+    """Dữ liệu giả có cấu trúc đã biết: giá = 60k·phòng + 2.5k·diện tích + hiệu ứng suburb + nhiễu."""
+    r = np.random.default_rng(seed)
+    rooms = r.integers(1, 6, n)
+    area = r.uniform(30, 300, n).round(1)
+    typ = r.choice(["house", "unit", "town"], n)
+    suburb = r.choice([f"S{i}" for i in range(30)], n)
+    eff = {f"S{i}": r.normal(0, 40_000) for i in range(30)}
+    price = 60_000 * rooms + 2_500 * area + np.array([eff[s] for s in suburb]) + (typ == "house") * 80_000 + r.normal(0, 25_000, n) + 100_000
+    date = pd.Timestamp("2016-01-01") + pd.to_timedelta(r.integers(0, 700, n), unit="D")
+    df = pd.DataFrame({"id": np.arange(n), "address": [f"{i} Some Street {r.integers(1e6)}" for i in range(n)],
+                       "rooms": rooms, "area": area, "type": typ, "suburb": suburb,
+                       "sold": date.strftime("%d/%m/%Y"), "const": 1, "price": price.round(0)})
+    df.loc[r.choice(n, 70, replace=False), "area"] = np.nan
+    if price_fmt:
+        df["price"] = df["price"].map(price_fmt)
+    return df
+
+
+@pytest.fixture(scope="module")
+def df():
+    return make_df()
+
+
+@pytest.fixture(scope="module")
+def model(df):
+    return A.train(df, "price", time_col="sold")
+
+
+# ---------------------------------------------------------------- đọc và nhận diện
+@pytest.mark.parametrize("sep", [",", ";", "\t", "|"])
+def test_doc_csv_nhieu_dau_phan_cach(sep):
+    text = sep.join(["a", "b", "c"]) + "\n" + "\n".join(sep.join(map(str, [i, i * 2, "x"])) for i in range(5))
+    out = A.read_csv_bytes(("﻿" + text).encode("utf-8"))
+    assert list(out.columns) == ["a", "b", "c"] and len(out) == 5
+
+
+def test_doc_csv_loi_ro_rang():
+    with pytest.raises(ValueError):
+        A.read_csv_bytes(b"")
+    with pytest.raises(ValueError):
+        A.read_csv_bytes(b"chi_mot_cot\n1\n2\n")
+
+
+def test_goi_y_cot_gia_va_cot_ngay(df):
+    assert A.suggest_target(df)[0] == "price"
+    assert A.detect_time_columns(df) == ["sold"]
+
+
+def test_nhan_dien_ngay_dd_mm_yyyy():
+    s = pd.Series(["25/12/2016", "13/01/2017", "02/03/2017", "30/04/2017"] * 5)
+    parsed, dayfirst = A._parse_dates(s)
+    assert dayfirst is True and parsed.iloc[0].month == 12 and parsed.iloc[0].day == 25
+
+
+def test_ep_so_tu_chuoi_co_dau_phay():
+    s = pd.Series(["1,250,000", "$900,000", " 750000 ", None])
+    out = A._to_numeric(s)
+    assert out.iloc[0] == 1_250_000 and out.iloc[1] == 900_000 and out.iloc[2] == 750_000
+    assert A._to_numeric(pd.Series(["a", "b", "c"])) is None
+
+
+# ---------------------------------------------------------------- làm sạch
+def test_prepare_loai_cot_khong_dung_duoc_va_bao_cao(df):
+    p = A.prepare(df.assign(gia_copy=df["price"] * 1.0), "price", "sold")
+    assert set(p.spec["numeric_in"]) == {"rooms", "area"} and p.spec["category_in"] == ["type", "suburb"]
+    text = " ".join(r[0] for r in p.rules)
+    for col in ("id", "address", "const", "gia_copy"):
+        assert f"'{col}'" in text, col
+    assert any("rò rỉ" in w for w in p.warnings)
+    assert "sold__thang" in p.X.columns and "sold" not in p.X.columns
+
+
+def test_prepare_dong_loi_bi_bo_va_dem_dung(df):
+    bad = pd.concat([df, df.head(10)], ignore_index=True)           # thêm 10 bản sao của 10 dòng đầu
+    bad.loc[[0, 1, 2], "price"] = np.nan                            # 3 dòng gốc thiếu giá -> 3 bản sao tương ứng không còn dòng để trùng
+    p = A.prepare(bad, "price", "sold")
+    rules = dict((r[0], r[1]) for r in p.rules)
+    assert rules["Bỏ dòng thiếu hoặc không hợp lệ ở cột giá"] == 3
+    assert any(v == 7 for k, v in rules.items() if "trùng lặp" in k)   # chỉ 7 bản sao còn trùng thật
+    assert len(p.X) == len(bad) - 3 - 7
+
+
+def test_prepare_tu_choi_dau_vao_sai(df):
+    with pytest.raises(ValueError, match="không phải số"):
+        A.prepare(df, "type")
+    with pytest.raises(ValueError, match="Không có cột"):
+        A.prepare(df, "khong_co")
+    with pytest.raises(ValueError, match="ít nhất"):
+        A.prepare(df.head(20), "price")
+    with pytest.raises(ValueError):
+        A.prepare(df[["price"]], "price")                           # không còn đặc trưng
+
+
+def test_gia_dang_chuoi_co_dau_phay_van_hoc_duoc():
+    d = make_df(price_fmt=lambda v: f"{v:,.0f}")
+    m = A.train(d, "price", "sold")
+    assert m.meta["test"]["model"]["R2"] > 0.5
+
+
+def test_gia_lech_phai_dung_log_va_du_doan_duong():
+    d = make_df()
+    d["price"] = np.exp(d["price"] / 150_000)                       # lệch phải mạnh
+    m = A.train(d, "price", "sold")
+    assert m.meta["log_target"] is True
+    assert (A.predict_df(m, d.head(50))["du_doan"] > 0).all()
+
+
+# ---------------------------------------------------------------- chia dữ liệu
+def test_chia_theo_thoi_gian_khong_nhin_thay_tuong_lai(df):
+    p = A.prepare(df, "price", "sold")
+    tr, va, te = A.split_indices(len(p.X), p.dates)
+    d = p.dates.reset_index(drop=True)
+    assert d.iloc[tr].max() <= d.iloc[va].min() and d.iloc[va].max() <= d.iloc[te].min()
+    assert len(tr) + len(va) + len(te) == len(p.X)
+    assert 0.6 < len(tr) / len(p.X) < 0.8
+
+
+def test_chia_ngau_nhien_roi_nhau_va_lap_lai_duoc():
+    a = A.split_indices(500, None, seed=3)
+    b = A.split_indices(500, None, seed=3)
+    assert all((x == y).all() for x, y in zip(a, b))
+    assert len(set(a[0]) | set(a[1]) | set(a[2])) == 500
+
+
+# ---------------------------------------------------------------- huấn luyện và đánh giá
+def test_mo_hinh_thang_baseline_ro_rang_tren_test(model):
+    t = model.meta["test"]
+    assert t["model"]["MAE"] < 0.5 * t["baseline"]["MAE"] and t["model"]["R2"] > 0.8
+    assert set(model.meta["val"]) >= {"Baseline (luôn đoán trung vị)", "Ridge (đơn giản)", "Random Forest", "Gradient Boosting"}
+    assert model.meta["best_model"] in model.meta["val"] and model.meta["split"] == "theo thời gian"
+    assert model.meta["n_train"] + model.meta["n_val"] + model.meta["n_test"] == model.meta["n_rows"]
+
+
+def test_mo_hinh_chon_theo_validation(model):
+    val = {k: v["MAE"] for k, v in model.meta["val"].items() if not k.startswith("Baseline")}
+    assert model.meta["best_model"] == min(val, key=val.get)
+
+
+def test_khoang_sai_so_hop_ly(model, df):
+    out = A.predict_df(model, df)
+    assert (out["can_duoi"] <= out["du_doan"]).all() and (out["du_doan"] <= out["can_tren"]).all()
+    ev = model.evaluation
+    iv = model.meta["interval"]
+    lo, hi = ev["p_test"] + iv["q10"], ev["p_test"] + iv["q90"]
+    coverage = ((ev["y_test"] >= lo) & (ev["y_test"] <= hi)).mean()
+    assert coverage > 0.6                                            # danh định 80%
+
+
+def test_tai_lap_cung_seed(df):
+    a, b = A.train(df, "price", "sold", seed=5), A.train(df, "price", "sold", seed=5)
+    assert a.meta["test"]["model"]["MAE"] == pytest.approx(b.meta["test"]["model"]["MAE"])
+
+
+def test_chi_so_dung_cong_thuc():
+    m = A.metrics([100, 200, 300], [110, 190, 330])
+    assert m["MAE"] == pytest.approx(50 / 3) and m["MAPE"] == pytest.approx((0.1 + 0.05 + 0.1) / 3 * 100)
+    assert m["R2"] == pytest.approx(1 - 1100 / 20000)
+
+
+# ---------------------------------------------------------------- chống rò rỉ
+def test_canary_du_lieu_nhieu_thuan_tuy_khong_duoc_du_doan_duoc():
+    """Giá độc lập hoàn toàn với mọi cột (kể cả cột mã). Nếu pipeline rò rỉ thì R² test sẽ cao bất thường."""
+    r = np.random.default_rng(7)
+    n = 600
+    d = pd.DataFrame({"id": np.arange(n), "x1": r.normal(size=n), "x2": r.normal(size=n),
+                      "cat": r.choice(list("abcdefghij"), n), "price": r.uniform(100_000, 900_000, n)})
+    for tc in (None,):
+        m = A.train(d, "price", tc)
+        assert m.meta["test"]["model"]["R2"] < 0.1
+        assert any("baseline" in w or "Chia ngẫu nhiên" in w for w in m.meta["warnings"])
+
+
+def test_canary_theo_thoi_gian_cung_khong_ro_ri():
+    r = np.random.default_rng(8)
+    n = 600
+    d = pd.DataFrame({"when": pd.Timestamp("2017-01-01") + pd.to_timedelta(np.arange(n), unit="D"),
+                      "x": r.normal(size=n), "c": r.choice(list("abcde"), n), "price": r.uniform(1e5, 9e5, n)})
+    m = A.train(d, "price", "when")
+    assert m.meta["test"]["model"]["R2"] < 0.1
+
+
+def test_nho_hon_nguong_canh_bao_du_lieu_nho():
+    m = A.train(make_df(n=200), "price", "sold")
+    assert any("Dữ liệu nhỏ" in w for w in m.meta["warnings"])
+
+
+def test_canh_bao_khi_co_ngay_nhung_chia_ngau_nhien(df):
+    m = A.train(df, "price", None)
+    assert any("cột ngày" in w for w in m.meta["warnings"]) and m.meta["split"] == "ngẫu nhiên"
+
+
+# ---------------------------------------------------------------- dự đoán
+def test_du_doan_chiu_duoc_gia_tri_la_va_thieu(model, df):
+    odd = df.head(6).copy()
+    odd.loc[odd.index[0], "type"] = "loại chưa từng thấy"
+    odd.loc[odd.index[1], "suburb"] = "Suburb lạ"
+    odd.loc[odd.index[2], "area"] = np.nan
+    odd.loc[odd.index[3], "sold"] = "không phải ngày"
+    odd = odd.drop(columns=["rooms"])                                # thiếu hẳn một cột
+    assert A.missing_columns(model, odd) == ["rooms"]
+    out = A.predict_df(model, odd)
+    assert len(out) == 6 and out.index.equals(odd.index) and np.isfinite(out.values).all()
+
+
+def test_du_doan_khong_can_cot_gia(model, df):
+    out = A.predict_df(model, df.drop(columns=["price"]).head(5))
+    assert len(out) == 5 and (out["du_doan"] > 0).all()
+
+
+# ---------------------------------------------------------------- lưu / nạp
+def test_luu_nap_cho_ket_qua_giong_het(model, df, tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "MODEL_DIR", tmp_path)
+    slug = A.save(model, "Mô Hình Thử 1")
+    assert slug == "m_h_nh_th_1" or slug.startswith("m")
+    assert A.list_saved()[0]["name"] == slug
+    back = A.load(slug)
+    pd.testing.assert_frame_equal(A.predict_df(model, df.head(20)), A.predict_df(back, df.head(20)))
+
+
+def test_ten_mo_hinh_khong_thoat_thu_muc(model, tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "MODEL_DIR", tmp_path / "user")
+    slug = A.save(model, "../../etc/passwd")
+    assert "/" not in slug and "." not in slug and (tmp_path / "user" / f"{slug}.joblib").exists()
+    with pytest.raises(ValueError):
+        A.save(model, "!!!")
+    with pytest.raises(FileNotFoundError):
+        A.load("khong_ton_tai")

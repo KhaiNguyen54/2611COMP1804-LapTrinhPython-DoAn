@@ -94,3 +94,37 @@ def test_tab_phan_tich_hien_nhan_xet_va_bieu_do(monkeypatch):
     monkeypatch.setenv("MYSQL_PORT", "1")
     at = run()
     assert any("Loại nhà" in m.value for m in at.markdown)
+
+
+# ---------------------------------------------------------------- tab "Dữ liệu của bạn"
+def test_luong_du_lieu_cua_ban_huan_luyen_va_du_doan(monkeypatch, tmp_path):
+    import automl
+    monkeypatch.setenv("MYSQL_PORT", "1")
+    monkeypatch.setattr(automl, "MODEL_DIR", tmp_path)
+    at = run()
+    button(at, "Dùng dữ liệu mẫu").click().run()
+    assert not at.exception and any("Đã nạp" in s.value for s in at.success)
+    assert at.selectbox(key="custom_target").value == "Price"       # tự gợi ý đúng cột giá
+    assert at.selectbox(key="custom_time").value == "Date"          # và cột ngày
+    button(at, "Huấn luyện mô hình").click().run()
+    assert not at.exception
+    assert any("Mô hình tốt nhất" == m.label for m in at.metric)
+    assert any("MAE" in m.label for m in at.metric)
+    # dự đoán một dòng
+    assert any("Giá dự đoán (Price)" == m.label for m in at.metric)
+    # lưu rồi liệt kê
+    at.text_input(key="custom_savename").set_value("thu nghiem").run()
+    button(at, "Lưu mô hình").click().run()
+    assert not at.exception and any("Đã lưu mô hình" in s.value for s in at.success)
+    assert [s["name"] for s in automl.list_saved()] == ["thu_nghiem"]
+
+
+def test_du_lieu_cua_ban_chon_cot_khong_phai_so_bao_loi_de_hieu(monkeypatch):
+    monkeypatch.setenv("MYSQL_PORT", "1")
+    at = run()
+    button(at, "Dùng dữ liệu mẫu").click().run()
+    at.multiselect(key="custom_drop").set_value(["Rooms", "Distance", "Bathroom", "Car", "Landsize", "BuildingArea", "YearBuilt",
+                                                 "Lattitude", "Longtitude", "Propertycount", "Postcode", "Bedroom2", "Type",
+                                                 "Suburb", "Method", "SellerG", "Regionname", "CouncilArea", "Address", "Date"]).run()
+    button(at, "Huấn luyện mô hình").click().run()
+    assert not at.exception and at.error and any("đặc trưng" in e.value for e in at.error)

@@ -1,0 +1,39 @@
+# Chạy toàn bộ ứng dụng (Streamlit + MySQL):  cp .env.example .env  (điền mật khẩu)  rồi  docker compose up -d --build
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Cần đặt MYSQL_ROOT_PASSWORD trong file .env}
+      MYSQL_DATABASE: nha_dat
+      MYSQL_USER: doan
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Cần đặt MYSQL_PASSWORD trong file .env}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+      MYSQL_USER: doan
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Cần đặt MYSQL_PASSWORD trong file .env}
+      MYSQL_DATABASE: nha_dat
+    ports:
+      - "${APP_PORT:-8501}:8501"
+    volumes:
+      - user_models:/app/ml_pipeline/models/user
+
+volumes:
+  db_data:
+  user_models:

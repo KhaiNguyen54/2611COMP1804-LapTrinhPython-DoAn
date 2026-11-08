@@ -225,3 +225,4 @@ ml_pipeline/models/*.joblib
 # Cấu hình kết nối MySQL và cache kiểm thử
 ml_pipeline/.env
 .pytest_cache/
+.env

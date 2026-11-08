@@ -39,3 +39,29 @@ jobs:
           python init_db.py
       - name: Kiểm thử
         run: python -m pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      MYSQL_ROOT_PASSWORD: ci_root_pw
+      MYSQL_PASSWORD: ci_app_pw
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build và chạy app + MySQL bằng Docker Compose
+        run: docker compose up -d --build
+      - name: Chờ ứng dụng sẵn sàng
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8501/_stcore/health; then echo; exit 0; fi
+            sleep 5
+          done
+          docker compose logs
+          exit 1
+      - name: Kiểm tra CSDL đã được nạp dữ liệu
+        run: |
+          n=$(docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SELECT COUNT(*) FROM nha_dat.houses")
+          echo "houses = $n"
+          test "$n" = "13580"
+      - name: Dọn dẹp
+        if: always()
+        run: docker compose down -v

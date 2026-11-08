@@ -1,0 +1,11 @@
+.git
+.github
+.env
+**/__pycache__
+**/.pytest_cache
+ml_pipeline/.env
+ml_pipeline/tests
+ml_pipeline/models/*.joblib
+ml_pipeline/models/user
+docs
+*.md

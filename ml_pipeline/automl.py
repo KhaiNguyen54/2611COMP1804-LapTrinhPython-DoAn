@@ -1,0 +1,451 @@
+"""Huấn luyện và dự đoán trên một bộ dữ liệu giá bất kỳ do người dùng tải lên.
+
+Kỷ luật giống pipeline chính (xem PIPELINE.md):
+- làm sạch có báo cáo từng quy tắc, không dùng thống kê của val/test;
+- chia dữ liệu TRƯỚC khi học bất kỳ thống kê nào; có cột ngày thì chia theo thời gian;
+- mọi bộ điền/chuẩn hóa/mã hóa chỉ học từ train (gói trong Pipeline);
+- luôn có baseline; chọn mô hình theo validation; tập test chỉ chấm một lần cho mô hình đã chọn;
+- báo sai số bằng đơn vị gốc và cảnh báo khi kết quả đáng ngờ.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import pathlib
+import re
+import warnings
+from dataclasses import dataclass, field
+
+import joblib
+import numpy as np
+import pandas as pd
+import sklearn
+from sklearn.compose import ColumnTransformer
+from sklearn.dummy import DummyRegressor
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.inspection import permutation_importance
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
+
+BASE = pathlib.Path(__file__).parent
+MODEL_DIR = BASE / "models" / "user"
+MIN_ROWS, WARN_ROWS, MAX_ROWS = 50, 300, 200_000
+LOW_CARD = 15          # ít hơn ngần này giá trị khác nhau -> one-hot, ngược lại target-encoding
+SEED = 0
+TARGET_HINT = re.compile(r"price|gia|giá|cost|value|amount|salary|rent|fare|revenue|sale|target|total", re.I)
+ID_HINT = re.compile(r"(^|[^a-z])(id|index|stt|uuid)([^a-z]|$)", re.I)
+
+
+# ------------------------------------------------------------------ đọc dữ liệu
+def read_csv_bytes(data: bytes) -> pd.DataFrame:
+    """Đọc CSV tải lên: tự thử mã hóa và dấu phân cách (, ; tab |)."""
+    text = None
+    for enc in ("utf-8-sig", "utf-8", "cp1258", "latin-1"):
+        try:
+            text = data.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    if text is None or not text.strip():
+        raise ValueError("Không đọc được tệp (rỗng hoặc sai mã hóa).")
+    try:
+        delim = csv.Sniffer().sniff(text[:5000], delimiters=",;\t|").delimiter
+    except csv.Error:
+        delim = ","
+    df = pd.read_csv(io.StringIO(text), sep=delim)
+    df.columns = [str(c).strip() for c in df.columns]
+    if df.shape[1] < 2:
+        raise ValueError("Tệp cần có ít nhất 2 cột (1 cột giá và ít nhất 1 cột đặc trưng).")
+    return df
+
+
+def _to_numeric(s: pd.Series):
+    """Chuỗi như '1,250,000' hoặc '$900k'-không-có-k -> số; trả None nếu dưới 95% giá trị parse được."""
+    if pd.api.types.is_numeric_dtype(s):
+        return s
+    nn = s.dropna()
+    if nn.empty:
+        return None
+    clean = s.astype("string").str.replace(r"[\s,$€£₫%]", "", regex=True)
+    num = pd.to_numeric(clean, errors="coerce")
+    return num if num.notna().sum() >= 0.95 * len(nn) else None
+
+
+def _guess_dayfirst(sample: pd.Series) -> bool:
+    """Suy ra thứ tự ngày/tháng từ bằng chứng: số > 12 ở vị trí đầu => ngày trước; ở vị trí hai => tháng trước.
+    Dạng ISO (yyyy-mm-dd) không phụ thuộc. Nếu mơ hồ hoàn toàn thì ưu tiên ngày/tháng/năm."""
+    m = sample.str.extract(r"^\s*(\d{1,2})[/.\-](\d{1,2})[/.\-]\d{2,4}")
+    if m.dropna().empty:
+        return False
+    a, b = pd.to_numeric(m[0]), pd.to_numeric(m[1])
+    if (a > 12).any():
+        return True
+    if (b > 12).any():
+        return False
+    return True
+
+
+def _parse_dates(s: pd.Series):
+    """Trả (chuỗi datetime, dayfirst) nếu cột là ngày (≥90% parse được), ngược lại None."""
+    if pd.api.types.is_datetime64_any_dtype(s):
+        return s, False
+    if pd.api.types.is_numeric_dtype(s) or s.dropna().empty:
+        return None
+    text = s.astype("string")
+    dayfirst = _guess_dayfirst(text.dropna().head(5000))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        parsed = pd.to_datetime(text.where(text.notna()).astype(object), errors="coerce", dayfirst=dayfirst)
+    if parsed.notna().sum() < 0.9 * text.notna().sum():
+        return None
+    return parsed, dayfirst
+
+
+def column_profile(df: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for c in df.columns:
+        s = df[c]
+        kind = "ngày" if _parse_dates(s) is not None else ("số" if _to_numeric(s) is not None else "chữ")
+        rows.append({"Cột": c, "Kiểu": kind, "Giá trị khác nhau": int(s.nunique()),
+                     "% thiếu": round(s.isna().mean() * 100, 1), "Ví dụ": str(s.dropna().iloc[0]) if s.notna().any() else ""})
+    return pd.DataFrame(rows)
+
+
+def suggest_target(df: pd.DataFrame) -> list:
+    """Các cột số xếp theo khả năng là cột giá (tên gợi ý trước, rồi theo thứ tự cột từ phải sang)."""
+    nums = [c for c in df.columns if _to_numeric(df[c]) is not None and _parse_dates(df[c]) is None and df[c].nunique() > 5]
+    hinted = [c for c in nums if TARGET_HINT.search(c)]
+    return hinted + [c for c in reversed(nums) if c not in hinted]
+
+
+def detect_time_columns(df: pd.DataFrame) -> list:
+    return [c for c in df.columns if _to_numeric(df[c]) is None and _parse_dates(df[c]) is not None]
+
+
+# ------------------------------------------------------------------ biến đổi dùng chung cho huấn luyện và dự đoán
+def _derive(raw: pd.DataFrame, spec: dict) -> pd.DataFrame:
+    """Áp dụng đúng các phép biến đổi đã học: ép số, tách ngày thành tháng/thứ, chọn đúng cột đặc trưng."""
+    d = pd.DataFrame(index=raw.index)
+    for c in spec["numeric_in"]:
+        d[c] = pd.to_numeric(raw[c], errors="coerce") if c in raw else np.nan
+        if c in raw and not pd.api.types.is_numeric_dtype(raw[c]):
+            d[c] = _to_numeric(raw[c]) if _to_numeric(raw[c]) is not None else d[c]
+    for c in spec["category_in"]:
+        d[c] = raw[c].astype("string").str.strip() if c in raw else pd.NA
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for c, dayfirst in spec["date_in"].items():
+            dt_ = pd.to_datetime(raw[c], errors="coerce", dayfirst=dayfirst) if c in raw else pd.Series(pd.NaT, index=raw.index)
+            d[f"{c}__thang"] = dt_.dt.month
+            d[f"{c}__thu"] = dt_.dt.dayofweek
+    return d[spec["features"]]
+
+
+def _is_id_like(name: str, s: pd.Series, n: int) -> bool:
+    ratio = s.nunique() / max(n, 1)
+    if pd.api.types.is_numeric_dtype(s):
+        return bool(ID_HINT.search(name)) and ratio > 0.9
+    return ratio > 0.5 and s.nunique() > 50  # chữ gần như duy nhất mỗi dòng (địa chỉ, mã, mô tả tự do)
+
+
+# ------------------------------------------------------------------ chuẩn bị dữ liệu
+@dataclass
+class Prepared:
+    X: pd.DataFrame
+    y: pd.Series
+    dates: object
+    spec: dict
+    rules: list
+    log_target: bool
+    warnings: list = field(default_factory=list)
+
+
+def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), seed: int = SEED) -> Prepared:
+    if target not in df.columns:
+        raise ValueError(f"Không có cột '{target}'.")
+    rules, warns = [], []
+    df = df.copy()
+    n0 = len(df)
+    if n0 > MAX_ROWS:
+        df = df.sample(MAX_ROWS, random_state=seed)
+        rules.append((f"Lấy ngẫu nhiên {MAX_ROWS:,} dòng để huấn luyện nhanh", n0 - MAX_ROWS))
+
+    y_all = _to_numeric(df[target])
+    if y_all is None:
+        raise ValueError(f"Cột '{target}' không phải số, không thể làm cột giá cần dự đoán.")
+    df[target] = pd.to_numeric(y_all, errors="coerce")
+    bad = df[target].isna() | ~np.isfinite(df[target].astype(float))
+    if bad.any():
+        rules.append(("Bỏ dòng thiếu hoặc không hợp lệ ở cột giá", int(bad.sum())))
+        df = df[~bad]
+    dup = df.duplicated()
+    if dup.any():
+        rules.append(("Bỏ dòng trùng lặp hoàn toàn", int(dup.sum())))
+        df = df[~dup]
+
+    dates = None
+    if time_col:
+        if time_col not in df.columns:
+            raise ValueError(f"Không có cột ngày '{time_col}'.")
+        parsed = _parse_dates(df[time_col])
+        if parsed is None:
+            raise ValueError(f"Cột '{time_col}' không đọc được thành ngày.")
+        dates = parsed[0]
+        nat = dates.isna()
+        if nat.any():
+            rules.append(("Bỏ dòng không có ngày hợp lệ (cần để chia theo thời gian)", int(nat.sum())))
+            df, dates = df[~nat], dates[~nat]
+    if len(df) < MIN_ROWS:
+        raise ValueError(f"Chỉ còn {len(df)} dòng hợp lệ, cần ít nhất {MIN_ROWS} để huấn luyện.")
+    if len(df) < WARN_ROWS:
+        warns.append(f"Dữ liệu nhỏ ({len(df)} dòng): kết quả sai số kém ổn định, chỉ nên xem như tham khảo.")
+
+    skip = {target, *drop_cols}
+    numeric_in, category_in, date_in, dropped = [], [], {}, []
+    for c in df.columns:
+        if c in skip:
+            continue
+        s = df[c]
+        if s.nunique(dropna=True) <= 1:
+            dropped.append((c, "hằng số hoặc rỗng")); continue
+        if s.isna().mean() > 0.95:
+            dropped.append((c, "thiếu hơn 95%")); continue
+        parsed = _parse_dates(s) if _to_numeric(s) is None else None
+        if parsed is not None:
+            date_in[c] = parsed[1]; continue
+        num = _to_numeric(s)
+        if num is not None:
+            if _is_id_like(c, num, len(df)):
+                dropped.append((c, "giống cột mã định danh")); continue
+            numeric_in.append(c); df[c] = num; continue
+        if _is_id_like(c, s, len(df)):
+            dropped.append((c, "gần như duy nhất mỗi dòng (địa chỉ/mã/mô tả)")); continue
+        category_in.append(c)
+
+    y = df[target].astype(float)
+    leaky = []
+    for c in list(numeric_in):
+        pair = pd.concat([df[c].astype(float), y], axis=1).dropna()
+        if len(pair) >= 30 and pair.iloc[:, 0].std() > 0 and abs(pair.corr().iloc[0, 1]) >= 0.995:
+            leaky.append(c); numeric_in.remove(c)
+            dropped.append((c, "gần như trùng cột giá (nghi rò rỉ đáp án)"))
+    if leaky:
+        warns.append("Đã loại cột nghi rò rỉ đáp án: " + ", ".join(leaky))
+    for c, why in dropped:
+        rules.append((f"Loại cột '{c}': {why}", len(df)))
+    if not (numeric_in or category_in or date_in):
+        raise ValueError("Không còn cột đặc trưng nào dùng được sau khi làm sạch.")
+
+    spec = {"numeric_in": numeric_in, "category_in": category_in, "date_in": date_in, "features": []}
+    spec["features"] = numeric_in + category_in + [f"{c}__{p}" for c in date_in for p in ("thang", "thu")]
+    X = _derive(df, spec)
+    log_target = bool(y.min() > 0 and abs(y.skew()) > 1.0)
+    if log_target:
+        rules.append(("Huấn luyện trên log(giá) vì giá lệch phải mạnh (kết quả vẫn báo bằng đơn vị gốc)", 0))
+    return Prepared(X, y, dates, spec, rules, log_target, warns)
+
+
+# ------------------------------------------------------------------ chia dữ liệu
+def split_indices(n: int, dates=None, seed: int = SEED, frac=(0.70, 0.15)) -> tuple:
+    """Chỉ số train/val/test. Có ngày: theo thời gian (train sớm nhất); không: ngẫu nhiên cố định seed."""
+    if dates is not None:
+        order = np.argsort(dates.values, kind="stable")
+        d = dates.values[order]
+        t1, t2 = np.quantile(d.astype("int64"), frac[0]), np.quantile(d.astype("int64"), frac[0] + frac[1])
+        di = d.astype("int64")
+        tr, va, te = order[di <= t1], order[(di > t1) & (di <= t2)], order[di > t2]
+        if min(len(tr), len(va), len(te)) < 5:  # quá nhiều dòng cùng một ngày -> cắt theo thứ tự dòng
+            a, b = int(n * frac[0]), int(n * (frac[0] + frac[1]))
+            tr, va, te = order[:a], order[a:b], order[b:]
+    else:
+        order = np.random.default_rng(seed).permutation(n)
+        a, b = int(n * frac[0]), int(n * (frac[0] + frac[1]))
+        tr, va, te = order[:a], order[a:b], order[b:]
+    assert not (set(tr) & set(va)) and not (set(tr) & set(te)) and not (set(va) & set(te)), "chỉ số bị trùng giữa các tập"
+    return tr, va, te
+
+
+# ------------------------------------------------------------------ mô hình
+def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
+    num = [c for c in X.columns if pd.api.types.is_numeric_dtype(X[c])]
+    cat = [c for c in X.columns if c not in num]
+    low = [c for c in cat if X[c].nunique() <= LOW_CARD]
+    high = [c for c in cat if c not in low]
+    parts = []
+    if num:
+        parts.append(("num", Pipeline([("imp", SimpleImputer(strategy="median", add_indicator=True)), ("sc", StandardScaler())]), num))
+    if low:
+        parts.append(("low", Pipeline([("imp", SimpleImputer(strategy="constant", fill_value="(thiếu)")),
+                                       ("ohe", OneHotEncoder(handle_unknown="ignore", sparse_output=False))]), low))
+    if high:
+        parts.append(("high", Pipeline([("imp", SimpleImputer(strategy="constant", fill_value="(thiếu)")),
+                                        ("te", TargetEncoder(target_type="continuous", random_state=SEED))]), high))
+    return ColumnTransformer(parts)
+
+
+def _as_object(X: pd.DataFrame) -> pd.DataFrame:
+    X = X.copy()
+    for c in X.columns:
+        if not pd.api.types.is_numeric_dtype(X[c]):
+            X[c] = X[c].astype(object).where(X[c].notna(), np.nan)
+    return X
+
+
+def metrics(y, p) -> dict:
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    e = p - y
+    nz = y != 0
+    ss = ((y - y.mean()) ** 2).sum()
+    return {"MAE": float(np.abs(e).mean()), "RMSE": float(np.sqrt((e ** 2).mean())),
+            "R2": float(1 - (e ** 2).sum() / ss) if ss > 0 else float("nan"),
+            "MAPE": float((np.abs(e[nz]) / np.abs(y[nz])).mean() * 100) if nz.any() else float("nan")}
+
+
+@dataclass
+class TrainedModel:
+    pipeline: Pipeline
+    spec: dict
+    meta: dict
+    evaluation: dict          # dữ liệu để vẽ biểu đồ (không lưu vào JSON)
+
+
+def _candidates(seed):
+    return {"Ridge (đơn giản)": Ridge(alpha=1.0),
+            "Random Forest": RandomForestRegressor(n_estimators=150, min_samples_leaf=2, n_jobs=-1, random_state=seed),
+            "Gradient Boosting": HistGradientBoostingRegressor(random_state=seed)}
+
+
+def train(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), seed: int = SEED) -> TrainedModel:
+    p = prepare(df, target, time_col, drop_cols, seed)
+    X, y = _as_object(p.X), p.y
+    warns = list(p.warnings)
+    if not time_col and detect_time_columns(df.drop(columns=[target, *drop_cols], errors="ignore")):
+        warns.append("Dữ liệu có cột ngày nhưng bạn không chọn chia theo thời gian: dữ liệu được chia ngẫu nhiên, "
+                     "sai số có thể lạc quan hơn thực tế khi dự đoán tương lai.")
+    tr, va, te = split_indices(len(X), p.dates, seed)
+    Xtr, Xva, Xte = X.iloc[tr], X.iloc[va], X.iloc[te]
+    ytr, yva, yte = y.iloc[tr].values, y.iloc[va].values, y.iloc[te].values
+    fwd = (lambda v: np.log(v)) if p.log_target else (lambda v: v)
+    inv = (lambda v: np.exp(v)) if p.log_target else (lambda v: v)
+
+    def fit(model):
+        pipe = Pipeline([("pre", build_preprocessor(Xtr)), ("model", model)])
+        pipe.fit(Xtr, fwd(ytr))
+        return pipe
+
+    def pred(pipe, Xs):
+        return inv(pipe.predict(Xs))
+
+    base = Pipeline([("pre", build_preprocessor(Xtr)), ("model", DummyRegressor(strategy="median"))]).fit(Xtr, fwd(ytr))
+    results = {"Baseline (luôn đoán trung vị)": {"pipe": base}}
+    for name, model in _candidates(seed).items():
+        results[name] = {"pipe": fit(model)}
+    for name, r in results.items():
+        r["val"] = metrics(yva, pred(r["pipe"], Xva))
+    contenders = [n for n in results if not n.startswith("Baseline")]
+    best = min(contenders, key=lambda n: results[n]["val"]["MAE"])
+    base_name = "Baseline (luôn đoán trung vị)"
+    if results[best]["val"]["MAE"] >= results[base_name]["val"]["MAE"]:
+        warns.append("Không mô hình nào tốt hơn baseline trên validation: các cột hiện có gần như không giải thích được giá.")
+
+    # Tập test: chấm đúng một lần, chỉ cho mô hình đã chọn và baseline
+    pte = pred(results[best]["pipe"], Xte)
+    test_m, test_base = metrics(yte, pte), metrics(yte, pred(results[base_name]["pipe"], Xte))
+    pva = pred(results[best]["pipe"], Xva)
+    if p.log_target:
+        resid = np.log(yva / np.maximum(pva, 1e-9)); interval = {"mode": "ratio"}
+    else:
+        resid = yva - pva; interval = {"mode": "add"}
+    interval.update({"q10": float(np.quantile(resid, 0.10)), "q90": float(np.quantile(resid, 0.90))})
+
+    if test_m["R2"] >= 0.98:
+        warns.append(f"R² trên test rất cao ({test_m['R2']:.3f}): hãy kiểm tra xem có cột nào chứa sẵn đáp án (rò rỉ) không.")
+    if test_m["MAE"] > 1.5 * results[best]["val"]["MAE"]:
+        warns.append("Sai số test cao hơn validation đáng kể: dữ liệu giai đoạn sau khác giai đoạn trước hoặc validation quá nhỏ.")
+    if not time_col:
+        warns.append("Chia ngẫu nhiên (không có cột ngày): phù hợp để so sánh, nhưng chưa phản ánh dự đoán cho tương lai.")
+
+    # Mức quan trọng đặc trưng (hoán vị trên validation, chỉ để giải thích)
+    rs = np.random.default_rng(seed)
+    idx = rs.choice(len(Xva), min(len(Xva), 1500), replace=False)
+    imp = permutation_importance(results[best]["pipe"], Xva.iloc[idx], fwd(yva[idx]), n_repeats=3, random_state=seed,
+                                 scoring="neg_mean_absolute_error")
+    importance = sorted(zip(X.columns, imp.importances_mean), key=lambda t: -t[1])[:12]
+
+    schema = {}
+    for c in p.spec["numeric_in"]:
+        s = p.X[c].dropna()
+        schema[c] = {"kind": "number", "median": float(s.median()), "min": float(s.min()), "max": float(s.max())}
+    for c in p.spec["category_in"]:
+        schema[c] = {"kind": "category", "choices": [str(v) for v in p.X[c].dropna().value_counts().head(200).index]}
+    for c in p.spec["date_in"]:
+        schema[c] = {"kind": "date"}
+
+    meta = {
+        "target": target, "time_col": time_col, "log_target": p.log_target, "best_model": best,
+        "n_rows": int(len(X)), "n_train": int(len(tr)), "n_val": int(len(va)), "n_test": int(len(te)),
+        "split": "theo thời gian" if time_col else "ngẫu nhiên", "interval": interval, "schema": schema,
+        "val": {n: r["val"] for n, r in results.items()}, "test": {"model": test_m, "baseline": test_base},
+        "rules": [list(r) for r in p.rules], "warnings": warns,
+        "importance": [[a, float(b)] for a, b in importance],
+        "sklearn": sklearn.__version__, "trained_at": pd.Timestamp.now().isoformat(timespec="seconds"),
+    }
+    ev = {"y_test": yte, "p_test": pte, "y_val": yva, "p_val": pva}
+    return TrainedModel(results[best]["pipe"], p.spec, meta, ev)
+
+
+# ------------------------------------------------------------------ dự đoán
+def predict_df(m: TrainedModel, raw: pd.DataFrame) -> pd.DataFrame:
+    """Dự đoán cho nhiều dòng thô (cột như file đã huấn luyện; cột thiếu coi như chưa biết). Trả pred, lo, hi."""
+    X = _as_object(_derive(raw, m.spec))
+    z = m.pipeline.predict(X)
+    iv = m.meta["interval"]
+    if m.meta["log_target"]:
+        pred = np.exp(z); lo, hi = pred * np.exp(iv["q10"]), pred * np.exp(iv["q90"])
+    else:
+        pred = z; lo, hi = pred + iv["q10"], pred + iv["q90"]
+    return pd.DataFrame({"du_doan": pred, "can_duoi": np.minimum(lo, pred), "can_tren": np.maximum(hi, pred)}, index=raw.index)
+
+
+def missing_columns(m: TrainedModel, raw: pd.DataFrame) -> list:
+    need = m.spec["numeric_in"] + m.spec["category_in"] + list(m.spec["date_in"])
+    return [c for c in need if c not in raw.columns]
+
+
+# ------------------------------------------------------------------ lưu / nạp
+def _slug(name: str) -> str:
+    s = re.sub(r"[^a-z0-9_-]+", "_", name.strip().lower())[:40].strip("_")
+    if not s:
+        raise ValueError("Tên mô hình cần có chữ hoặc số (a–z, 0–9).")
+    return s
+
+
+def save(m: TrainedModel, name: str) -> str:
+    slug = _slug(name)
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    joblib.dump({"pipeline": m.pipeline, "spec": m.spec, "meta": m.meta}, MODEL_DIR / f"{slug}.joblib")
+    (MODEL_DIR / f"{slug}.json").write_text(json.dumps(m.meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    return slug
+
+
+def list_saved() -> list:
+    out = []
+    for f in sorted(MODEL_DIR.glob("*.json")) if MODEL_DIR.exists() else []:
+        try:
+            meta = json.loads(f.read_text(encoding="utf-8"))
+            out.append({"name": f.stem, "target": meta["target"], "trained_at": meta["trained_at"], "mae": meta["test"]["model"]["MAE"]})
+        except (OSError, ValueError, KeyError):
+            continue
+    return out
+
+
+def load(name: str) -> TrainedModel:
+    """Nạp mô hình do chính ứng dụng này đã lưu trong models/user (không nhận tệp từ bên ngoài)."""
+    f = MODEL_DIR / f"{_slug(name)}.joblib"
+    if not f.exists():
+        raise FileNotFoundError(f"Không có mô hình '{name}'.")
+    d = joblib.load(f)
+    return TrainedModel(d["pipeline"], d["spec"], d["meta"], {})
