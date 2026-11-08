@@ -71,3 +71,7 @@ Model rationale:
 - Lỗi `ModuleNotFoundError: No module named '_loss'` khi mở app: file models/best_pipeline.joblib được lưu bằng scikit-learn 1.8.0 và không đọc được trên phiên bản khác.
 - Cách sửa: bỏ file .joblib khỏi gói; app.py tự gọi train_model.py (chỉ dùng tập train, tham số trong models/best_params.json) ở lần chạy đầu và lưu lại file mới, hợp với phiên bản scikit-learn trên máy.
 - Lưu ý trung thực: tham số gốc của mô hình đã chọn không còn lưu lại, nên mình chạy lại đúng quy trình tìm kiếm (20 cấu hình, seed 0, chỉ dùng validation). Phiên bản scikit-learn khác cho ra cấu hình tốt nhất hơi khác (validation MAE 138,759 AUD, so với 138,431 trước đó). Số liệu test (MAE 182,198 AUD) là của mô hình gốc; mô hình huấn luyện lại KHÔNG được chạy lại trên test để giữ nguyên nguyên tắc dùng test một lần. Kỳ vọng sai số tương đương.
+
+## Trình huấn luyện cho dữ liệu bất kỳ (automl.py)
+- Áp dụng cùng kỷ luật của pipeline này trong mã: chia trước khi học, chia theo thời gian khi có cột ngày, bộ tiền xử lý chỉ học từ train, baseline, chọn theo validation, test chấm một lần.
+- Trên dữ liệu Melbourne (cùng cách chia 9,587/2,239/1,754 dòng) trình tự động cho test MAE khoảng 194,700 AUD, cao hơn bản thủ công (182,198 AUD) vì không dùng các biến thiết kế riêng cho bộ dữ liệu này. Đây là đánh đổi chấp nhận được của công cụ tổng quát.

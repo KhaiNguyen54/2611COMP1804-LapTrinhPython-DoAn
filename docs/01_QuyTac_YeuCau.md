@@ -43,6 +43,15 @@ Tiêu chí đạt:
 - Mô hình không phụ thuộc file nhị phân gắn với phiên bản thư viện: có `train_model.py` huấn luyện lại tại máy.
 - Nhật ký các bước và quyết định lưu trong `ml_pipeline/PIPELINE.md`.
 
+### Huấn luyện và dự đoán trên dữ liệu giá bất kỳ
+Ứng dụng cho phép tải một tệp CSV giá bất kỳ, huấn luyện và dự đoán trên đó. Bộ huấn luyện áp dụng cùng kỷ luật như trên:
+- Tự nhận cột giá và cột ngày; có cột ngày thì chia theo thời gian, nếu không thì chia ngẫu nhiên cố định seed và có cảnh báo.
+- Làm sạch có báo cáo từng quy tắc; loại cột mã định danh, địa chỉ/mô tả tự do, hằng số và cột trùng gần như hoàn toàn với giá (nghi rò rỉ).
+- Luôn có baseline; chọn mô hình theo validation; test chỉ chấm một lần cho mô hình đã chọn.
+- Báo sai số bằng đơn vị gốc, khoảng ước lượng 80% và cảnh báo khi kết quả đáng ngờ (R² quá cao, sai số test lệch xa validation, dữ liệu nhỏ).
+- Dự đoán được một dòng hoặc cả tệp CSV (tải kết quả về); lưu và nạp lại mô hình do chính ứng dụng tạo.
+- Có kiểm thử khóa các lỗi quan trọng: chia theo thời gian, loại cột rò rỉ, dữ liệu nhiễu thuần túy không được dự đoán được.
+
 ## 5. Giao diện
 **Quy tắc:** ứng dụng web tương tác bằng Streamlit.
 
@@ -72,8 +81,8 @@ Tiêu chí đạt:
 
 ## 8. Khuyến khích (làm thêm khi dư thời gian)
 - Lấy dữ liệu trực tuyến/thời gian thực qua API hoặc Web Scraping.
-- Triển khai ứng dụng lên Internet (ví dụ Streamlit Community Cloud).
-- Tiêu chí: có hướng dẫn truy cập và không lộ khóa/mật khẩu trong repo.
+- Triển khai ứng dụng bằng **Docker Compose** (ứng dụng + MySQL chạy cùng nhau bằng một lệnh), hướng dẫn ở `docs/05_TrienKhai.md`.
+- Tiêu chí: mật khẩu chỉ đặt trong tệp `.env` không đưa lên Git; CSDL và mô hình người dùng lưu trong volume; ứng dụng tự khởi tạo CSDL khi chạy lần đầu.
 
 ## 9. Tiêu chí đánh giá chính (đề cương)
 Thu thập và tổ chức dữ liệu · Xử lý dữ liệu bằng thư viện Python · Phân tích và trực quan hóa · Giao diện người dùng · Cơ sở dữ liệu · Mức độ hoàn thiện của ứng dụng.

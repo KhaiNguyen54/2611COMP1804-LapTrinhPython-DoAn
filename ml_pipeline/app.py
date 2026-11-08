@@ -1,6 +1,6 @@
 """Ứng dụng dự đoán và quản lý giá nhà Melbourne. Chạy: streamlit run app.py
 
-Thành phần: dự đoán (mô hình ML) · phân tích dữ liệu · quản lý nhà (MySQL) · lịch sử dự đoán (MySQL) · thông tin mô hình.
+Thành phần: dự đoán (mô hình ML) · phân tích dữ liệu · huấn luyện trên dữ liệu của bạn · quản lý nhà (MySQL) · lịch sử dự đoán (MySQL) · thông tin mô hình.
 Nếu chưa có MySQL, các tab dự đoán, phân tích và thông tin mô hình vẫn dùng được."""
 import json
 import pathlib
@@ -11,6 +11,7 @@ import streamlit as st
 import analysis
 import db
 import predictor
+import ui_custom
 import ui_manage
 from validation import PROPERTY_TYPES
 
@@ -37,8 +38,8 @@ db_ok, db_msg = db.check()
 st.title("🏠 Dự đoán giá nhà Melbourne")
 st.caption("Mô hình HistGradientBoosting huấn luyện trên giao dịch 01/2016–06/2017. Giá tính bằng AUD, chỉ mang tính tham khảo.")
 
-tab_pred, tab_an, tab_house, tab_hist, tab_info = st.tabs(
-    ["Dự đoán", "Phân tích dữ liệu", "Quản lý nhà", "Lịch sử dự đoán", "Về mô hình"])
+tab_pred, tab_an, tab_custom, tab_house, tab_hist, tab_info = st.tabs(
+    ["Dự đoán", "Phân tích dữ liệu", "Dữ liệu của bạn", "Quản lý nhà", "Lịch sử dự đoán", "Về mô hình"])
 
 # ------------------------------------------------------------------ dự đoán
 with tab_pred:
@@ -127,6 +128,10 @@ with tab_an:
     t1.dataframe(analysis.stats_by(df, "Type"))
     t2.dataframe(analysis.stats_by(df, "Regionname"))
     t3.dataframe(analysis.stats_by_distance(df))
+
+# ------------------------------------------------------------------ dữ liệu giá bất kỳ do người dùng tải lên
+with tab_custom:
+    ui_custom.render()
 
 # ------------------------------------------------------------------ cơ sở dữ liệu
 with tab_house:
