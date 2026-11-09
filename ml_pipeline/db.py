@@ -81,7 +81,7 @@ def check() -> tuple:
         with connect() as c, c.cursor() as cur:
             cur.execute("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() "
                         "AND table_name IN ('suburbs','houses','predictions','users')")
-            if cur.fetchone()["n"] < 4 or not _has_column(cur, "predictions", "user_id"):
+            if cur.fetchone()["n"] < 4 or not (_has_column(cur, "predictions", "user_id") and _has_column(cur, "houses", "created_by")):
                 return False, "Đã kết nối MySQL nhưng chưa có đủ bảng hoặc cột mới. Chạy: python init_db.py"
         return True, ""
     except pymysql.MySQLError as e:
@@ -118,6 +118,9 @@ def _migrate(cur):
     if not _has_column(cur, "predictions", "user_id"):
         cur.execute("ALTER TABLE predictions ADD COLUMN user_id INT NULL AFTER house_id, ADD KEY idx_pred_user (user_id), "
                     "ADD CONSTRAINT fk_pred_user FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE SET NULL")
+    if not _has_column(cur, "houses", "created_by"):
+        cur.execute("ALTER TABLE houses ADD COLUMN created_by INT NULL AFTER note, ADD KEY idx_houses_creator (created_by), "
+                    "ADD CONSTRAINT fk_houses_creator FOREIGN KEY (created_by) REFERENCES users (user_id) ON DELETE SET NULL")
 
 
 def reset_data():
@@ -167,11 +170,13 @@ _HOUSE_COLS = ("suburb", "property_type", "rooms", "bathroom", "car", "landsize"
                "year_built", "sale_date", "price", "address", "note")
 
 
-def add_house(data: dict) -> int:
+def add_house(data: dict, created_by: int = None) -> int:
+    """Thêm nhà. `created_by` là người thêm (None cho dữ liệu gốc nạp từ tệp, chỉ quản trị sửa/xóa được)."""
     d = _validated(data)
+    cols = _HOUSE_COLS + ("created_by",)
     with connect() as c, c.cursor() as cur:
-        cur.execute(f"INSERT INTO houses ({', '.join(_HOUSE_COLS)}) VALUES ({', '.join(['%s'] * len(_HOUSE_COLS))})",
-                    [d.get(k) for k in _HOUSE_COLS])
+        cur.execute(f"INSERT INTO houses ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))})",
+                    [d.get(k) for k in _HOUSE_COLS] + [created_by])
         return cur.lastrowid
 
 
@@ -181,17 +186,24 @@ def get_house(house_id: int):
         return cur.fetchone()
 
 
-def update_house(house_id: int, data: dict) -> bool:
+def update_house(house_id: int, data: dict, owner_id: int = None) -> bool:
+    """`owner_id`: chỉ sửa được nhà do người này thêm (None = không giới hạn, dành cho quản trị). Không bao giờ đổi người thêm."""
     d = _validated(data)
+    sql, args = f"UPDATE houses SET {', '.join(k + ' = %s' for k in _HOUSE_COLS)} WHERE house_id = %s", \
+        [d.get(k) for k in _HOUSE_COLS] + [house_id]
+    if owner_id is not None:
+        sql += " AND created_by = %s"; args.append(int(owner_id))
     with connect() as c, c.cursor() as cur:
-        cur.execute(f"UPDATE houses SET {', '.join(k + ' = %s' for k in _HOUSE_COLS)} WHERE house_id = %s",
-                    [d.get(k) for k in _HOUSE_COLS] + [house_id])
+        cur.execute(sql, args)
         return cur.rowcount > 0
 
 
-def delete_house(house_id: int) -> bool:
+def delete_house(house_id: int, owner_id: int = None) -> bool:
+    sql, args = "DELETE FROM houses WHERE house_id = %s", [house_id]
+    if owner_id is not None:
+        sql += " AND created_by = %s"; args.append(int(owner_id))
     with connect() as c, c.cursor() as cur:
-        cur.execute("DELETE FROM houses WHERE house_id = %s", (house_id,))
+        cur.execute(sql, args)
         return cur.rowcount > 0
 
 
@@ -209,6 +221,8 @@ def _where(f: dict) -> tuple:
                      ("rooms_max", "h.rooms <= %s"), ("date_from", "h.sale_date >= %s"), ("date_to", "h.sale_date <= %s")):
         if f.get(key) is not None:
             cond.append(sql); args.append(f[key])
+    if f.get("created_by") is not None:
+        cond.append("h.created_by = %s"); args.append(int(f["created_by"]))
     kw = (f.get("keyword") or "").strip()
     if kw:
         cond.append("(h.address LIKE %s OR h.note LIKE %s OR h.suburb LIKE %s)"); args += [_like(kw)] * 3
@@ -224,7 +238,8 @@ def search_houses(filters: dict = None, order: str = "Mới nhập nhất", page
     with connect() as c, c.cursor() as cur:
         cur.execute(f"SELECT COUNT(*) AS n FROM houses h{where}", args)
         total = cur.fetchone()["n"]
-        cur.execute(f"SELECT h.* FROM houses h{where} ORDER BY {order_sql} LIMIT %s OFFSET %s",
+        cur.execute(f"SELECT h.*, u.username AS creator FROM houses h LEFT JOIN users u ON u.user_id = h.created_by{where} "
+                    f"ORDER BY {order_sql} LIMIT %s OFFSET %s",
                     args + [page_size, (page - 1) * page_size])
         return cur.fetchall(), total
 

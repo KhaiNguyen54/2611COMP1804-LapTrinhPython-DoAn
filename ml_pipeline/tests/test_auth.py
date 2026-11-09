@@ -5,7 +5,7 @@ import auth
 import db
 import init_db
 import manage_users
-from conftest import make_user, wipe_users
+from conftest import house, make_user, wipe_users
 
 
 # ---------------------------------------------------------------- băm mật khẩu (không cần MySQL)
@@ -53,7 +53,7 @@ def test_mat_khau_khong_duoc_trung_ten_dang_nhap():
 
 def test_bang_phan_quyen():
     guest, user, admin = None, {"role": "user"}, {"role": "admin"}
-    for act in ("save_prediction", "save_model", "add_house"):
+    for act in ("save_prediction", "save_model", "add_house", "edit_own_house", "delete_own_house"):
         assert not auth.can(guest, act) and auth.can(user, act) and auth.can(admin, act)
     for act in ("edit_house", "delete_house", "view_all_predictions", "manage_users"):
         assert not auth.can(guest, act) and not auth.can(user, act) and auth.can(admin, act)
@@ -259,17 +259,52 @@ def test_xoa_tai_khoan_giu_lai_lich_su_khong_gan_nguoi_dung(clean_db):
     assert total == 1 and rows[0]["prediction_id"] == pid and rows[0]["user_id"] is None and rows[0]["username"] is None
 
 
+# ---------------------------------------------------------------- nhà theo người thêm
+def test_chu_nha_sua_xoa_duoc_nha_cua_minh_nhung_khong_dong_vao_nha_nguoi_khac(clean_db):
+    a, b = make_user("nguoi_a"), make_user("nguoi_b")
+    mine, theirs, original = (db.add_house(house(), created_by=a["user_id"]), db.add_house(house(), created_by=b["user_id"]),
+                              db.add_house(house()))                       # nhà gốc: không có người thêm
+    assert db.get_house(mine)["created_by"] == a["user_id"] and db.get_house(original)["created_by"] is None
+    assert db.update_house(mine, house(price=950_000), owner_id=a["user_id"]) is True
+    assert db.get_house(mine)["price"] == 950_000 and db.get_house(mine)["created_by"] == a["user_id"]   # sửa không đổi người thêm
+    for hid in (theirs, original):                                         # kể cả khi biết mã
+        assert db.update_house(hid, house(price=1), owner_id=a["user_id"]) is False
+        assert db.delete_house(hid, owner_id=a["user_id"]) is False
+        assert db.get_house(hid)["price"] == 900_000
+    assert db.delete_house(mine, owner_id=a["user_id"]) is True
+    assert db.update_house(original, house(price=910_000)) is True        # owner_id=None (quản trị) sửa được mọi nhà
+    assert db.delete_house(theirs) is True
+
+
+def test_loc_nha_cua_toi_va_cot_nguoi_them(clean_db):
+    a = make_user("nguoi_a")
+    db.add_house(house(), created_by=a["user_id"]); db.add_house(house())
+    rows, total = db.search_houses({"created_by": a["user_id"]})
+    assert total == 1 and rows[0]["creator"] == "nguoi_a"
+    assert db.search_houses({})[1] == 2
+
+
+def test_xoa_tai_khoan_giu_lai_nha_va_thanh_du_lieu_chung(clean_db):
+    a, _ = make_user("nguoi_a"), make_user("quan_tri", role="admin")
+    hid = db.add_house(house(), created_by=a["user_id"])
+    db.delete_user(a["user_id"])
+    assert db.get_house(hid)["created_by"] is None
+
+
 # ---------------------------------------------------------------- nâng cấp CSDL tạo từ phiên bản cũ
 def test_nang_cap_csdl_cu_chua_co_cot_user_id(clean_db):
     with db.connect() as c, c.cursor() as cur:                   # mô phỏng CSDL của phiên bản trước khi có tài khoản
         cur.execute("ALTER TABLE predictions DROP FOREIGN KEY fk_pred_user")
         cur.execute("ALTER TABLE predictions DROP COLUMN user_id")
+        cur.execute("ALTER TABLE houses DROP FOREIGN KEY fk_houses_creator")
+        cur.execute("ALTER TABLE houses DROP COLUMN created_by")
     ok, msg = db.check()
     assert not ok and "init_db.py" in msg                        # app báo rõ cần chạy init_db
     db.init_schema(); db.init_schema()                           # nâng cấp, chạy lặp lại không lỗi
     assert db.check() == (True, "")
     u = make_user()
     assert db.add_prediction(dict(PRED, user_id=u["user_id"])) > 0
+    assert db.add_house(house(), created_by=u["user_id"]) > 0
 
 
 # ---------------------------------------------------------------- dòng lệnh quản lý tài khoản

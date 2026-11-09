@@ -11,7 +11,7 @@ from validation import PROPERTY_TYPES
 
 HOUSE_COLUMNS = {"house_id": "Mã", "suburb": "Suburb", "property_type": "Loại", "rooms": "Phòng", "bathroom": "Tắm",
                  "car": "Xe", "landsize": "Đất (m²)", "building_area": "Xây dựng (m²)", "year_built": "Năm xây",
-                 "sale_date": "Ngày bán", "price": "Giá (AUD)", "address": "Địa chỉ", "note": "Ghi chú"}
+                 "sale_date": "Ngày bán", "price": "Giá (AUD)", "address": "Địa chỉ", "note": "Ghi chú", "creator": "Người thêm"}
 PRED_COLUMNS = {"prediction_id": "Mã", "created_at": "Thời điểm", "suburb": "Suburb", "property_type": "Loại",
                 "rooms": "Phòng", "sale_month": "Tháng", "sale_year": "Năm", "predicted_price": "Dự đoán (AUD)",
                 "price_low": "Cận dưới", "price_high": "Cận trên", "actual_price": "Giá thực tế", "model_version": "Mô hình"}
@@ -72,7 +72,7 @@ def house_fields(suburbs: list, d: dict) -> dict:
 
 # ------------------------------------------------------------------ quản lý nhà
 def render_houses(user=None):
-    """Khách: chỉ xem/tìm kiếm. Người dùng đăng nhập: thêm thêm nhà. Quản trị: thêm cả sửa/xóa."""
+    """Khách: chỉ xem/tìm kiếm. Người dùng đăng nhập: thêm nhà, sửa/xóa nhà do mình thêm. Quản trị: sửa/xóa mọi nhà."""
     st.subheader("Quản lý dữ liệu nhà")
     if not db_gate("retry_houses"):
         return
@@ -80,20 +80,20 @@ def render_houses(user=None):
     modes = ["Danh sách / tìm kiếm"]
     if auth.can(user, "add_house"):
         modes.append("Thêm")
-    if auth.can(user, "edit_house") or auth.can(user, "delete_house"):
+    if any(auth.can(user, a) for a in ("edit_own_house", "delete_own_house", "edit_house", "delete_house")):
         modes.append("Sửa / Xóa")
     if len(modes) == 1:
         ui_auth.need_login("thêm nhà mới")
     mode = st.radio("Thao tác", modes, horizontal=True, key="house_mode") if len(modes) > 1 else modes[0]
     if mode == "Danh sách / tìm kiếm":
-        _house_list(suburbs)
+        _house_list(suburbs, user)
     elif mode == "Thêm":
         _house_add(suburbs, user)
     else:
         _house_edit(suburbs, user)
 
 
-def _house_list(suburbs):
+def _house_list(suburbs, user=None):
     stats = db.house_stats()
     with st.expander("Bộ lọc", expanded=True):
         c1, c2 = st.columns(2)
@@ -106,12 +106,13 @@ def _house_list(suburbs):
         rooms = c5.slider("Số phòng", 1, 20, (1, 20))
         dr = c6.date_input("Ngày bán", value=(), help="Chọn ngày bắt đầu và kết thúc; để trống nếu không lọc.")
         kw = st.text_input("Tìm theo từ khóa (địa chỉ, ghi chú, suburb)")
+        mine = st.checkbox("Chỉ nhà do tôi thêm", key="house_mine") if user else False
         c7, c8 = st.columns(2)
         order = c7.selectbox("Sắp xếp", list(db.ORDERS))
         size = c8.selectbox("Số dòng mỗi trang", [10, 20, 50, 100], index=1)
     filters = {"suburbs": sel_sub, "types": sel_type, "price_min": pmin or None, "price_max": pmax or None,
                "rooms_min": rooms[0] if rooms[0] > 1 else None, "rooms_max": rooms[1] if rooms[1] < 20 else None,
-               "keyword": kw}
+               "keyword": kw, "created_by": user["user_id"] if mine else None}
     if isinstance(dr, (tuple, list)) and len(dr) == 2:
         filters["date_from"], filters["date_to"] = dr
     _, total = db.search_houses(filters, order, 1, 1)
@@ -133,7 +134,7 @@ def _house_add(suburbs, user=None):
                 st.error("Bạn cần đăng nhập để thêm nhà.")
                 return
             try:
-                new_id = db.add_house(data)
+                new_id = db.add_house(data, created_by=user["user_id"])
                 st.success(f"Đã thêm nhà mã {new_id}.")
             except ValueError as e:
                 st.error(str(e))
@@ -143,17 +144,23 @@ def _house_add(suburbs, user=None):
 
 def _house_edit(suburbs, user=None):
     stats = db.house_stats()
-    can_edit, can_delete = auth.can(user, "edit_house"), auth.can(user, "delete_house")
     hid = int(st.number_input("Mã nhà cần sửa/xóa", 1, 2_000_000_000, 1, step=1))
     house = db.get_house(hid)
     if not house:
         st.info(f"Không có nhà mã {hid} (tổng {stats['n']:,} nhà). Xem mã ở tab Danh sách.")
         return
+    mine = user is not None and house["created_by"] == user["user_id"]
+    can_edit = auth.can(user, "edit_house") or (mine and auth.can(user, "edit_own_house"))
+    can_delete = auth.can(user, "delete_house") or (mine and auth.can(user, "delete_own_house"))
+    owner = None if auth.can(user, "edit_house") and auth.can(user, "delete_house") else user["user_id"]   # quản trị không bị giới hạn
+    if not (can_edit or can_delete):
+        st.info("Bạn chỉ sửa hoặc xóa được nhà do chính bạn thêm. Nhà này là dữ liệu gốc hoặc do người khác thêm.")
+        return
     with st.form(f"form_edit_house_{hid}"):
         data = house_fields(suburbs, house)
         if st.form_submit_button("Cập nhật", disabled=not can_edit):
             try:
-                st.success("Đã cập nhật.") if db.update_house(hid, data) else st.warning("Không có bản ghi nào thay đổi.")
+                st.success("Đã cập nhật.") if db.update_house(hid, data, owner) else st.warning("Không có bản ghi nào thay đổi.")
             except ValueError as e:
                 st.error(str(e))
             except db.DBError as e:
@@ -162,7 +169,7 @@ def _house_edit(suburbs, user=None):
     confirm = st.checkbox(f"Tôi xác nhận xóa nhà mã {hid}", key=f"confirm_del_{hid}")
     if st.button("Xóa nhà", disabled=not (confirm and can_delete), key=f"del_{hid}"):
         try:
-            st.success("Đã xóa.") if db.delete_house(hid) else st.warning("Nhà này không còn tồn tại.")
+            st.success("Đã xóa.") if db.delete_house(hid, owner) else st.warning("Nhà này không còn tồn tại.")
         except db.DBError as e:
             st.error(f"Lỗi CSDL: {e}")
 
