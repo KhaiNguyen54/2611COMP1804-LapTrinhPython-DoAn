@@ -216,7 +216,7 @@ def test_nguoi_dung_thuong_chi_them_duoc_nha_va_chi_thay_lich_su_cua_minh(app_us
         button(at, "Lưu vào lịch sử dự đoán").click().run()
     at = run_as(a)
     assert "Tài khoản" not in tab_labels(at)
-    assert at.radio(key="house_mode").options == ["Danh sách / tìm kiếm", "Thêm"]   # không có Sửa / Xóa
+    assert at.radio(key="house_mode").options == ["Danh sách / tìm kiếm", "Thêm", "Sửa / Xóa"]   # Sửa / Xóa chỉ với nhà của mình
     assert any("1 lượt dự đoán của bạn" in c.value for c in at.caption)
     other = db.list_predictions(user_id=b["user_id"])[0][0]["prediction_id"]
     at.number_input(key="hist_id").set_value(other).run()
@@ -261,7 +261,46 @@ def test_tai_khoan_bi_xoa_hoac_ha_quyen_co_hieu_luc_ngay(app_users):
     assert "Tài khoản" in tab_labels(at)
     db.set_role(admin["user_id"], "user")                          # bị hạ quyền trong lúc phiên còn mở
     at.run()
-    assert "Tài khoản" not in tab_labels(at) and at.radio(key="house_mode").options == ["Danh sách / tìm kiếm", "Thêm"]
+    assert "Tài khoản" not in tab_labels(at) and at.radio(key="house_mode").options == ["Danh sách / tìm kiếm", "Thêm", "Sửa / Xóa"]
     db.delete_user(admin["user_id"])                               # bị xóa tài khoản: tự thành khách
     at.run()
     assert not at.exception and "auth_user_id" not in at.session_state and button(at, "Lưu vào lịch sử dự đoán").disabled
+
+
+def test_nguoi_dung_them_roi_sua_xoa_nha_cua_minh_va_khong_dong_vao_nha_khac(app_users):
+    a, b = make_user("nguoi_a"), make_user("nguoi_b")
+    original = db.search_houses({}, "Mới nhập nhất", 1, 1)[0][0]["house_id"]        # dữ liệu gốc, không có người thêm
+    theirs = db.add_house(house(note="của B"), created_by=b["user_id"])
+    at = run_as(a)
+    at.radio(key="house_mode").set_value("Thêm").run()
+    next(n for n in at.number_input if n.label == "Giá bán (AUD)").set_value(777_000)
+    button(at, "Thêm nhà").click().run()
+    assert not at.exception
+    mine = db.search_houses({"created_by": a["user_id"]})[0][0]["house_id"]
+    assert db.get_house(mine)["created_by"] == a["user_id"]                        # lưu đúng người thêm
+    at.radio(key="house_mode").set_value("Sửa / Xóa").run()
+    # nhà của mình: sửa được
+    next(n for n in at.number_input if n.label == "Mã nhà cần sửa/xóa").set_value(mine).run()
+    next(n for n in at.number_input if n.label == "Giá bán (AUD)").set_value(888_000)
+    button(at, "Cập nhật").click().run()
+    assert not at.exception and db.get_house(mine)["price"] == 888_000
+    # nhà gốc và nhà của người khác: không có form, chỉ có thông báo
+    for hid in (original, theirs):
+        next(n for n in at.number_input if n.label == "Mã nhà cần sửa/xóa").set_value(hid).run()
+        assert any("do chính bạn thêm" in i.value for i in at.info)
+        assert not [b_ for b_ in at.button if b_.label in ("Cập nhật", "Xóa nhà")]
+    # xóa nhà của mình (phải tick xác nhận)
+    next(n for n in at.number_input if n.label == "Mã nhà cần sửa/xóa").set_value(mine).run()
+    assert button(at, "Xóa nhà").disabled
+    at.checkbox(key=f"confirm_del_{mine}").check().run()
+    button(at, "Xóa nhà").click().run()
+    assert db.get_house(mine) is None and db.get_house(theirs) is not None and db.get_house(original) is not None
+
+
+def test_loc_chi_nha_do_toi_them(app_users):
+    a = make_user("nguoi_a")
+    db.add_house(house(note="nha-rieng-cua-a"), created_by=a["user_id"])
+    at = run_as(a)
+    at.checkbox(key="house_mine").check().run()
+    assert not at.exception and any("1 nhà khớp bộ lọc" in c.value for c in at.caption)
+    assert "house_mine" not in [c.key for c in run().checkbox]                   # khách không có ô này

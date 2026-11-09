@@ -31,7 +31,9 @@ PERMISSIONS = {
     "save_prediction": ("user", "admin"),
     "save_model": ("user", "admin"),
     "add_house": ("user", "admin"),
-    "edit_house": ("admin",),
+    "edit_own_house": ("user", "admin"),       # nhà do chính mình thêm
+    "delete_own_house": ("user", "admin"),
+    "edit_house": ("admin",),                  # nhà bất kỳ, kể cả dữ liệu gốc
     "delete_house": ("admin",),
     "view_all_predictions": ("admin",),
     "manage_users": ("admin",),

@@ -14,7 +14,7 @@ docker compose up -d --build
 Mở http://localhost:8501. Ứng dụng và MySQL chạy cùng nhau, tự tạo CSDL, nạp dữ liệu và tạo tài khoản quản trị (`ADMIN_USERNAME`, mặc định `admin`, cùng `ADMIN_PASSWORD` bạn đặt). Chi tiết: [docs/05_TrienKhai.md](docs/05_TrienKhai.md).
 
 ## Tài khoản
-Đăng ký hoặc đăng nhập ở thanh bên (cần MySQL). Khách vẫn dự đoán, xem phân tích, tìm kiếm nhà và huấn luyện thử trên CSV của mình. Đăng nhập để lưu lịch sử dự đoán, thêm nhà, lưu mô hình; quản trị viên còn sửa/xóa nhà và quản lý tài khoản. Phân quyền chi tiết: [docs/02_KienTruc.md](docs/02_KienTruc.md). Tạo quản trị viên đầu tiên khi chạy không Docker: `python manage_users.py add TEN --role admin`.
+Đăng ký hoặc đăng nhập ở thanh bên (cần MySQL). Khách vẫn dự đoán, xem phân tích, tìm kiếm nhà và huấn luyện thử trên CSV của mình. Đăng nhập để lưu lịch sử dự đoán, thêm nhà (và sửa/xóa nhà do mình thêm), lưu mô hình; quản trị viên còn sửa/xóa mọi nhà và quản lý tài khoản. Phân quyền chi tiết: [docs/02_KienTruc.md](docs/02_KienTruc.md). Tạo quản trị viên đầu tiên khi chạy không Docker: `python manage_users.py add TEN --role admin`.
 
 ## Huấn luyện trên dữ liệu của bạn
 Tab **Dữ liệu của bạn**: tải CSV có cột giá (hoặc bấm "Dùng dữ liệu mẫu"), chọn cột giá, bấm Huấn luyện. Ứng dụng tự làm sạch, chia dữ liệu (theo thời gian nếu có cột ngày), huấn luyện baseline cùng 3 mô hình, báo sai số trên tập test rồi cho dự đoán một dòng hoặc cả tệp CSV.

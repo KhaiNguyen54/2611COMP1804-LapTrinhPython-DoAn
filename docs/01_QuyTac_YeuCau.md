@@ -78,9 +78,9 @@ Tiêu chí đạt:
 - Đăng ký, đăng nhập, đăng xuất, đổi mật khẩu trên giao diện; quản trị viên xem danh sách, đổi vai trò, đặt lại mật khẩu, xóa tài khoản.
 - Mật khẩu chỉ lưu dạng băm có muối riêng (PBKDF2-HMAC-SHA256, từ 600,000 vòng); không ghi mật khẩu thô vào CSDL, log hay mã.
 - Đăng nhập sai luôn báo cùng một thông điệp (không lộ tên nào có thật); sai 5 lần liên tiếp thì khóa tài khoản 5 phút.
-- Ba mức quyền: khách (xem, dự đoán, phân tích, huấn luyện thử), người dùng (thêm nhà, lưu và quản lý lịch sử dự đoán của riêng mình, lưu mô hình), quản trị (sửa/xóa nhà, xem mọi lịch sử, quản lý tài khoản). Quyền kiểm tra lại ở mỗi lần chạy giao diện nên đổi vai trò có hiệu lực ngay.
+- Ba mức quyền: khách (xem, dự đoán, phân tích, huấn luyện thử), người dùng (thêm nhà rồi sửa/xóa nhà do chính mình thêm, lưu và quản lý lịch sử dự đoán của riêng mình, lưu mô hình), quản trị (sửa/xóa mọi nhà kể cả dữ liệu gốc, xem mọi lịch sử, quản lý tài khoản). Quyền kiểm tra lại ở mỗi lần chạy giao diện nên đổi vai trò có hiệu lực ngay.
 - Không bao giờ để hệ thống không còn quản trị viên; quản trị viên đầu tiên tạo qua biến môi trường `ADMIN_USERNAME`/`ADMIN_PASSWORD` hoặc `manage_users.py`, không có tài khoản mặc định cố định.
-- Có kiểm thử khóa các lỗi quan trọng: băm đúng, chống chèn SQL ở đăng nhập, khóa tạm, phân quyền, người dùng không sửa/xóa được lịch sử của người khác, nâng cấp CSDL cũ.
+- Có kiểm thử khóa các lỗi quan trọng: băm đúng, chống chèn SQL ở đăng nhập, khóa tạm, phân quyền, người dùng không sửa/xóa được lịch sử hay nhà của người khác, nâng cấp CSDL cũ.
 
 ## 7. Tích hợp
 **Quy tắc:** giao diện, xử lý dữ liệu, mô hình và CSDL là một ứng dụng thống nhất, hoạt động ổn định.

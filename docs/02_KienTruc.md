@@ -49,8 +49,9 @@ Khi chưa kết nối được MySQL, các tab dự đoán, phân tích và thô
 |---|---|---|---|
 | Dự đoán, phân tích, huấn luyện thử trên CSV, xem/tìm kiếm nhà | có | có | có |
 | Lưu lịch sử dự đoán, thêm nhà, lưu mô hình | không | có | có |
+| Sửa/xóa nhà | không | chỉ nhà do mình thêm | mọi nhà (kể cả dữ liệu gốc) |
 | Xem/sửa/xóa lịch sử dự đoán | không | của mình | tất cả |
-| Sửa/xóa nhà, quản lý tài khoản | không | không | có |
+| Quản lý tài khoản | không | không | có |
 
 Phiên đăng nhập chỉ nằm trong trình duyệt đang mở (tải lại trang là đăng nhập lại).
 

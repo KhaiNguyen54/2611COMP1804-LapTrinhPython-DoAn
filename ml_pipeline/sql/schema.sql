@@ -1,6 +1,21 @@
 -- Lược đồ MySQL cho ứng dụng dự đoán giá nhà Melbourne.
 -- Chạy lặp lại an toàn (CREATE TABLE IF NOT EXISTS). Mỗi câu lệnh kết thúc bằng dấu chấm phẩy ở cuối dòng.
 
+CREATE TABLE IF NOT EXISTS users (
+    user_id         INT          NOT NULL AUTO_INCREMENT,
+    username        VARCHAR(30)  NOT NULL,
+    password_hash   VARCHAR(255) NOT NULL,
+    role            VARCHAR(10)  NOT NULL DEFAULT 'user',
+    failed_logins   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    locked_until    DATETIME     NULL,
+    last_login      DATETIME     NULL,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id),
+    UNIQUE KEY uq_users_username (username),
+    CONSTRAINT chk_users_role CHECK (role IN ('admin', 'user')),
+    CONSTRAINT chk_users_username CHECK (CHAR_LENGTH(username) BETWEEN 3 AND 30)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS suburbs (
     suburb          VARCHAR(60)  NOT NULL,
     council_area    VARCHAR(60)  NOT NULL,
@@ -28,12 +43,15 @@ CREATE TABLE IF NOT EXISTS houses (
     price           BIGINT UNSIGNED NOT NULL,
     address         VARCHAR(120) NULL,
     note            VARCHAR(255) NULL,
+    created_by      INT          NULL,
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (house_id),
     KEY idx_houses_suburb (suburb),
     KEY idx_houses_type_price (property_type, price),
     KEY idx_houses_sale_date (sale_date),
     KEY idx_houses_price (price),
+    KEY idx_houses_creator (created_by),
+    CONSTRAINT fk_houses_creator FOREIGN KEY (created_by) REFERENCES users (user_id) ON DELETE SET NULL,
     CONSTRAINT fk_houses_suburb FOREIGN KEY (suburb) REFERENCES suburbs (suburb) ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT chk_houses_type CHECK (property_type IN ('h', 't', 'u')),
     CONSTRAINT chk_houses_rooms CHECK (rooms BETWEEN 1 AND 20),
@@ -43,21 +61,6 @@ CREATE TABLE IF NOT EXISTS houses (
     CONSTRAINT chk_houses_building CHECK (building_area IS NULL OR (building_area > 0 AND building_area <= 10000)),
     CONSTRAINT chk_houses_year CHECK (year_built IS NULL OR year_built BETWEEN 1800 AND 2030),
     CONSTRAINT chk_houses_price CHECK (price > 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE IF NOT EXISTS users (
-    user_id         INT          NOT NULL AUTO_INCREMENT,
-    username        VARCHAR(30)  NOT NULL,
-    password_hash   VARCHAR(255) NOT NULL,
-    role            VARCHAR(10)  NOT NULL DEFAULT 'user',
-    failed_logins   TINYINT UNSIGNED NOT NULL DEFAULT 0,
-    locked_until    DATETIME     NULL,
-    last_login      DATETIME     NULL,
-    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (user_id),
-    UNIQUE KEY uq_users_username (username),
-    CONSTRAINT chk_users_role CHECK (role IN ('admin', 'user')),
-    CONSTRAINT chk_users_username CHECK (CHAR_LENGTH(username) BETWEEN 3 AND 30)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS predictions (
