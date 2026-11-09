@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import auth
 import automl
 
 SAMPLE = pathlib.Path(__file__).parent.parent / "data" / "melb_data.csv"
@@ -27,7 +28,7 @@ def _fmt(v, kind="money"):
     return "—" if v is None or (isinstance(v, float) and np.isnan(v)) else (f"{v:,.0f}" if kind == "money" else f"{v:.3f}")
 
 
-def render():
+def render(user=None):
     st.subheader("Huấn luyện và dự đoán trên dữ liệu giá của bạn")
     st.caption("Tải một tệp CSV bất kỳ có cột giá (nhà, xe, sản phẩm…). Ứng dụng tự làm sạch, chia dữ liệu đúng cách, "
                "huấn luyện nhiều mô hình, báo sai số trung thực rồi cho bạn dự đoán.")
@@ -39,7 +40,7 @@ def render():
     if m is not None:
         _step_results(m)
         _step_predict(m)
-    _saved_models()
+    _saved_models(user)
 
 
 # ------------------------------------------------------------------ 1. dữ liệu
@@ -186,10 +187,12 @@ def _predict_batch(m):
 
 
 # ------------------------------------------------------------------ 5. lưu / nạp
-def _saved_models():
+def _saved_models(user=None):
     with st.expander("Lưu và nạp lại mô hình"):
         m = _get("model")
-        if m is not None:
+        if m is not None and not auth.can(user, "save_model"):
+            st.caption("Đăng nhập (thanh bên trái) để lưu mô hình. Bạn vẫn dự đoán được bằng mô hình vừa huấn luyện.")
+        elif m is not None:
             name = st.text_input("Đặt tên để lưu mô hình đang có", key=f"{S}_savename", max_chars=40)
             if st.button("Lưu mô hình", key=f"{S}_save"):
                 try:

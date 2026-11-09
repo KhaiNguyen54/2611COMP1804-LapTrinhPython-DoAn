@@ -36,9 +36,12 @@ Mô hình dự đoán nhà được huấn luyện sẵn lúc build image (chỉ
 ## Đưa lên Internet
 - Đặt ứng dụng sau một reverse proxy có HTTPS (Nginx, Caddy, Traefik…) trỏ về cổng 8501; Streamlit dùng WebSocket nên proxy cần cho phép nâng cấp kết nối.
 - Không đưa tệp `.env` lên Git; dùng mật khẩu riêng cho môi trường thật.
-- Ứng dụng không có đăng nhập: bất kỳ ai truy cập đều thêm/sửa/xóa được dữ liệu nhà. Nếu mở công khai, hãy giới hạn truy cập ở lớp proxy (mật khẩu cơ bản hoặc VPN).
+- Ứng dụng có tài khoản riêng: khách chỉ xem và dự đoán; thêm nhà, lưu lịch sử, lưu mô hình cần đăng nhập; sửa/xóa nhà và quản lý tài khoản chỉ dành cho quản trị. Quản trị viên đầu tiên được tạo từ `ADMIN_USERNAME`/`ADMIN_PASSWORD` trong `.env` ở lần khởi động đầu (đặt mật khẩu mạnh, riêng).
+- Nếu không muốn ai cũng tự đăng ký, đặt `ALLOW_REGISTRATION=0` rồi `docker compose up -d`; khi đó chỉ quản trị tạo được tài khoản (`docker compose exec app python manage_users.py add TEN`).
+- Đổi mật khẩu quản trị sau này: `docker compose exec app python manage_users.py passwd admin` (thay đổi `ADMIN_PASSWORD` trong `.env` không ghi đè tài khoản đã có).
+- Mật khẩu đi qua mạng mỗi lần đăng nhập, nên khi mở ra Internet bắt buộc bật HTTPS ở reverse proxy (HTTP thuần cho phép người khác đọc được mật khẩu). Sai mật khẩu 5 lần sẽ khóa tài khoản đó 5 phút; không có giới hạn theo địa chỉ IP, nên nếu cần hãy bổ sung ở proxy.
 
 ## Xử lý sự cố
-- `required variable MYSQL_PASSWORD is missing`: chưa tạo `.env` hoặc chưa điền mật khẩu.
+- `required variable MYSQL_PASSWORD is missing` (hoặc `ADMIN_PASSWORD`): chưa tạo `.env` hoặc chưa điền mật khẩu.
 - Ứng dụng khởi động lại liên tục: xem `docker compose logs app`; thường do mật khẩu trong `.env` khác với lần khởi tạo MySQL đầu tiên. Nếu mật khẩu đã đổi, chạy `docker compose down -v` để khởi tạo lại (mất dữ liệu).
 - Cổng 8501 bị chiếm: đặt `APP_PORT=8502` trong `.env`.

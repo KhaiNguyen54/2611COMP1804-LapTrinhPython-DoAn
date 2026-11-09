@@ -80,9 +80,9 @@ def check() -> tuple:
     try:
         with connect() as c, c.cursor() as cur:
             cur.execute("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() "
-                        "AND table_name IN ('suburbs','houses','predictions')")
-            if cur.fetchone()["n"] < 3:
-                return False, "Đã kết nối MySQL nhưng chưa có bảng. Chạy: python init_db.py"
+                        "AND table_name IN ('suburbs','houses','predictions','users')")
+            if cur.fetchone()["n"] < 4 or not _has_column(cur, "predictions", "user_id"):
+                return False, "Đã kết nối MySQL nhưng chưa có đủ bảng hoặc cột mới. Chạy: python init_db.py"
         return True, ""
     except pymysql.MySQLError as e:
         return False, f"Không kết nối được MySQL ({e.args[1] if len(e.args) > 1 else e})."
@@ -104,10 +104,24 @@ def init_schema():
         for stmt in (s.strip() for s in sql.split(";\n")):
             if stmt.strip(";").strip():
                 cur.execute(stmt)
+        _migrate(cur)
+
+
+def _has_column(cur, table: str, column: str) -> bool:
+    cur.execute("SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() "
+                "AND table_name = %s AND column_name = %s", (table, column))
+    return cur.fetchone()["n"] > 0
+
+
+def _migrate(cur):
+    """Nâng cấp CSDL tạo từ phiên bản cũ (CREATE TABLE IF NOT EXISTS không sửa bảng đã có). Chạy lặp lại an toàn."""
+    if not _has_column(cur, "predictions", "user_id"):
+        cur.execute("ALTER TABLE predictions ADD COLUMN user_id INT NULL AFTER house_id, ADD KEY idx_pred_user (user_id), "
+                    "ADD CONSTRAINT fk_pred_user FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE SET NULL")
 
 
 def reset_data():
-    """Xóa toàn bộ dữ liệu (giữ cấu trúc bảng)."""
+    """Xóa dữ liệu nhà, suburb và lịch sử dự đoán (giữ cấu trúc bảng). KHÔNG xóa tài khoản người dùng."""
     with connect() as c, c.cursor() as cur:
         cur.execute("SET FOREIGN_KEY_CHECKS = 0")
         for t in ("predictions", "houses", "suburbs"):
@@ -223,7 +237,7 @@ def house_stats() -> dict:
 
 
 # ---------------------------------------------------------------- predictions
-_PRED_COLS = ("house_id", "suburb", "property_type", "rooms", "bathroom", "car", "distance", "landsize",
+_PRED_COLS = ("house_id", "user_id", "suburb", "property_type", "rooms", "bathroom", "car", "distance", "landsize",
               "building_area", "year_built", "sale_month", "sale_year", "predicted_price", "price_low",
               "price_high", "actual_price", "model_version")
 
@@ -239,27 +253,131 @@ def add_prediction(data: dict) -> int:
         return cur.lastrowid
 
 
-def list_predictions(suburb: str = None, page: int = 1, page_size: int = 20) -> tuple:
+def list_predictions(suburb: str = None, page: int = 1, page_size: int = 20, user_id: int = None) -> tuple:
+    """Lịch sử dự đoán, mới nhất trước. `user_id` giới hạn trong lượt của một người dùng (None = tất cả)."""
     page, page_size = max(int(page), 1), min(max(int(page_size), 1), 500)
-    where, args = ("WHERE suburb = %s", [suburb]) if suburb else ("", [])
+    cond, args = [], []
+    if suburb:
+        cond.append("p.suburb = %s"); args.append(suburb)
+    if user_id is not None:
+        cond.append("p.user_id = %s"); args.append(int(user_id))
+    where = (" WHERE " + " AND ".join(cond)) if cond else ""
     with connect() as c, c.cursor() as cur:
-        cur.execute(f"SELECT COUNT(*) AS n FROM predictions {where}", args)
+        cur.execute(f"SELECT COUNT(*) AS n FROM predictions p{where}", args)
         total = cur.fetchone()["n"]
-        cur.execute(f"SELECT * FROM predictions {where} ORDER BY prediction_id DESC LIMIT %s OFFSET %s",
-                    args + [page_size, (page - 1) * page_size])
+        cur.execute(f"SELECT p.*, u.username FROM predictions p LEFT JOIN users u ON u.user_id = p.user_id{where} "
+                    "ORDER BY p.prediction_id DESC LIMIT %s OFFSET %s", args + [page_size, (page - 1) * page_size])
         return cur.fetchall(), total
 
 
-def set_actual_price(prediction_id: int, actual_price) -> bool:
+def set_actual_price(prediction_id: int, actual_price, owner_id: int = None) -> bool:
+    """`owner_id`: chỉ sửa được lượt của người này (None = không giới hạn, dành cho quản trị)."""
     if actual_price is not None and int(actual_price) <= 0:
         raise ValueError("Giá thực tế phải lớn hơn 0.")
+    sql, args = "UPDATE predictions SET actual_price = %s WHERE prediction_id = %s", [
+        None if actual_price is None else int(actual_price), prediction_id]
+    if owner_id is not None:
+        sql += " AND user_id = %s"; args.append(int(owner_id))
     with connect() as c, c.cursor() as cur:
-        cur.execute("UPDATE predictions SET actual_price = %s WHERE prediction_id = %s",
-                    (None if actual_price is None else int(actual_price), prediction_id))
+        cur.execute(sql, args)
         return cur.rowcount > 0
 
 
-def delete_prediction(prediction_id: int) -> bool:
+def delete_prediction(prediction_id: int, owner_id: int = None) -> bool:
+    sql, args = "DELETE FROM predictions WHERE prediction_id = %s", [prediction_id]
+    if owner_id is not None:
+        sql += " AND user_id = %s"; args.append(int(owner_id))
     with connect() as c, c.cursor() as cur:
-        cur.execute("DELETE FROM predictions WHERE prediction_id = %s", (prediction_id,))
+        cur.execute(sql, args)
+        return cur.rowcount > 0
+
+
+# ---------------------------------------------------------------- users
+ROLES = ("admin", "user")
+_USER_PUBLIC = "user_id, username, role, failed_logins, last_login, created_at"
+
+
+def create_user(username: str, password_hash: str, role: str = "user") -> int:
+    """Tạo tài khoản. `username` phải được chuẩn hóa/kiểm tra ở auth.py. Trùng tên -> ValueError."""
+    if role not in ROLES:
+        raise ValueError("Vai trò không hợp lệ.")
+    try:
+        with connect() as c, c.cursor() as cur:
+            cur.execute("INSERT INTO users (username, password_hash, role) VALUES (%s, %s, %s)",
+                        (username, password_hash, role))
+            return cur.lastrowid
+    except pymysql.IntegrityError as e:
+        if e.args and e.args[0] == 1062:
+            raise ValueError("Tên đăng nhập đã được dùng.") from None
+        raise
+
+
+def get_user_by_name(username: str):
+    """Dòng đầy đủ (kèm password_hash và cờ `locked` tính theo đồng hồ của MySQL) hoặc None."""
+    with connect() as c, c.cursor() as cur:
+        cur.execute("SELECT *, (locked_until IS NOT NULL AND locked_until > NOW()) AS locked "
+                    "FROM users WHERE username = %s", (username,))
+        return cur.fetchone()
+
+
+def get_user(user_id: int):
+    """Thông tin công khai (không có mật khẩu) hoặc None."""
+    with connect() as c, c.cursor() as cur:
+        cur.execute(f"SELECT {_USER_PUBLIC} FROM users WHERE user_id = %s", (user_id,))
+        return cur.fetchone()
+
+
+def list_users() -> list:
+    with connect() as c, c.cursor() as cur:
+        cur.execute(f"SELECT {_USER_PUBLIC}, (locked_until IS NOT NULL AND locked_until > NOW()) AS locked "
+                    "FROM users ORDER BY user_id")
+        return cur.fetchall()
+
+
+def record_login_failure(user_id: int, max_attempts: int, lock_minutes: int):
+    """Tăng bộ đếm đăng nhập sai; đủ `max_attempts` thì khóa `lock_minutes` phút và đếm lại từ 0.
+    (MySQL tính các phép gán từ trái sang phải, nên cột locked_until phải đứng trước failed_logins.)"""
+    with connect() as c, c.cursor() as cur:
+        cur.execute("UPDATE users SET "
+                    "locked_until = IF(failed_logins + 1 >= %s, NOW() + INTERVAL %s MINUTE, locked_until), "
+                    "failed_logins = IF(failed_logins + 1 >= %s, 0, failed_logins + 1) WHERE user_id = %s",
+                    (max_attempts, lock_minutes, max_attempts, user_id))
+
+
+def record_login_success(user_id: int):
+    with connect() as c, c.cursor() as cur:
+        cur.execute("UPDATE users SET failed_logins = 0, locked_until = NULL, last_login = NOW() WHERE user_id = %s",
+                    (user_id,))
+
+
+def set_password_hash(user_id: int, password_hash: str) -> bool:
+    """Đặt mật khẩu mới và mở khóa tài khoản."""
+    with connect() as c, c.cursor() as cur:
+        cur.execute("UPDATE users SET password_hash = %s, failed_logins = 0, locked_until = NULL WHERE user_id = %s",
+                    (password_hash, user_id))
+        return cur.rowcount > 0
+
+
+def _lock_admins(cur) -> list:
+    cur.execute("SELECT user_id FROM users WHERE role = 'admin' FOR UPDATE")
+    return [r["user_id"] for r in cur.fetchall()]
+
+
+def set_role(user_id: int, role: str) -> bool:
+    """Đổi vai trò. Không cho hạ quyền quản trị viên cuối cùng."""
+    if role not in ROLES:
+        raise ValueError("Vai trò không hợp lệ.")
+    with connect() as c, c.cursor() as cur:
+        if role != "admin" and _lock_admins(cur) == [user_id]:
+            raise ValueError("Không thể hạ quyền quản trị viên cuối cùng.")
+        cur.execute("UPDATE users SET role = %s WHERE user_id = %s", (role, user_id))
+        return cur.rowcount > 0
+
+
+def delete_user(user_id: int) -> bool:
+    """Xóa tài khoản (lịch sử dự đoán của họ được giữ lại, không còn gắn người dùng). Không xóa quản trị viên cuối cùng."""
+    with connect() as c, c.cursor() as cur:
+        if _lock_admins(cur) == [user_id]:
+            raise ValueError("Không thể xóa quản trị viên cuối cùng.")
+        cur.execute("DELETE FROM users WHERE user_id = %s", (user_id,))
         return cur.rowcount > 0

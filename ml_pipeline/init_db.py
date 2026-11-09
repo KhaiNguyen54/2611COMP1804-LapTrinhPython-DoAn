@@ -3,13 +3,17 @@
 Chạy:  python init_db.py            # tạo CSDL + bảng, nạp dữ liệu nếu bảng houses còn trống
        python init_db.py --reset    # xóa dữ liệu cũ rồi nạp lại
        python init_db.py --no-seed  # chỉ tạo bảng
-Cấu hình kết nối qua biến môi trường MYSQL_HOST/PORT/USER/PASSWORD/DATABASE (xem .env.example)."""
+Cấu hình kết nối qua biến môi trường MYSQL_HOST/PORT/USER/PASSWORD/DATABASE (xem .env.example).
+Nếu đặt ADMIN_USERNAME và ADMIN_PASSWORD thì tạo quản trị viên đầu tiên (không đổi gì nếu tài khoản đã có).
+`--reset` chỉ xóa dữ liệu nhà và lịch sử dự đoán, KHÔNG xóa tài khoản."""
 import argparse
+import os
 import pathlib
 
 import numpy as np
 import pandas as pd
 
+import auth
 import db
 import features as F
 
@@ -45,6 +49,19 @@ def build_rows(raw: pd.DataFrame) -> tuple:
     return suburbs, houses
 
 
+def _ensure_admin_from_env():
+    user, pw = os.environ.get("ADMIN_USERNAME", "").strip(), os.environ.get("ADMIN_PASSWORD", "")
+    if not user and not pw:
+        return
+    if not (user and pw):
+        raise SystemExit("Cần đặt cả ADMIN_USERNAME và ADMIN_PASSWORD (hoặc bỏ cả hai).")
+    try:
+        state = auth.ensure_admin(user, pw)
+    except ValueError as e:
+        raise SystemExit(f"Không tạo được quản trị viên từ ADMIN_USERNAME/ADMIN_PASSWORD: {e}")
+    print(f"Quản trị viên '{auth.normalize_username(user)}': " + ("đã tạo." if state == "created" else "đã có sẵn, giữ nguyên."))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reset", action="store_true", help="xóa dữ liệu cũ trước khi nạp")
@@ -53,6 +70,7 @@ def main():
     db.create_database_if_missing()
     db.init_schema()
     print("Đã tạo CSDL và bảng.")
+    _ensure_admin_from_env()
     if a.no_seed:
         return
     if a.reset:

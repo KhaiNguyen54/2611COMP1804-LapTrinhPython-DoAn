@@ -4,6 +4,7 @@ import os
 import pandas as pd
 import pytest
 
+import auth
 import db
 import init_db
 
@@ -21,6 +22,22 @@ def house(**over):
          "address": "1 Test St", "note": None}
     d.update(over)
     return d
+
+
+@pytest.fixture(autouse=True)
+def _bam_nhanh(monkeypatch):
+    """Hạ số vòng PBKDF2 khi kiểm thử cho nhanh (giá trị thật nằm ở auth.DEFAULT_ITERATIONS và có kiểm thử riêng)."""
+    monkeypatch.setattr(auth, "ITERATIONS", 1000)
+
+
+def wipe_users():
+    with db.connect() as c, c.cursor() as cur:
+        cur.execute("DELETE FROM users")
+
+
+def make_user(name="nguoi_dung", password="mat-khau-tot-1", role="user") -> dict:
+    uid = auth.register(name, password, role)
+    return {"user_id": uid, "username": name, "password": password, "role": role}
 
 
 @pytest.fixture(scope="session")
@@ -69,6 +86,7 @@ def unit_db():
 def clean_db(unit_db):
     """Mỗi kiểm thử bắt đầu với 2 suburb và không có nhà."""
     db.reset_data()
+    wipe_users()
     db.bulk_insert_suburbs(SUBURBS)
     return unit_db
 
@@ -79,9 +97,17 @@ def app_db(raw_df):
     name = os.environ.get("MYSQL_TEST_DATABASE", "nha_dat_test") + "_app"
     old = _use_database(name)
     db.reset_data()
+    wipe_users()
     suburbs, houses = init_db.build_rows(raw_df)
     db.bulk_insert_suburbs(suburbs)
     db.bulk_insert_houses(houses)
     yield name
     _drop(name)
     _restore(old)
+
+
+@pytest.fixture
+def app_users(app_db):
+    """Không có tài khoản nào khi bắt đầu mỗi kiểm thử giao diện (dùng CSDL đầy đủ dữ liệu)."""
+    wipe_users()
+    return app_db
