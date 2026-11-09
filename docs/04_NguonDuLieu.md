@@ -14,5 +14,9 @@ Tệp: `data/melb_data.csv` (dữ liệu thô, giữ nguyên, không sửa tay).
 | Căn nhà | Type (h/t/u), Rooms, Bedroom2, Bathroom, Car, Landsize, BuildingArea, YearBuilt |
 | Giao dịch | Price (AUD), Date, Method, SellerG |
 
+## Nguồn
+- Bộ dữ liệu: **Melbourne Housing Dataset** trên Kaggle, tài khoản đăng tải `ronikmalhotra` (theo đường dẫn): https://www.kaggle.com/datasets/ronikmalhotra/melbourne-housing-dataset
+- Tệp dùng trong dự án: `melb_data.csv`.
+
 ## Thông tin cần bổ sung
-Nơi tải/nguồn gốc, giấy phép sử dụng và ngày tải: _chưa ghi, cần bổ sung theo nguồn bạn đã tải về_.
+Giấy phép sử dụng (mục License trên trang Kaggle) và ngày tải: _chưa ghi, cần bổ sung_.

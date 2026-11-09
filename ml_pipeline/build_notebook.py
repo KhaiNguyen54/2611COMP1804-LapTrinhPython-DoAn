@@ -11,7 +11,7 @@ md("""# Phân tích và dự đoán giá nhà Melbourne
 Thư viện sử dụng: NumPy, Pandas, Matplotlib, Seaborn (và scikit-learn cho phần mô hình).""")
 
 md("""## 1. Dataset
-**Nguồn dữ liệu:** bộ *Melbourne Housing Snapshot* (`melb_data.csv`), tập giao dịch nhà ở tại Melbourne (Úc) đã được làm sạch một phần, phổ biến trên Kaggle. Mỗi dòng là một căn nhà/đơn vị đã bán, gồm giá bán (AUD), loại nhà, số phòng, diện tích, năm xây, khoảng cách đến trung tâm, vị trí và ngày bán.
+**Nguồn dữ liệu:** bộ dữ liệu *Melbourne Housing Dataset* trên Kaggle (https://www.kaggle.com/datasets/ronikmalhotra/melbourne-housing-dataset), tệp `melb_data.csv`, tập giao dịch nhà ở tại Melbourne (Úc). Điều kiện sử dụng theo mục License trên trang Kaggle của bộ dữ liệu. Mỗi dòng là một căn nhà/đơn vị đã bán, gồm giá bán (AUD), loại nhà, số phòng, diện tích, năm xây, khoảng cách đến trung tâm, vị trí và ngày bán.
 
 **Quy mô:** 13,580 bản ghi × 21 thuộc tính (vượt yêu cầu tối thiểu 500 bản ghi và 5 thuộc tính). Giao dịch trải từ 28/01/2016 đến 23/09/2017.""")
 
