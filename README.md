@@ -8,10 +8,13 @@
 
 ## Triển khai nhanh bằng Docker
 ```
-cp .env.example .env        # điền MYSQL_ROOT_PASSWORD và MYSQL_PASSWORD
+cp .env.example .env        # điền MYSQL_ROOT_PASSWORD, MYSQL_PASSWORD và ADMIN_PASSWORD
 docker compose up -d --build
 ```
-Mở http://localhost:8501. Ứng dụng và MySQL chạy cùng nhau, tự tạo CSDL và nạp dữ liệu. Chi tiết: [docs/05_TrienKhai.md](docs/05_TrienKhai.md).
+Mở http://localhost:8501. Ứng dụng và MySQL chạy cùng nhau, tự tạo CSDL, nạp dữ liệu và tạo tài khoản quản trị (`ADMIN_USERNAME`, mặc định `admin`, cùng `ADMIN_PASSWORD` bạn đặt). Chi tiết: [docs/05_TrienKhai.md](docs/05_TrienKhai.md).
+
+## Tài khoản
+Đăng ký hoặc đăng nhập ở thanh bên (cần MySQL). Khách vẫn dự đoán, xem phân tích, tìm kiếm nhà và huấn luyện thử trên CSV của mình. Đăng nhập để lưu lịch sử dự đoán, thêm nhà, lưu mô hình; quản trị viên còn sửa/xóa nhà và quản lý tài khoản. Phân quyền chi tiết: [docs/02_KienTruc.md](docs/02_KienTruc.md). Tạo quản trị viên đầu tiên khi chạy không Docker: `python manage_users.py add TEN --role admin`.
 
 ## Huấn luyện trên dữ liệu của bạn
 Tab **Dữ liệu của bạn**: tải CSV có cột giá (hoặc bấm "Dùng dữ liệu mẫu"), chọn cột giá, bấm Huấn luyện. Ứng dụng tự làm sạch, chia dữ liệu (theo thời gian nếu có cột ngày), huấn luyện baseline cùng 3 mô hình, báo sai số trên tập test rồi cho dự đoán một dòng hoặc cả tệp CSV.
@@ -24,11 +27,12 @@ streamlit run app.py
 ```
 Lần đầu chạy, ứng dụng tự huấn luyện lại mô hình tại máy (vài chục giây) rồi lưu để các lần sau mở nhanh.
 
-Các tab **Dự đoán**, **Phân tích dữ liệu**, **Dữ liệu của bạn**, **Về mô hình** dùng được ngay. Hai tab **Quản lý nhà** và **Lịch sử dự đoán** cần MySQL:
+Các tab **Dự đoán**, **Phân tích dữ liệu**, **Dữ liệu của bạn**, **Về mô hình** dùng được ngay. Hai tab **Quản lý nhà** và **Lịch sử dự đoán**, cùng đăng nhập, cần MySQL:
 ```
 copy .env.example .env      # (Windows)  hoặc: cp .env.example .env
 # điền MYSQL_USER, MYSQL_PASSWORD... trong .env
 python init_db.py           # tạo CSDL, bảng và nạp dữ liệu
+python manage_users.py add TEN --role admin   # tạo quản trị viên đầu tiên (hỏi mật khẩu)
 ```
 
 ## Kiểm thử

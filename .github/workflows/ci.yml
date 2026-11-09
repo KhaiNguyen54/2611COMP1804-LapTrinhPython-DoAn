@@ -45,6 +45,7 @@ jobs:
     env:
       MYSQL_ROOT_PASSWORD: ci_root_pw
       MYSQL_PASSWORD: ci_app_pw
+      ADMIN_PASSWORD: ci_admin_pw1
     steps:
       - uses: actions/checkout@v4
       - name: Build và chạy app + MySQL bằng Docker Compose
@@ -62,6 +63,11 @@ jobs:
           n=$(docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SELECT COUNT(*) FROM nha_dat.houses")
           echo "houses = $n"
           test "$n" = "13580"
+      - name: Kiểm tra đã tạo quản trị viên đầu tiên
+        run: |
+          n=$(docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SELECT COUNT(*) FROM nha_dat.users WHERE role='admin'")
+          echo "admin = $n"
+          test "$n" = "1"
       - name: Dọn dẹp
         if: always()
         run: docker compose down -v

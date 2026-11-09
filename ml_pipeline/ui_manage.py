@@ -4,7 +4,9 @@ import datetime as dt
 import pandas as pd
 import streamlit as st
 
+import auth
 import db
+import ui_auth
 from validation import PROPERTY_TYPES
 
 HOUSE_COLUMNS = {"house_id": "Mã", "suburb": "Suburb", "property_type": "Loại", "rooms": "Phòng", "bathroom": "Tắm",
@@ -69,18 +71,26 @@ def house_fields(suburbs: list, d: dict) -> dict:
 
 
 # ------------------------------------------------------------------ quản lý nhà
-def render_houses():
+def render_houses(user=None):
+    """Khách: chỉ xem/tìm kiếm. Người dùng đăng nhập: thêm thêm nhà. Quản trị: thêm cả sửa/xóa."""
     st.subheader("Quản lý dữ liệu nhà")
     if not db_gate("retry_houses"):
         return
     suburbs = [s["suburb"] for s in db.list_suburbs()]
-    mode = st.radio("Thao tác", ["Danh sách / tìm kiếm", "Thêm", "Sửa / Xóa"], horizontal=True, key="house_mode")
+    modes = ["Danh sách / tìm kiếm"]
+    if auth.can(user, "add_house"):
+        modes.append("Thêm")
+    if auth.can(user, "edit_house") or auth.can(user, "delete_house"):
+        modes.append("Sửa / Xóa")
+    if len(modes) == 1:
+        ui_auth.need_login("thêm nhà mới")
+    mode = st.radio("Thao tác", modes, horizontal=True, key="house_mode") if len(modes) > 1 else modes[0]
     if mode == "Danh sách / tìm kiếm":
         _house_list(suburbs)
     elif mode == "Thêm":
-        _house_add(suburbs)
+        _house_add(suburbs, user)
     else:
-        _house_edit(suburbs)
+        _house_edit(suburbs, user)
 
 
 def _house_list(suburbs):
@@ -115,10 +125,13 @@ def _house_list(suburbs):
         st.info("Không có nhà nào khớp bộ lọc.")
 
 
-def _house_add(suburbs):
+def _house_add(suburbs, user=None):
     with st.form("form_add_house", clear_on_submit=False):
         data = house_fields(suburbs, {})
         if st.form_submit_button("Thêm nhà"):
+            if not auth.can(user, "add_house"):
+                st.error("Bạn cần đăng nhập để thêm nhà.")
+                return
             try:
                 new_id = db.add_house(data)
                 st.success(f"Đã thêm nhà mã {new_id}.")
@@ -128,8 +141,9 @@ def _house_add(suburbs):
                 st.error(f"Lỗi CSDL: {e}")
 
 
-def _house_edit(suburbs):
+def _house_edit(suburbs, user=None):
     stats = db.house_stats()
+    can_edit, can_delete = auth.can(user, "edit_house"), auth.can(user, "delete_house")
     hid = int(st.number_input("Mã nhà cần sửa/xóa", 1, 2_000_000_000, 1, step=1))
     house = db.get_house(hid)
     if not house:
@@ -137,7 +151,7 @@ def _house_edit(suburbs):
         return
     with st.form(f"form_edit_house_{hid}"):
         data = house_fields(suburbs, house)
-        if st.form_submit_button("Cập nhật"):
+        if st.form_submit_button("Cập nhật", disabled=not can_edit):
             try:
                 st.success("Đã cập nhật.") if db.update_house(hid, data) else st.warning("Không có bản ghi nào thay đổi.")
             except ValueError as e:
@@ -146,7 +160,7 @@ def _house_edit(suburbs):
                 st.error(f"Lỗi CSDL: {e}")
     st.divider()
     confirm = st.checkbox(f"Tôi xác nhận xóa nhà mã {hid}", key=f"confirm_del_{hid}")
-    if st.button("Xóa nhà", disabled=not confirm, key=f"del_{hid}"):
+    if st.button("Xóa nhà", disabled=not (confirm and can_delete), key=f"del_{hid}"):
         try:
             st.success("Đã xóa.") if db.delete_house(hid) else st.warning("Nhà này không còn tồn tại.")
         except db.DBError as e:
@@ -154,23 +168,30 @@ def _house_edit(suburbs):
 
 
 # ------------------------------------------------------------------ lịch sử dự đoán
-def render_history():
+def render_history(user=None):
+    """Mỗi người dùng chỉ thấy và sửa được lượt dự đoán của mình; quản trị thấy và sửa được tất cả."""
     st.subheader("Lịch sử dự đoán")
     if not db_gate("retry_history"):
         return
+    if user is None:
+        ui_auth.need_login("lưu và xem lịch sử dự đoán của bạn")
+        return
+    is_admin = auth.can(user, "view_all_predictions")
+    owner = None if is_admin else user["user_id"]
     suburbs = [s["suburb"] for s in db.list_suburbs()]
     c1, c2 = st.columns(2)
     flt = c1.selectbox("Lọc theo suburb", [""] + suburbs, format_func=lambda s: s or "Tất cả")
     size = c2.selectbox("Số dòng mỗi trang", [10, 20, 50], index=1, key="hist_size")
-    _, total = db.list_predictions(flt or None, 1, 1)
+    _, total = db.list_predictions(flt or None, 1, 1, owner)
     pages = max((total + size - 1) // size, 1)
     page = st.number_input("Trang", 1, pages, 1, key="hist_page")
-    rows, total = db.list_predictions(flt or None, page, size)
-    st.caption(f"{total:,} lượt dự đoán. Trang {page}/{pages}.")
+    rows, total = db.list_predictions(flt or None, page, size, owner)
+    st.caption(f"{total:,} lượt dự đoán{'' if is_admin else ' của bạn'}. Trang {page}/{pages}.")
     if not rows:
         st.info("Chưa có lượt dự đoán nào. Hãy dự đoán ở tab Dự đoán rồi bấm Lưu.")
         return
-    st.dataframe(_frame(rows, PRED_COLUMNS), hide_index=True)
+    cols = dict(PRED_COLUMNS, username="Người dùng") if is_admin else PRED_COLUMNS
+    st.dataframe(_frame(rows, cols), hide_index=True)
     st.markdown("**Cập nhật giá thực tế hoặc xóa một lượt**")
     pid = int(st.number_input("Mã lượt dự đoán", 1, 2_000_000_000, int(rows[0]["prediction_id"]), step=1, key="hist_id"))
     a, b = st.columns(2)
@@ -178,10 +199,10 @@ def render_history():
         actual = st.number_input("Giá thực tế (AUD, 0 = xóa giá)", 0, 100_000_000, 0, step=10_000)
         if st.form_submit_button("Lưu giá thực tế"):
             try:
-                ok = db.set_actual_price(pid, actual or None)
-                st.success("Đã cập nhật.") if ok else st.warning(f"Không có lượt mã {pid}.")
+                ok = db.set_actual_price(pid, actual or None, owner)
+                st.success("Đã cập nhật.") if ok else st.warning(f"Không có lượt mã {pid} của bạn.")
             except (ValueError, db.DBError) as e:
                 st.error(str(e))
     confirm = b.checkbox(f"Tôi xác nhận xóa lượt mã {pid}", key=f"confirm_delp_{pid}")
     if b.button("Xóa lượt dự đoán", disabled=not confirm, key=f"delp_{pid}"):
-        st.success("Đã xóa.") if db.delete_prediction(pid) else st.warning(f"Không có lượt mã {pid}.")
+        st.success("Đã xóa.") if db.delete_prediction(pid, owner) else st.warning(f"Không có lượt mã {pid} của bạn.")

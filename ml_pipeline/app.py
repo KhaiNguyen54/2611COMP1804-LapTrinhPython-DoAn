@@ -1,6 +1,6 @@
 """Ứng dụng dự đoán và quản lý giá nhà Melbourne. Chạy: streamlit run app.py
 
-Thành phần: dự đoán (mô hình ML) · phân tích dữ liệu · huấn luyện trên dữ liệu của bạn · quản lý nhà (MySQL) · lịch sử dự đoán (MySQL) · thông tin mô hình.
+Thành phần: dự đoán (mô hình ML) · phân tích dữ liệu · huấn luyện trên dữ liệu của bạn · quản lý nhà (MySQL) · lịch sử dự đoán (MySQL) · thông tin mô hình · tài khoản (đăng nhập, phân quyền).
 Nếu chưa có MySQL, các tab dự đoán, phân tích và thông tin mô hình vẫn dùng được."""
 import json
 import pathlib
@@ -9,8 +9,10 @@ import numpy as np
 import streamlit as st
 
 import analysis
+import auth
 import db
 import predictor
+import ui_auth
 import ui_custom
 import ui_manage
 from validation import PROPERTY_TYPES
@@ -34,12 +36,17 @@ pipe, meta, test = load()
 sub = predictor.suburb_table(meta)
 defaults = meta["defaults"]
 db_ok, db_msg = db.check()
+user = ui_auth.current_user() if db_ok else None
+ui_auth.render_sidebar(db_ok, user)
 
 st.title("🏠 Dự đoán giá nhà Melbourne")
 st.caption("Mô hình HistGradientBoosting huấn luyện trên giao dịch 01/2016–06/2017. Giá tính bằng AUD, chỉ mang tính tham khảo.")
 
-tab_pred, tab_an, tab_custom, tab_house, tab_hist, tab_info = st.tabs(
-    ["Dự đoán", "Phân tích dữ liệu", "Dữ liệu của bạn", "Quản lý nhà", "Lịch sử dự đoán", "Về mô hình"])
+tab_names = ["Dự đoán", "Phân tích dữ liệu", "Dữ liệu của bạn", "Quản lý nhà", "Lịch sử dự đoán", "Về mô hình"]
+if auth.can(user, "manage_users"):
+    tab_names.append("Tài khoản")
+tabs = st.tabs(tab_names)
+tab_pred, tab_an, tab_custom, tab_house, tab_hist, tab_info = tabs[:6]
 
 # ------------------------------------------------------------------ dự đoán
 with tab_pred:
@@ -89,11 +96,12 @@ with tab_pred:
         if year > 2018:
             st.info("Mô hình được huấn luyện trên dữ liệu 2016–2017, giá thị trường sau đó có thể đã thay đổi.")
 
-        if st.button("Lưu vào lịch sử dự đoán", disabled=not db_ok,
-                     help=None if db_ok else db_msg):
+        can_save = db_ok and auth.can(user, "save_prediction")
+        if st.button("Lưu vào lịch sử dự đoán", disabled=not can_save,
+                     help=None if can_save else (db_msg or "Đăng nhập để lưu lịch sử dự đoán.")):
             try:
                 pid = db.add_prediction({
-                    "suburb": suburb, "property_type": ptype, "rooms": int(rooms), "bathroom": int(bath), "car": int(car),
+                    "user_id": user["user_id"], "suburb": suburb, "property_type": ptype, "rooms": int(rooms), "bathroom": int(bath), "car": int(car),
                     "distance": float(dist), "landsize": int(land) if k_land else None,
                     "building_area": int(bld) if k_bld else None, "year_built": int(yr) if k_yr else None,
                     "sale_month": int(month), "sale_year": int(year), "predicted_price": pred, "price_low": lo,
@@ -103,6 +111,8 @@ with tab_pred:
                 st.error(f"Lỗi CSDL: {e}")
         if not db_ok:
             st.caption("Chưa kết nối MySQL nên chưa lưu được lịch sử: " + db_msg)
+        elif user is None:
+            st.caption("Đăng nhập hoặc đăng ký ở thanh bên trái để lưu lịch sử dự đoán.")
         with st.expander("Dữ liệu đầu vào gửi vào mô hình"):
             st.dataframe(row.T.rename(columns={0: "Giá trị"}).astype(str))
 
@@ -131,13 +141,18 @@ with tab_an:
 
 # ------------------------------------------------------------------ dữ liệu giá bất kỳ do người dùng tải lên
 with tab_custom:
-    ui_custom.render()
+    ui_custom.render(user)
 
 # ------------------------------------------------------------------ cơ sở dữ liệu
 with tab_house:
-    ui_manage.render_houses()
+    ui_manage.render_houses(user)
 with tab_hist:
-    ui_manage.render_history()
+    ui_manage.render_history(user)
+
+# ------------------------------------------------------------------ tài khoản (chỉ quản trị)
+if len(tabs) > 6:
+    with tabs[6]:
+        ui_auth.render_accounts(user)
 
 # ------------------------------------------------------------------ thông tin mô hình
 with tab_info:

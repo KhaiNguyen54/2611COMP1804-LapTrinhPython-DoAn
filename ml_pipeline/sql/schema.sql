@@ -45,9 +45,25 @@ CREATE TABLE IF NOT EXISTS houses (
     CONSTRAINT chk_houses_price CHECK (price > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS users (
+    user_id         INT          NOT NULL AUTO_INCREMENT,
+    username        VARCHAR(30)  NOT NULL,
+    password_hash   VARCHAR(255) NOT NULL,
+    role            VARCHAR(10)  NOT NULL DEFAULT 'user',
+    failed_logins   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    locked_until    DATETIME     NULL,
+    last_login      DATETIME     NULL,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id),
+    UNIQUE KEY uq_users_username (username),
+    CONSTRAINT chk_users_role CHECK (role IN ('admin', 'user')),
+    CONSTRAINT chk_users_username CHECK (CHAR_LENGTH(username) BETWEEN 3 AND 30)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS predictions (
     prediction_id   INT          NOT NULL AUTO_INCREMENT,
     house_id        INT          NULL,
+    user_id         INT          NULL,
     suburb          VARCHAR(60)  NOT NULL,
     property_type   CHAR(1)      NOT NULL,
     rooms           TINYINT UNSIGNED NOT NULL,
@@ -68,7 +84,9 @@ CREATE TABLE IF NOT EXISTS predictions (
     PRIMARY KEY (prediction_id),
     KEY idx_pred_suburb (suburb),
     KEY idx_pred_created (created_at),
+    KEY idx_pred_user (user_id),
     CONSTRAINT fk_pred_house FOREIGN KEY (house_id) REFERENCES houses (house_id) ON DELETE SET NULL,
+    CONSTRAINT fk_pred_user FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE SET NULL,
     CONSTRAINT fk_pred_suburb FOREIGN KEY (suburb) REFERENCES suburbs (suburb) ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT chk_pred_type CHECK (property_type IN ('h', 't', 'u')),
     CONSTRAINT chk_pred_month CHECK (sale_month BETWEEN 1 AND 12),
