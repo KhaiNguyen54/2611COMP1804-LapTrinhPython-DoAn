@@ -17,7 +17,7 @@ Mở http://localhost:8501. Ứng dụng và MySQL chạy cùng nhau, tự tạo
 Đăng ký hoặc đăng nhập ở thanh bên (cần MySQL). Khách vẫn dự đoán, xem phân tích, tìm kiếm nhà và huấn luyện thử trên CSV của mình. Đăng nhập để lưu lịch sử dự đoán, thêm nhà (và sửa/xóa nhà do mình thêm), lưu mô hình; quản trị viên còn sửa/xóa mọi nhà và quản lý tài khoản. Phân quyền chi tiết: [docs/02_KienTruc.md](docs/02_KienTruc.md). Tạo quản trị viên đầu tiên khi chạy không Docker: `python manage_users.py add TEN --role admin`.
 
 ## Huấn luyện trên dữ liệu của bạn
-Tab **Dữ liệu của bạn**: tải CSV có cột giá (hoặc bấm "Dùng dữ liệu mẫu"), chọn cột giá, bấm Huấn luyện. Ứng dụng tự làm sạch, chia dữ liệu (theo thời gian nếu có cột ngày), huấn luyện baseline cùng 3 mô hình, báo sai số trên tập test rồi cho dự đoán một dòng hoặc cả tệp CSV.
+Tab **Dữ liệu của bạn**: tải CSV có cột giá (hoặc bấm "Dùng dữ liệu mẫu"), chọn cột giá, bấm Huấn luyện. Sau khi đăng nhập còn có thể lấy dữ liệu từ Internet: dán đường dẫn trực tiếp tới CSV/JSON hoặc tìm bộ dữ liệu trên cổng dữ liệu mở CKAN (mặc định data.gov.au); ứng dụng hiển thị nguồn và giấy phép. Ứng dụng tự làm sạch, chia dữ liệu (theo thời gian nếu có cột ngày), huấn luyện baseline cùng 3 mô hình, báo sai số trên tập test rồi cho dự đoán một dòng hoặc cả tệp CSV.
 
 ## Chạy ứng dụng
 ```

@@ -91,9 +91,17 @@ Tiêu chí đạt:
 - Có kiểm thử cho phần xử lý, mô hình và CSDL; chạy kiểm thử trước khi push.
 
 ## 8. Khuyến khích (làm thêm khi dư thời gian)
-- Lấy dữ liệu trực tuyến/thời gian thực qua API hoặc Web Scraping.
+- Lấy dữ liệu trực tuyến qua đường dẫn CSV/JSON hoặc API cổng dữ liệu mở CKAN (đã làm, mục "Dữ liệu trực tuyến" bên dưới); web scraping chưa làm.
 - Triển khai ứng dụng bằng **Docker Compose** (ứng dụng + MySQL chạy cùng nhau bằng một lệnh), hướng dẫn ở `docs/05_TrienKhai.md`.
 - Tiêu chí: mật khẩu chỉ đặt trong tệp `.env` không đưa lên Git; CSDL và mô hình người dùng lưu trong volume; ứng dụng tự khởi tạo CSDL khi chạy lần đầu.
+
+### Dữ liệu trực tuyến
+Tab "Dữ liệu của bạn" có thể lấy dữ liệu từ Internet: dán đường dẫn trực tiếp tới CSV/JSON, hoặc tìm và nạp bộ dữ liệu từ cổng CKAN (mặc định data.gov.au, hoặc nhập địa chỉ CKAN khác).
+- Chỉ người dùng đã đăng nhập mới dùng được, vì máy chủ ứng dụng tự gọi địa chỉ do người dùng nhập.
+- Chống SSRF: chỉ http/https và cổng 80/443/8080/8443; không user:pass@; mọi IP của tên miền phải là IP công cộng (chặn localhost, mạng nội bộ, 169.254.169.254…); kết nối thẳng tới IP đã kiểm tra; kiểm tra lại từng chặng chuyển hướng (tối đa 3, không hạ https xuống http).
+- Giới hạn 20 MB, 15 giây mỗi thao tác mạng, 40 giây tổng; trang web (HTML) và JSON không có danh sách bản ghi bị từ chối với thông điệp dễ hiểu.
+- Hiển thị nguồn, giấy phép (nếu cổng cung cấp) và thời điểm lấy; kết quả được lưu đệm 10 phút để không gọi lặp.
+- Kiểm thử bằng máy chủ HTTP giả chạy trên máy, không phụ thuộc Internet; có ca khóa từng lớp chặn (địa chỉ nội bộ, cổng lạ, chuyển hướng, dung lượng).
 
 ## 9. Tiêu chí đánh giá chính (đề cương)
 Thu thập và tổ chức dữ liệu · Xử lý dữ liệu bằng thư viện Python · Phân tích và trực quan hóa · Giao diện người dùng · Cơ sở dữ liệu · Mức độ hoàn thiện của ứng dụng.

@@ -11,6 +11,8 @@ import streamlit as st
 
 import auth
 import automl
+import online
+import ui_auth
 
 SAMPLE = pathlib.Path(__file__).parent.parent / "data" / "melb_data.csv"
 S = "custom"  # tiền tố khóa session_state
@@ -32,7 +34,7 @@ def render(user=None):
     st.subheader("Huấn luyện và dự đoán trên dữ liệu giá của bạn")
     st.caption("Tải một tệp CSV bất kỳ có cột giá (nhà, xe, sản phẩm…). Ứng dụng tự làm sạch, chia dữ liệu đúng cách, "
                "huấn luyện nhiều mô hình, báo sai số trung thực rồi cho bạn dự đoán.")
-    _step_data()
+    _step_data(user)
     df = _get("df")
     if df is not None:
         _step_config(df)
@@ -44,24 +46,98 @@ def render(user=None):
 
 
 # ------------------------------------------------------------------ 1. dữ liệu
-def _step_data():
+def _step_data(user=None):
     c1, c2 = st.columns([3, 1])
     up = c1.file_uploader("Tệp CSV", type=["csv", "txt"], key=f"{S}_upload")
     if up is not None and _get("name") != up.name:
         try:
-            _set("df", automl.read_csv_bytes(up.getvalue())); _set("name", up.name); _set("model", None)
+            _set("df", automl.read_csv_bytes(up.getvalue())); _set("name", up.name); _set("model", None); _set("source", None)
         except ValueError as e:
             st.error(str(e))
     c2.write(""); c2.write("")
     if c2.button("Dùng dữ liệu mẫu", key=f"{S}_use_sample", help="3,000 giao dịch nhà Melbourne ngẫu nhiên"):
         _set("df", pd.read_csv(SAMPLE).sample(3000, random_state=0).reset_index(drop=True))
-        _set("name", "melb_data (mẫu 3,000 dòng)"); _set("model", None)
+        _set("name", "melb_data (mẫu 3,000 dòng)"); _set("model", None); _set("source", None)
+    _online_box(user)
     df = _get("df")
     if df is not None:
         st.success(f"Đã nạp **{_get('name')}**: {len(df):,} dòng × {df.shape[1]} cột.")
+        src = _get("source")
+        if src:
+            st.caption(f"Nguồn trực tuyến: {src['url']} · giấy phép: {src.get('license') or 'không ghi'} · lấy lúc {src['at']}. "
+                       + (src.get("note") or "") + " Hãy kiểm tra điều kiện sử dụng của nguồn trước khi dùng cho mục đích khác.")
         with st.expander("Xem dữ liệu và thông tin các cột"):
             st.dataframe(df.head(20))
             st.dataframe(automl.column_profile(df), hide_index=True)
+
+
+@st.cache_data(ttl=600, show_spinner=False, max_entries=8)
+def _cached_url(url):
+    return online.load_url(url)
+
+
+@st.cache_data(ttl=600, show_spinner=False, max_entries=8)
+def _cached_search(base, query):
+    return online.ckan_search(base, query)
+
+
+def _set_online(df, name, url, license_="", note=""):
+    _set("df", df); _set("name", name); _set("model", None)
+    _set("source", {"url": url, "license": license_, "note": note, "at": dt.datetime.now().strftime("%d/%m/%Y %H:%M")})
+
+
+def _online_box(user):
+    with st.expander("Lấy dữ liệu từ Internet (đường dẫn CSV/JSON hoặc cổng dữ liệu mở)"):
+        if not auth.can(user, "fetch_online"):
+            ui_auth.need_login("lấy dữ liệu từ Internet")
+            return
+        by_url, by_portal = st.tabs(["Từ đường dẫn", "Tìm trên cổng dữ liệu mở (CKAN)"])
+        with by_url:
+            url = st.text_input("Đường dẫn trực tiếp tới tệp CSV hoặc JSON", key=f"{S}_url", placeholder="https://...")
+            if st.button("Tải dữ liệu", key=f"{S}_fetch"):
+                try:
+                    with st.spinner("Đang tải..."):
+                        df = _cached_url(url.strip())
+                    _set_online(df, url.strip().rsplit("/", 1)[-1][:60] or "du_lieu_truc_tuyen", url.strip())
+                except online.OnlineError as e:
+                    st.error(str(e))
+        with by_portal:
+            _portal_search()
+
+
+def _portal_search():
+    names = list(online.CKAN_PORTALS) + ["Địa chỉ CKAN khác"]
+    choice = st.selectbox("Cổng dữ liệu", names, key=f"{S}_portal")
+    base = online.CKAN_PORTALS.get(choice) or st.text_input("Địa chỉ gốc của cổng CKAN", key=f"{S}_portal_url",
+                                                            placeholder="https://data.example.gov")
+    query = st.text_input("Từ khóa tìm bộ dữ liệu", key=f"{S}_ckan_q", placeholder="house price")
+    if st.button("Tìm", key=f"{S}_ckan_search"):
+        try:
+            with st.spinner("Đang tìm..."):
+                _set("ckan_results", {"base": base, "found": _cached_search(base, query)})
+        except online.OnlineError as e:
+            _set("ckan_results", None)
+            st.error(str(e))
+    res = _get("ckan_results")
+    if not res:
+        return
+    if not res["found"]:
+        st.info("Không có bộ dữ liệu nào có tài nguyên CSV/JSON khớp từ khóa. Thử từ khóa khác.")
+        return
+    found = res["found"]
+    i = st.selectbox("Bộ dữ liệu", range(len(found)), key=f"{S}_ckan_pick",
+                     format_func=lambda k: f"{found[k]['title']} ({found[k]['organization'] or 'không rõ cơ quan'})")
+    d = found[i]
+    st.caption(f"Giấy phép: {d['license']} · {d['url']}" + (f"\n\n{d['notes']}" if d["notes"] else ""))
+    j = st.selectbox("Tệp/tài nguyên", range(len(d["resources"])), key=f"{S}_ckan_res",
+                     format_func=lambda k: f"{d['resources'][k]['name']} [{d['resources'][k]['format']}]")
+    if st.button("Nạp tài nguyên này", key=f"{S}_ckan_load"):
+        try:
+            with st.spinner("Đang nạp..."):
+                df, note = online.ckan_load_resource(res["base"], d["resources"][j])
+            _set_online(df, d["title"][:60], d["url"], d["license"], note)
+        except online.OnlineError as e:
+            st.error(str(e))
 
 
 # ------------------------------------------------------------------ 2. cấu hình và huấn luyện
