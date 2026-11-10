@@ -304,3 +304,63 @@ def test_loc_chi_nha_do_toi_them(app_users):
     at.checkbox(key="house_mine").check().run()
     assert not at.exception and any("1 nhà khớp bộ lọc" in c.value for c in at.caption)
     assert "house_mine" not in [c.key for c in run().checkbox]                   # khách không có ô này
+
+
+# ---------------------------------------------------------------- lấy dữ liệu trực tuyến
+def _csv_df():
+    import pandas as pd
+    n = 60
+    return pd.DataFrame({"Suburb": [f"S{i % 5}" for i in range(n)], "Rooms": [1 + i % 4 for i in range(n)],
+                         "Price": [400_000 + 13_000 * i + 90_000 * (i % 4) for i in range(n)]})
+
+
+def test_khach_khong_lay_duoc_du_lieu_truc_tuyen(app_users):
+    at = run()
+    assert not at.exception and any("lấy dữ liệu từ Internet" in i.value for i in at.info)
+    assert "custom_url" not in [t.key for t in at.text_input]
+
+
+def test_nap_du_lieu_tu_duong_dan_va_bao_loi(app_users, monkeypatch):
+    import online
+    import streamlit as st
+    st.cache_data.clear()
+    calls = []
+
+    def fake(url):
+        calls.append(url)
+        if "hong" in url:
+            raise online.OnlineError("Máy chủ trả về lỗi 404 Not Found.")
+        return _csv_df()
+    monkeypatch.setattr(online, "load_url", fake)
+    at = run_as(make_user())
+    at.text_input(key="custom_url").set_value("https://vi-du.org/hong.csv")
+    button(at, "Tải dữ liệu").click().run()
+    assert not at.exception and any("404" in e.value for e in at.error)
+    assert not any("Đã nạp" in s.value for s in at.success)                       # lỗi thì không nạp gì
+    at.text_input(key="custom_url").set_value("https://vi-du.org/gia-nha.csv")
+    button(at, "Tải dữ liệu").click().run()
+    assert not at.exception and any("Đã nạp **gia-nha.csv**: 60 dòng × 3 cột" in s.value for s in at.success)
+    assert any("Nguồn trực tuyến: https://vi-du.org/gia-nha.csv" in c.value for c in at.caption)
+    assert at.selectbox(key="custom_target").value == "Price"                      # chuyển tiếp được sang bước chọn cột và huấn luyện
+
+
+def test_tim_va_nap_tu_cong_du_lieu_mo(app_users, monkeypatch):
+    import online
+    import streamlit as st
+    st.cache_data.clear()
+    pkg = {"title": "House Sales", "organization": "Cơ quan A", "license": "CC-BY 4.0", "notes": "Mô tả",
+           "url": "https://data.gov.au/data/dataset/house-sales",
+           "resources": [{"id": "r1", "name": "sales", "format": "CSV", "url": "https://x/y.csv", "datastore": False}]}
+    monkeypatch.setattr(online, "ckan_search", lambda base, q: [pkg] if q == "house" else [])
+    monkeypatch.setattr(online, "ckan_load_resource", lambda base, r: (_csv_df(), "Đã lấy 60/60 dòng."))
+    at = run_as(make_user())
+    at.text_input(key="custom_ckan_q").set_value("khong-co")
+    button(at, "Tìm").click().run()
+    assert not at.exception and any("Không có bộ dữ liệu nào" in i.value for i in at.info)
+    at.text_input(key="custom_ckan_q").set_value("house")
+    button(at, "Tìm").click().run()
+    assert not at.exception and at.selectbox(key="custom_ckan_pick").options
+    button(at, "Nạp tài nguyên này").click().run()
+    assert not at.exception and any("Đã nạp **House Sales**" in s.value for s in at.success)
+    cap = " ".join(c.value for c in at.caption)
+    assert "giấy phép: CC-BY 4.0" in cap and "data.gov.au/data/dataset/house-sales" in cap and "Đã lấy 60/60 dòng" in cap

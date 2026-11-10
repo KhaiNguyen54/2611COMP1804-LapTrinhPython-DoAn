@@ -30,6 +30,7 @@ _COMMON = {"12345678", "123456789", "1234567890", "password", "password1", "qwer
 PERMISSIONS = {
     "save_prediction": ("user", "admin"),
     "save_model": ("user", "admin"),
+    "fetch_online": ("user", "admin"),         # máy chủ tự tải địa chỉ do người dùng nhập, nên cần đăng nhập
     "add_house": ("user", "admin"),
     "edit_own_house": ("user", "admin"),       # nhà do chính mình thêm
     "delete_own_house": ("user", "admin"),

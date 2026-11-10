@@ -53,7 +53,7 @@ def test_mat_khau_khong_duoc_trung_ten_dang_nhap():
 
 def test_bang_phan_quyen():
     guest, user, admin = None, {"role": "user"}, {"role": "admin"}
-    for act in ("save_prediction", "save_model", "add_house", "edit_own_house", "delete_own_house"):
+    for act in ("save_prediction", "save_model", "fetch_online", "add_house", "edit_own_house", "delete_own_house"):
         assert not auth.can(guest, act) and auth.can(user, act) and auth.can(admin, act)
     for act in ("edit_house", "delete_house", "view_all_predictions", "manage_users"):
         assert not auth.can(guest, act) and not auth.can(user, act) and auth.can(admin, act)

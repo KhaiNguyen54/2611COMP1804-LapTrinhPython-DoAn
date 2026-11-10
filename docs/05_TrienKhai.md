@@ -33,6 +33,8 @@ Mô hình dự đoán nhà được huấn luyện sẵn lúc build image (chỉ
 - `app`: Streamlit, chạy bằng tài khoản không phải root, kiểm tra sức khỏe tại `/_stcore/health`. Volume `user_models` giữ các mô hình người dùng lưu ở tab "Dữ liệu của bạn".
 - `docker/entrypoint.sh`: chờ MySQL, chạy `init_db.py` (an toàn khi chạy lại, không nhân đôi dữ liệu), bảo đảm có mô hình rồi chạy Streamlit.
 
+- Lấy dữ liệu trực tuyến cần container ra được Internet (HTTPS cổng 443). Nếu mạng chặn đi ra, chức năng này báo lỗi "Không tải được dữ liệu" còn phần còn lại vẫn chạy. Máy chủ chỉ tải được địa chỉ công cộng, không tới được MySQL hay mạng nội bộ.
+
 ## Đưa lên Internet
 - Đặt ứng dụng sau một reverse proxy có HTTPS (Nginx, Caddy, Traefik…) trỏ về cổng 8501; Streamlit dùng WebSocket nên proxy cần cho phép nâng cấp kết nối.
 - Không đưa tệp `.env` lên Git; dùng mật khẩu riêng cho môi trường thật.

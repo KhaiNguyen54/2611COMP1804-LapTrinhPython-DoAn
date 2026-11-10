@@ -13,6 +13,8 @@ flowchart LR
     CLEAN --> SEED[init_db.py]
     SEED --> DB[(MySQL<br/>suburbs · houses · predictions · users)]
     PRED --> UI[app.py · Streamlit]
+    WEB[Internet: đường dẫn CSV/JSON · cổng CKAN] --> ONL[online.py<br/>chặn SSRF · giới hạn]
+    ONL --> CSV2
     CSV2[CSV giá bất kỳ do người dùng tải lên] --> AUTO[automl.py<br/>làm sạch · chia · huấn luyện · dự đoán]
     AUTO --> UI
     AN --> UI
@@ -29,6 +31,7 @@ flowchart LR
 | `analysis.py` | Thống kê (`groupby`), nhận xét tính từ dữ liệu, 6 biểu đồ |
 | `validation.py` | Kiểm tra và chuẩn hóa dữ liệu nhà, ngưỡng khớp ràng buộc CSDL |
 | `db.py`, `sql/schema.sql`, `init_db.py` | Lớp MySQL, lược đồ, tạo và nạp CSDL |
+| `online.py` | Lấy dữ liệu trực tuyến: tải CSV/JSON từ đường dẫn, tìm và nạp bộ dữ liệu từ cổng CKAN; chặn truy cập mạng nội bộ (SSRF), giới hạn dung lượng và thời gian |
 | `automl.py`, `ui_custom.py` | Huấn luyện và dự đoán trên dữ liệu giá bất kỳ: nhận cột giá/ngày, làm sạch có báo cáo, chia dữ liệu, baseline + 3 mô hình, test một lần, dự đoán đơn/hàng loạt, lưu/nạp mô hình |
 | `auth.py`, `ui_auth.py`, `manage_users.py` | Tài khoản: băm mật khẩu, đăng ký/đăng nhập, khóa tạm khi sai nhiều lần, bảng phân quyền `can()`; giao diện đăng nhập ở thanh bên và tab quản lý tài khoản; dòng lệnh quản lý tài khoản |
 | `app.py`, `ui_manage.py` | Giao diện: 6 tab (Dự đoán, Phân tích dữ liệu, Dữ liệu của bạn, Quản lý nhà, Lịch sử dự đoán, Về mô hình) và tab Tài khoản chỉ hiện cho quản trị |
@@ -40,7 +43,7 @@ flowchart LR
 2. Đăng nhập rồi bấm **Lưu vào lịch sử** để ghi vào bảng `predictions` (gắn với người dùng).
 3. Tab **Quản lý nhà** thêm, xem, sửa, xóa, tìm kiếm, lọc trên bảng `houses`; tab **Lịch sử dự đoán** xem, cập nhật giá thực tế, xóa.
 4. Tab **Phân tích dữ liệu** đọc dữ liệu đã làm sạch và hiển thị thống kê, biểu đồ, nhận xét.
-5. Tab **Dữ liệu của bạn**: tải CSV giá bất kỳ → chọn cột giá → huấn luyện (có báo cáo sai số và biểu đồ) → dự đoán một dòng hoặc cả tệp → tải kết quả; mô hình có thể lưu vào `models/user/` và nạp lại.
+5. Tab **Dữ liệu của bạn**: tải CSV giá bất kỳ (hoặc lấy từ Internet: đường dẫn CSV/JSON, cổng dữ liệu mở CKAN) → chọn cột giá → huấn luyện (có báo cáo sai số và biểu đồ) → dự đoán một dòng hoặc cả tệp → tải kết quả; mô hình có thể lưu vào `models/user/` và nạp lại.
 
 Khi chưa kết nối được MySQL, các tab dự đoán, phân tích và thông tin mô hình vẫn dùng được; hai tab CSDL hiện hướng dẫn kết nối và chưa đăng nhập được.
 
@@ -48,7 +51,7 @@ Khi chưa kết nối được MySQL, các tab dự đoán, phân tích và thô
 | Quyền | Khách | Người dùng | Quản trị |
 |---|---|---|---|
 | Dự đoán, phân tích, huấn luyện thử trên CSV, xem/tìm kiếm nhà | có | có | có |
-| Lưu lịch sử dự đoán, thêm nhà, lưu mô hình | không | có | có |
+| Lưu lịch sử dự đoán, thêm nhà, lưu mô hình, lấy dữ liệu từ Internet | không | có | có |
 | Sửa/xóa nhà | không | chỉ nhà do mình thêm | mọi nhà (kể cả dữ liệu gốc) |
 | Xem/sửa/xóa lịch sử dự đoán | không | của mình | tất cả |
 | Quản lý tài khoản | không | không | có |
