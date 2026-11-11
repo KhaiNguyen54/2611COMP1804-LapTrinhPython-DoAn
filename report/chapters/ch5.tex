@@ -73,17 +73,10 @@ Báo cáo trình bày bảy biểu đồ thuộc sáu dạng khác nhau: histogr
 \textbf{Cách đọc:} hàng ``Price'' cho thấy Rooms (0.50), Bathroom (0.47), BuildingArea (0.37) và HouseAge (0.33) liên hệ dương với giá; Distance ($-0.16$) liên hệ âm yếu. Các ô ngoài hàng ``Price'' cho thấy tương quan giữa các thuộc tính đầu vào (ví dụ Rooms--Bathroom 0.59). \textbf{Ý nghĩa:} thuộc tính đầu vào chồng lấn nhau, và hệ số Pearson đánh giá thấp quan hệ phi tuyến như của \texttt{BuildingArea} (Phép 5).
 
 \section{Cách hiển thị trong ứng dụng Streamlit}\label{sec:streamlit}
-Ứng dụng \texttt{ml\_pipeline/app.py} có tab \emph{Phân tích dữ liệu}, xem được mà không cần đăng nhập, gồm bốn khối từ trên xuống:
-\begin{enumerate}[nosep]
-  \item \textbf{Tổng quan dữ liệu}: bốn thẻ số liệu (\texttt{st.metric}) cho số giao dịch, số suburb, giá trung vị và giai đoạn dữ liệu, cùng dòng ghi tỷ lệ thiếu sau làm sạch.
-  \item \textbf{Nhận xét từ dữ liệu}: các câu nhận xét do hàm \texttt{analysis.insights()} sinh ra, trong đó mọi con số được tính từ dữ liệu, không viết cứng.
-  \item \textbf{Biểu đồ}: sáu biểu đồ của \texttt{analysis.FIGURES}, mỗi biểu đồ vẽ bằng \texttt{st.pyplot} và xếp thành lưới hai cột.
-  \item \textbf{Bảng thống kê (groupby)}: ba tab nhỏ (theo loại nhà, theo vùng, theo khoảng cách) hiển thị bằng \texttt{st.dataframe}, có thể sắp xếp bằng cách bấm vào tiêu đề cột.
-\end{enumerate}
-Dữ liệu được đọc và làm sạch một lần rồi lưu đệm (\texttt{st.cache\_data}), nên chuyển giữa các tab không phải tính lại.
+Các biểu đồ và bảng thống kê ở trên cũng được hiển thị trong tab \emph{Phân tích dữ liệu} của ứng dụng Streamlit. Tab này gọi lại chính các hàm của \texttt{analysis.py} nên số liệu khớp với báo cáo, và xem được mà không cần đăng nhập. Ứng dụng không phải trọng tâm của báo cáo nên chỉ minh họa bằng hai ảnh chụp màn hình.
 
-\anhchup{tab-phan-tich-tong-quan.png}{Tab \emph{Phân tích dữ liệu} của ứng dụng: thẻ tổng quan và các nhận xét tự sinh từ dữ liệu.}{fig:app-tongquan}
+\anhchup{tab-phan-tich-tong-quan.png}{Tab \emph{Phân tích dữ liệu}: thẻ tổng quan và các nhận xét tự sinh từ dữ liệu.}{fig:app-tongquan}
 
 \anhchup{tab-phan-tich-bieu-do.png}{Tab \emph{Phân tích dữ liệu}: lưới biểu đồ và các bảng thống kê theo loại nhà, vùng, khoảng cách.}{fig:app-bieudo}
 
-Hai hình trên là khung giữ chỗ cho ảnh chụp màn hình thật của ứng dụng đang chạy. Để chèn ảnh, chạy ứng dụng (Phụ lục~\ref{pl:taile}), chụp tab Phân tích dữ liệu và lưu hai tệp với đúng tên được ghi trong khung vào thư mục \texttt{report/screenshots/}; khung sẽ tự được thay bằng ảnh khi biên dịch lại. Báo cáo không dùng ảnh dựng sẵn hoặc ảnh giả thay cho ảnh chụp thật.
+Hai hình trên là khung giữ chỗ cho ảnh chụp màn hình thật. Để chèn ảnh, chạy ứng dụng (Phụ lục~\ref{pl:taile}), chụp tab Phân tích dữ liệu và lưu hai tệp với đúng tên ghi trong khung vào \texttt{report/screenshots/}; khung tự được thay bằng ảnh khi biên dịch lại. Báo cáo không dùng ảnh dựng sẵn hay ảnh giả.

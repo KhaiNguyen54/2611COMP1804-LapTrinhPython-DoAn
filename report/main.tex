@@ -25,9 +25,15 @@
 
 \linespread{1.2}
 \emergencystretch=3em
-\setlength{\parskip}{4pt}
-\setlength{\parindent}{1.2em}
+% Định dạng đoạn thống nhất: không thụt dòng đầu, các đoạn cách nhau một khoảng đều.
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 1pt minus 0.5pt}
+\setlist{leftmargin=1.6em,labelsep=0.6em,itemsep=2pt,parsep=0pt,topsep=2pt,partopsep=0pt}
+\setlist[enumerate]{leftmargin=1.8em}
+\setlength{\tabcolsep}{5pt}
 \renewcommand{\arraystretch}{1.15}
+% Cột văn bản trong bảng: canh trái, không dãn chữ.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \graphicspath{{figures/}}
 
 % ---------- tên danh mục bằng tiếng Việt ----------
@@ -38,10 +44,14 @@
 
 % ---------- tiêu đề chương: "Chương 1. Giới thiệu", phụ lục: "Phụ lục A. ..." ----------
 \titleformat{\chapter}[hang]{\normalfont\Large\bfseries}{\chaptertitlename\ \thechapter.}{0.5em}{}
-\titleformat{name=\chapter,numberless}[block]{\normalfont\Large\bfseries\centering}{}{0pt}{}
+\titleformat{name=\chapter,numberless}[hang]{\normalfont\Large\bfseries}{}{0pt}{}
 \titlespacing*{\chapter}{0pt}{-10pt}{18pt}
 \titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{0.5em}{}
 \titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titleformat{\paragraph}[runin]{\normalfont\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{16pt plus 2pt}{6pt}
+\titlespacing*{\subsection}{0pt}{12pt plus 2pt}{4pt}
+\titlespacing*{\paragraph}{0pt}{8pt}{0.4em}
 
 % ---------- mục lục ----------
 \renewcommand{\cftchappresnum}{Chương }
@@ -49,6 +59,9 @@
 \setlength{\cftchapnumwidth}{5.6em}
 \setlength{\cftsecindent}{5.6em}
 \setlength{\cftsecnumwidth}{3em}
+\setlength{\cftsubsecindent}{8.6em}
+\setlength{\cftsubsecnumwidth}{3.4em}
+\setlength{\cftbeforechapskip}{0.6em}
 \renewcommand{\cftchapfont}{\bfseries}
 \renewcommand{\cftchappagefont}{\bfseries}
 % Mục lục và hai danh mục dựng thủ công: tiêu đề do titlesec định dạng, đầu trang đúng tên, và hai danh mục có mặt trong mục lục.
@@ -68,11 +81,11 @@
 \fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
 
 % ---------- hình, bảng, mã ----------
-\captionsetup{font=small,labelfont=bf,labelsep=period}
+\captionsetup{font=small,labelfont=bf,labelsep=period,justification=centering,singlelinecheck=false,width=0.92\linewidth}
 \captionsetup[table]{skip=6pt}
 % Lưu ý: khối mã (lstlisting) chỉ dùng ký tự ASCII, vì gói listings làm đảo chữ có dấu tiếng Việt khi dịch bằng XeLaTeX; chú thích tiếng Việt viết ở phần văn bản.
 \lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,language=Python,columns=fullflexible,
-        keywordstyle=\bfseries,commentstyle=\itshape\color{gray},showstringspaces=false,xleftmargin=2pt,xrightmargin=2pt}
+        keywordstyle=\bfseries,commentstyle=\itshape\color{gray},showstringspaces=false,xleftmargin=4pt,xrightmargin=4pt,framesep=4pt,aboveskip=6pt,belowskip=6pt}
 
 % Chỗ cần người nộp bài điền: hiện chữ đỏ đậm trong ngoặc vuông để không bị bỏ sót.
 \newcommand{\dien}[1]{\textcolor{red}{\textbf{[Cần điền: #1]}}}

@@ -8,7 +8,7 @@ Mã nguồn dưới đây là hàm \texttt{clean()} trong \texttt{ml\_pipeline/f
 \caption{Quy tắc làm sạch, câu lệnh, lý do và số dòng bị ảnh hưởng}\label{tab:quytac-day-du}
 \small
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}c p{4.6cm} p{4.8cm} p{2.7cm} r@{}}
+\begin{tabular}{@{}c L{4.6cm} L{4.8cm} L{2.7cm} r@{}}
 \toprule
 \# & Câu lệnh & Lý do & Hành động & Số dòng \\
 \midrule
@@ -75,7 +75,7 @@ Năm cột bị loại khỏi mô hình (\texttt{DROP\_COLS}): \texttt{Address} 
 
 Bảng~\ref{tab:anhxa} đối chiếu từng tiêu chí đạt ở mục 1 đến 3 của \texttt{docs/01\_QuyTac\_YeuCau.md} với nơi tiêu chí được đáp ứng trong báo cáo, để kiểm tra trước khi nộp. Cột trạng thái nêu thẳng các điểm còn thiếu.
 
-\begin{longtable}{@{}p{0.9cm} p{5.2cm} p{3.6cm} p{4.2cm}@{}}
+\begin{longtable}{@{}L{0.9cm} L{5.2cm} L{3.6cm} L{4.2cm}@{}}
 \caption{Đối chiếu tiêu chí nghiệm thu với vị trí trong báo cáo}\label{tab:anhxa}\\
 \toprule
 Mục & Tiêu chí đạt (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
@@ -119,68 +119,41 @@ Việc nộp bài còn các mục cần điền tay: thông tin bìa (trường,
 Các lệnh dưới đây bắt đầu từ thư mục gốc của kho mã (repo) và ghi rõ khi cần chuyển thư mục. Dữ liệu thô nằm ở \texttt{data/melb\_data.csv}; không cần tải thêm gì.
 
 \section*{C.1. Cài đặt}
-Cần Python 3 (môi trường Docker của dự án dùng Python 3.12).
+Cần Python 3 và các thư viện trong \texttt{requirements.txt}:
 \begin{lstlisting}[language=bash]
 cd ml_pipeline
 pip install -r requirements.txt
 \end{lstlisting}
 
 \section*{C.2. Chạy notebook phân tích}
-Notebook là \texttt{ml\_pipeline/Housing\_Price\_Analysis.ipynb}. Gói Jupyter không nằm trong \texttt{requirements.txt} nên cài thêm; notebook đọc dữ liệu bằng đường dẫn tương đối \texttt{../data/melb\_data.csv}, vì vậy phải mở từ thư mục \texttt{ml\_pipeline}.
+Notebook là \texttt{ml\_pipeline/Housing\_Price\_Analysis.ipynb}. Gói Jupyter không nằm trong \texttt{requirements.txt} nên cài thêm. Notebook đọc dữ liệu bằng đường dẫn tương đối \texttt{../data/melb\_data.csv}, vì vậy phải mở từ thư mục \texttt{ml\_pipeline}:
 \begin{lstlisting}[language=bash]
 pip install notebook
 cd ml_pipeline
 jupyter notebook Housing_Price_Analysis.ipynb
 \end{lstlisting}
-Trong Jupyter chọn \emph{Run All} để chạy toàn bộ các ô.
+Trong Jupyter chọn \emph{Run All} để chạy toàn bộ các ô. Hai bước đầu của notebook cũng có dạng chương trình riêng trong \texttt{ml\_pipeline/}: \texttt{01\_eda.py} (kiểm tra và khám phá dữ liệu) và \texttt{02\_prep.py} (làm sạch, chia theo thời gian, tiền xử lý), chạy bằng \texttt{python} như một tệp thông thường.
 
-\section*{C.3. Chạy lại các bước của pipeline Machine Learning}
-Theo thứ tự, trong \texttt{ml\_pipeline/} (mỗi tệp là một ứng dụng marimo, chạy được trực tiếp bằng Python):
-\begin{lstlisting}[language=bash]
-python 01_eda.py
-python 02_prep.py
-python 03_model.py
-python 04_error_analysis.py
-python build_app_assets.py
-\end{lstlisting}
-Lần lượt các lệnh: kiểm tra dữ liệu và phân tích khám phá; làm sạch, chia theo thời gian và tiền xử lý; baseline, huấn luyện và tinh chỉnh bằng validation; phân tích lỗi trên validation; tạo bảng tra suburb và dải sai số cho ứng dụng.
-Tệp \texttt{05\_final\_test.py} chấm tập test và chỉ được chạy một lần; nó tự khóa nếu đã có \texttt{test\_results.json}. Muốn chạy lại từ đầu cần xóa tệp này và chấp nhận rằng số liệu test khi đó không còn là ``chạy một lần''.
-
-\section*{C.4. Chạy ứng dụng}
-Chạy trực tiếp (các tab Dự đoán, Phân tích dữ liệu, Dữ liệu của bạn, Về mô hình dùng được ngay; lần đầu ứng dụng tự huấn luyện lại mô hình tại máy, mất vài chục giây):
+\section*{C.3. Chạy ứng dụng (tùy chọn)}
+Tab \emph{Phân tích dữ liệu} của ứng dụng hiển thị lại các kết quả của báo cáo và dùng được ngay, không cần đăng nhập hay cơ sở dữ liệu:
 \begin{lstlisting}[language=bash]
 cd ml_pipeline
 streamlit run app.py
 \end{lstlisting}
-Để dùng đăng nhập, quản lý nhà và lịch sử dự đoán cần MySQL:
-\begin{lstlisting}[language=bash]
-cp .env.example .env
-python init_db.py
-python manage_users.py add TEN --role admin
-\end{lstlisting}
-Trên Windows thay \texttt{cp} bằng \texttt{copy}. Sau khi sao chép, điền \texttt{MYSQL\_USER} và \texttt{MYSQL\_PASSWORD} trong \texttt{.env}; \texttt{init\_db.py} tạo CSDL, bảng và nạp dữ liệu; \texttt{manage\_users.py} tạo quản trị viên đầu tiên (hỏi mật khẩu).
-Hoặc chạy cả ứng dụng và MySQL bằng Docker (mở \texttt{http://localhost:8501}):
-\begin{lstlisting}[language=bash]
-cp .env.example .env
-docker compose up -d --build
-\end{lstlisting}
-Trước khi chạy, điền \texttt{MYSQL\_ROOT\_PASSWORD}, \texttt{MYSQL\_PASSWORD} và \texttt{ADMIN\_PASSWORD} trong \texttt{.env}.
-Lệnh Docker chạy ở thư mục gốc của repo; trong môi trường phát triển của báo cáo này chưa được chạy thử (mục~\ref{sec:hanche}).
+Phần đăng nhập, cơ sở dữ liệu và triển khai bằng Docker không thuộc phạm vi báo cáo này; cách chạy xem trong \texttt{README.md}.
 
-\section*{C.5. Chạy kiểm thử}
+\section*{C.4. Chạy kiểm thử}
 \begin{lstlisting}[language=bash]
 cd ml_pipeline
 python -m pytest -q
 \end{lstlisting}
-Các kiểm thử cần MySQL tự được bỏ qua khi không có MySQL.
 
-\section*{C.6. Biên dịch báo cáo}
-Cần bản TeX có \texttt{xelatex} cùng gói \texttt{polyglossia} (tiếng Việt) và phông TeX Gyre (Termes, Heros, Cursor); trên Overleaf chọn trình biên dịch XeLaTeX. Hình được sinh lại từ dữ liệu thật rồi biên dịch hai lần để mục lục, danh mục hình và danh mục bảng cập nhật đúng (thỉnh thoảng cần lần thứ ba):
+\section*{C.5. Biên dịch báo cáo}
+Cần bản TeX có \texttt{xelatex} cùng gói \texttt{polyglossia} (tiếng Việt) và phông TeX Gyre (Termes, Heros, Cursor); trên Overleaf chọn trình biên dịch XeLaTeX. Hình được sinh lại từ dữ liệu thật bằng \texttt{make\_figures.py}, sau đó biên dịch hai lần để mục lục, danh mục hình và danh mục bảng cập nhật đúng (thỉnh thoảng cần lần thứ ba):
 \begin{lstlisting}[language=bash]
 cd report
 python make_figures.py
 xelatex main.tex
 xelatex main.tex
 \end{lstlisting}
-Lệnh \texttt{make\_figures.py} sinh lại các hình trong \texttt{report/figures/}.
 Để chèn ảnh chụp màn hình thật, lưu hai tệp \texttt{tab-phan-tich-tong-quan.png} và \texttt{tab-phan-tich-bieu-do.png} vào \texttt{report/screenshots/} rồi biên dịch lại; thông tin bìa sửa ở đầu \texttt{main.tex}.
