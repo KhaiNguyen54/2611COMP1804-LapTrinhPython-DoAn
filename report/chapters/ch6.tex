@@ -22,7 +22,7 @@ Bảng~\ref{tab:dactrung} liệt kê các nhóm đặc trưng giữ lại và b�
 \centering
 \caption{Đặc trưng nên dùng và căn cứ từ phân tích dữ liệu}\label{tab:dactrung}
 \small
-\begin{tabular}{@{}p{3.6cm} p{3.6cm} p{6.6cm}@{}}
+\begin{tabular}{@{}L{3.6cm} L{3.6cm} L{6.6cm}@{}}
 \toprule
 Nhóm & Cách xử lý & Căn cứ \\
 \midrule
@@ -49,10 +49,10 @@ Rò rỉ (leakage) là việc mô hình dùng thông tin chỉ có sau khi giao 
 
 \subsection{Phân khúc khó dự đoán và rủi ro dịch chuyển}
 \begin{itemize}[nosep]
-  \item \textbf{Nhà từ 1,500,000 trở lên} (18.7\% dữ liệu, tối đa 9,000,000): phân tán lớn (hệ số biến thiên của nhà riêng 0.54), ít mẫu ở đuôi và các giá trị cực đoan như căn 9,000,000 ở Mulgrave. Phân tích lỗi trong \texttt{PIPELINE.md} ghi nhận mô hình lệch nhiều hơn ở nhà trên 1.5 triệu.
+  \item \textbf{Nhà từ 1,500,000 trở lên} (18.7\% dữ liệu, tối đa 9,000,000): phân tán lớn (hệ số biến thiên của nhà riêng 0.54), ít mẫu ở đuôi và các giá trị cực đoan như căn 9,000,000 ở Mulgrave. Phân khúc này cần được theo dõi riêng khi đánh giá mô hình.
   \item \textbf{Phân khúc dưới 600,000} (19.6\%, 64.2\% là căn hộ): căn hộ có diện tích xây và đất thiếu nhiều, khoảng cách ít giải thích giá (Phép 8), nên khó dự đoán chính xác theo tỷ lệ.
-  \item \textbf{Ba vùng Victoria ngoài đô thị} (32--53 giao dịch mỗi vùng) và các suburb thưa (59 suburb có dưới 5 dòng): kết quả không ổn định; phân tích lỗi ghi nhận Eastern Victoria có MAPE 24\% trên validation (31 dòng). Suburb chưa từng xuất hiện ở train phải được xử lý bằng giá trị mặc định của target encoding.
-  \item \textbf{Dịch chuyển theo thời gian}: giá trung vị của ba tập là 910,000 (train), 816,000 (validation) và 1,001,000 (test), nên sai số ở tập test cao hơn validation (MAE 182,198 so với 138,431 AUD theo \texttt{PIPELINE.md}). Đây là lý do dùng chia theo thời gian thay vì chia ngẫu nhiên: chia ngẫu nhiên sẽ che giấu rủi ro này và cho kết quả lạc quan.
+  \item \textbf{Ba vùng Victoria ngoài đô thị} (32--53 giao dịch mỗi vùng) và các suburb thưa (59 suburb có dưới 5 dòng): kết quả không ổn định. Suburb chưa từng xuất hiện ở tập train phải được xử lý bằng giá trị mặc định của target encoding.
+  \item \textbf{Dịch chuyển theo thời gian}: giá trung vị của ba tập là 910,000 (train), 816,000 (validation) và 1,001,000 (test),, tức mô hình huấn luyện trên giai đoạn cũ phải dự đoán ở mặt bằng giá khác. Đây là lý do dùng chia theo thời gian thay vì chia ngẫu nhiên: chia ngẫu nhiên sẽ che giấu rủi ro này và cho kết quả lạc quan.
 \end{itemize}
 
 \section{Hạn chế và hướng cải thiện}\label{sec:hanche}
@@ -62,7 +62,7 @@ Bảng~\ref{tab:hanche} nêu các hạn chế của dữ liệu và cách làm, 
 \centering
 \caption{Hạn chế và hướng cải thiện}\label{tab:hanche}
 \small
-\begin{tabular}{@{}p{7.0cm} p{6.7cm}@{}}
+\begin{tabular}{@{}L{7.0cm} L{6.7cm}@{}}
 \toprule
 Hạn chế & Hướng cải thiện \\
 \midrule
@@ -78,4 +78,4 @@ Nguồn gốc dữ liệu chưa được xác minh đầy đủ: giấy phép, n
 \end{tabular}
 \end{table}
 
-Ngoài các hạn chế về dữ liệu, có ba giới hạn của việc kiểm chứng cần nói rõ. Thứ nhất, hàm thống kê theo khoảng cách (\texttt{stats\_by\_distance}) dùng khoảng mở ở cận dưới nên bỏ qua 6 dòng có khoảng cách bằng 0; đây là sai lệch nhỏ chưa được sửa trong ứng dụng (báo cáo đã ghi chú ở Phép 8). Thứ hai, chức năng nạp dữ liệu từ đường dẫn và cổng dữ liệu mở mới được kiểm thử với phản hồi mô phỏng, chưa thử với máy chủ thật. Thứ ba, việc đóng gói bằng Docker và quy trình kiểm thử tự động trên GitHub Actions đã được viết nhưng chưa được chạy trong môi trường phát triển của dự án này.
+Ngoài ra, hàm thống kê theo khoảng cách (\texttt{stats\_by\_distance}) dùng khoảng mở ở cận dưới nên bỏ qua 6 dòng có khoảng cách bằng 0 (6 trên 13,580 dòng). Sai lệch nhỏ này đã được ghi chú ở Phép 8 và chưa được sửa trong mã.

@@ -5,7 +5,7 @@
 \centering
 \caption{Thông tin nguồn của bộ dữ liệu}\label{tab:nguon}
 \small
-\begin{tabular}{@{}l p{10.2cm}@{}}
+\begin{tabular}{@{}l L{10.2cm}@{}}
 \toprule
 Mục & Thông tin \\
 \midrule
@@ -22,7 +22,7 @@ Cách lấy dữ liệu trong dự án & Tải thủ công một tệp CSV từ 
 
 Mỗi dòng của tệp là một giao dịch bán nhà ở Melbourne (Úc), gồm vị trí, các thuộc tính của căn nhà, giá bán và ngày bán. Giá tính bằng đô la Úc (AUD).
 
-Ngoài tệp trên, ứng dụng còn cho phép người dùng đã đăng nhập lấy dữ liệu giá khác từ Internet (đường dẫn CSV/JSON hoặc cổng dữ liệu mở CKAN) để huấn luyện thử. Đây là chức năng riêng của ứng dụng; mọi số liệu trong báo cáo này chỉ tính trên tệp \texttt{melb\_data.csv}.
+Mọi số liệu trong báo cáo này chỉ tính trên tệp \texttt{melb\_data.csv}.
 
 \section{Quy mô: số bản ghi, số thuộc tính, khoảng thời gian}\label{sec:quymo}
 \begin{table}[H]
@@ -57,7 +57,7 @@ Về thời gian, dữ liệu trải trên 19 tháng có giao dịch nhưng khô
 Bảng~\ref{tab:tudien} mô tả 21 cột của tệp gốc. Ý nghĩa các cột theo cách hiểu thông dụng của bộ dữ liệu Melbourne Housing; đơn vị mét vuông của \texttt{Landsize} và \texttt{BuildingArea} được suy ra từ phân phối giá trị (trung vị sau làm sạch lần lượt là 533 và 126), vì tệp không kèm mô tả đơn vị. Tên hai cột \texttt{Lattitude} và \texttt{Longtitude} bị viết sai chính tả ngay từ tệp gốc và được giữ nguyên để không sửa dữ liệu thô.
 
 {\small
-\begin{longtable}{@{}l l p{6.6cm} p{3.1cm}@{}}
+\begin{longtable}{@{}l l L{6.6cm} L{3.1cm}@{}}
 \caption{Từ điển dữ liệu của tệp \texttt{melb\_data.csv}}\label{tab:tudien}\\
 \toprule
 Cột & Kiểu & Ý nghĩa & Vai trò \\

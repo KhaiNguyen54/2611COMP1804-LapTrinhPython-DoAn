@@ -15,7 +15,7 @@ Các mục tiêu cụ thể của báo cáo:
 \end{enumerate}
 
 \section{Phạm vi và câu hỏi phân tích đặt ra}
-\paragraph{Phạm vi.} Báo cáo chỉ xử lý một tệp dữ liệu duy nhất, \texttt{data/melb\_data.csv}, và chỉ dùng thông tin có trong tệp đó. Phần phân tích mô tả dữ liệu; báo cáo không đưa ra kết luận về thị trường bất động sản ngoài giai đoạn và khu vực mà dữ liệu bao phủ. Việc huấn luyện, đánh giá mô hình, cơ sở dữ liệu MySQL, tài khoản người dùng và triển khai bằng Docker được ghi trong các tài liệu của thư mục \texttt{docs/} và tệp \texttt{ml\_pipeline/PIPELINE.md}, không lặp lại ở đây.
+\paragraph{Phạm vi.} Báo cáo chỉ xử lý một tệp dữ liệu duy nhất, \texttt{data/melb\_data.csv}, và chỉ dùng thông tin có trong tệp đó. Phần phân tích mô tả dữ liệu; báo cáo không đưa ra kết luận về thị trường bất động sản ngoài giai đoạn và khu vực mà dữ liệu bao phủ. Việc huấn luyện, đánh giá mô hình và xây dựng ứng dụng nằm ngoài phạm vi báo cáo này; các phần đó được ghi trong thư mục \texttt{docs/} và tệp \texttt{ml\_pipeline/PIPELINE.md}.
 
 \paragraph{Câu hỏi phân tích.} Toàn bộ báo cáo xoay quanh sáu câu hỏi sau:
 \begin{description}[leftmargin=2.2em,style=sameline,nosep]
@@ -28,25 +28,24 @@ Các mục tiêu cụ thể của báo cáo:
 \end{description}
 
 \section{Công cụ và thư viện}
-Toàn bộ xử lý dữ liệu và vẽ biểu đồ viết bằng Python (ứng dụng đóng gói chạy trên Python 3.12). Bảng~\ref{tab:thuvien} liệt kê các thư viện chính và vai trò của chúng.
+Toàn bộ xử lý dữ liệu và vẽ biểu đồ viết bằng Python. Bảng~\ref{tab:thuvien} liệt kê các thư viện chính và vai trò của chúng.
 
 \begin{table}[H]
 \centering
 \caption{Các thư viện chính và vai trò trong dự án}\label{tab:thuvien}
 \small
-\begin{tabular}{@{}l p{6.2cm} p{4.6cm}@{}}
+\begin{tabular}{@{}l L{6.2cm} L{4.6cm}@{}}
 \toprule
 Thư viện & Vai trò & Nơi dùng \\
 \midrule
 NumPy & Tính toán số, biến đổi log của giá, \texttt{log1p} cho diện tích & \texttt{features.py}, \texttt{analysis.py} \\
 Pandas & Đọc CSV, kiểm tra kiểu và dữ liệu thiếu, \texttt{groupby}, \texttt{pivot\_table}, \texttt{cut}, gom theo quý & \texttt{analysis.py}, \texttt{features.py} \\
-scikit-learn & Tiền xử lý (\texttt{ColumnTransformer}, \texttt{SimpleImputer}, \texttt{StandardScaler}, \texttt{OneHotEncoder}, \texttt{TargetEncoder}) và các mô hình hồi quy & \texttt{features.py}, \texttt{train\_model.py} \\
-Matplotlib, Seaborn & Mọi biểu đồ trong báo cáo, notebook và ứng dụng & \texttt{analysis.py}, \texttt{report/make\_figures.py} \\
-Streamlit & Giao diện web: dự đoán, phân tích, quản lý dữ liệu & \texttt{app.py} \\
-PyMySQL & Kết nối MySQL cho phần quản lý nhà và lịch sử dự đoán & \texttt{db.py} \\
+scikit-learn & Bộ tiền xử lý dùng chung (\texttt{ColumnTransformer}, \texttt{SimpleImputer}, \texttt{StandardScaler}, \texttt{OneHotEncoder}, \texttt{TargetEncoder}); các mô hình hồi quy ở bước sau & \texttt{features.py}, \texttt{train\_model.py} \\
+Matplotlib, Seaborn & Mọi biểu đồ trong báo cáo và notebook & \texttt{analysis.py}, \texttt{report/make\_figures.py} \\
+Streamlit & Giao diện web hiển thị lại kết quả phân tích (không phải trọng tâm của báo cáo) & \texttt{app.py} \\
 marimo, Jupyter & Notebook tái lập các bước xử lý (marimo) và notebook nộp bài & \texttt{ml\_pipeline/} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Dự án dùng Matplotlib và Seaborn thay cho Plotly để biểu đồ trong báo cáo, notebook và ứng dụng Streamlit dùng chung một đoạn mã vẽ (\texttt{analysis.py}), nhờ đó hình trong báo cáo giống hệt hình người dùng thấy trên ứng dụng.
+Dự án dùng Matplotlib và Seaborn thay cho Plotly để mọi biểu đồ dùng chung một đoạn mã vẽ (\texttt{analysis.py}), nhờ đó hình trong báo cáo và notebook nhất quán với nhau.
