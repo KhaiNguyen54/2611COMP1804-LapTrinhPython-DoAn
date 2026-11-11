@@ -100,8 +100,12 @@ def fig_region_bar(df):
 def fig_trend(df):
     _style(); f, ax = plt.subplots(figsize=(6, 3.8))
     n = df.groupby(df["Date"].dt.to_period("Q")).size(); q = quarterly(df)[n >= 200]
-    (q / 1e6).plot(ax=ax, marker="o", color="#c0504d")
-    ax.set_xlabel("Quý bán"); ax.set_ylabel("Giá trung vị (triệu AUD)"); ax.set_title("Giá trung vị theo quý")
+    x = range(len(q))
+    ax.plot(x, q.values / 1e6, marker="o", color="#c0504d")
+    for i, v in zip(x, q.values / 1e6):
+        ax.annotate(f"{v:.3f}", (i, v), textcoords="offset points", xytext=(0, 7), ha="center", fontsize=8)
+    ax.set_xticks(list(x)); ax.set_xticklabels([str(p) for p in q.index]); ax.set_ylim(0.7, 1.1)
+    ax.set_xlabel("Quý bán (chỉ quý có từ 200 giao dịch)"); ax.set_ylabel("Giá trung vị (triệu AUD)"); ax.set_title("Giá trung vị theo quý")
     f.tight_layout(); return f
 
 
