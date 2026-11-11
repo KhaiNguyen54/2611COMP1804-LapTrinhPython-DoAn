@@ -226,3 +226,16 @@ ml_pipeline/models/*.joblib
 ml_pipeline/.env
 .pytest_cache/
 .env
+
+# Báo cáo LaTeX: tệp sinh ra khi biên dịch (không đưa PDF lên repo)
+report/*.aux
+report/*.log
+report/*.toc
+report/*.lof
+report/*.lot
+report/*.out
+report/*.xdv
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+report/*.pdf
