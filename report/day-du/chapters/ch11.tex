@@ -1,0 +1,73 @@
+\chapter{Tích hợp, kiểm thử và triển khai}\label{ch:trienkhai}
+
+Chương này trình bày cách các phần ghép thành một ứng dụng chạy xuyên suốt, bộ kiểm thử tự động, đóng gói bằng Docker Compose và quy trình kiểm thử tự động trên GitHub Actions. Mỗi nhận định về kết quả chạy đều nói rõ chạy ở đâu, vì môi trường phát triển và môi trường kiểm chứng không giống nhau.
+
+\section{Tích hợp một luồng xuyên suốt}\label{sec:tichhop}
+Tiêu chí tích hợp của đồ án là một luồng chạy liền mạch: \emph{nhập liệu $\to$ xử lý $\to$ dự đoán $\to$ lưu CSDL $\to$ xem, lọc, sửa, xóa lại}. Luồng đó trong ứng dụng như sau:
+\begin{enumerate}[nosep]
+  \item Người dùng nhập thông tin nhà ở tab Dự đoán; \texttt{predictor.build\_row} dựng dòng đầu vào bằng đúng bộ tiền xử lý của huấn luyện (\texttt{features.py}) và mô hình trả về giá cùng khoảng 80\%.
+  \item Người dùng đăng nhập và bấm \emph{Lưu vào lịch sử dự đoán}; dữ liệu qua \texttt{db.add\_prediction}, được các ràng buộc CHECK kiểm tra lần cuối rồi ghi vào bảng \texttt{predictions} gắn với \texttt{user\_id}.
+  \item Ở tab Lịch sử dự đoán, người dùng thấy lại lượt vừa lưu, nhập giá thực tế sau này hoặc xóa.
+  \item Ở tab Quản lý nhà, người dùng thêm một căn nhà vào \texttt{houses}, rồi tìm, lọc, sửa, xóa; thao tác ghi tuân theo phân quyền (Bảng~\ref{tab:quyen}).
+\end{enumerate}
+Cả luồng này được kiểm thử bằng giao diện thật (xem Mục~\ref{sec:kiemthu}), không chỉ bằng kiểm thử từng hàm.
+
+Về cài đặt, ứng dụng chạy từ máy sạch chỉ bằng \texttt{requirements.txt} và hướng dẫn trong \texttt{README.md}, không có bước thủ công ẩn: tệp mô hình \texttt{.joblib} không nằm trong Git (phụ thuộc phiên bản scikit-learn) nên ứng dụng tự huấn luyện lại ở lần chạy đầu bằng \texttt{train\_model.py}; CSDL do \texttt{init\_db.py} tạo và nạp; cấu hình kết nối đọc từ \texttt{.env}. Từng bước ở Phụ lục~\ref{pl:taile}.
+
+\section{Kiểm thử tự động}\label{sec:kiemthu}
+\subsection{Phạm vi}
+Bộ kiểm thử dùng \texttt{pytest} với 182 ca, chia theo thành phần (Bảng~\ref{tab:kiemthu}). Danh sách tên ca ở Phụ lục~\ref{pl:kiemthu}.
+
+\begin{table}[H]
+\centering
+\caption{Bộ kiểm thử theo tệp}\label{tab:kiemthu}
+\small
+\begin{tabular}{@{}l r L{8.4cm}@{}}
+\toprule
+Tệp & Số ca & Nội dung chính \\
+\midrule
+\texttt{test\_features.py} & 7 & Làm sạch, tuổi nhà không âm, chia theo thời gian không chồng lấn, bộ tiền xử lý chỉ học từ train \\
+\texttt{test\_validation.py} & 7 & Chuẩn hóa NaN và chuỗi rỗng, thiếu trường, ngoài khoảng, sai kiểu, chuỗi quá dài \\
+\texttt{test\_predictor\_analysis.py} & 10 & Dòng đầu vào đúng cột, khoảng 80\% hợp lý, mọi suburb dự đoán được, nhận xét và bảng thống kê nhất quán, sáu biểu đồ khác nhau \\
+\texttt{test\_automl.py} & 28 & Đọc CSV, nhận cột, làm sạch, chia thời gian và ngẫu nhiên, canary không rò rỉ, lưu và nạp mô hình \\
+\texttt{test\_online.py} & 43 & Chặn SSRF từng lớp, chuyển hướng, giới hạn, JSON, CKAN (máy chủ HTTP giả) \\
+\texttt{test\_db.py}, \texttt{test\_db\_offline.py} & 18 + 2 & Lược đồ chạy lặp, thêm sửa xóa, ràng buộc, khóa ngoại, chống chèn SQL, lọc và phân trang, lịch sử; lỗi rõ ràng khi mất kết nối \\
+\texttt{test\_auth.py} & 45 & Băm mật khẩu, kiểm tra đầu vào, đăng nhập, khóa tạm, phân quyền, quản trị viên cuối cùng, tách lịch sử theo người dùng, nâng cấp CSDL cũ, dòng lệnh \\
+\texttt{test\_app.py} & 22 & Chạy giao diện thật bằng bộ kiểm thử ứng dụng của Streamlit: các luồng dự đoán, lưu lịch sử, thêm sửa xóa nhà, phân tích, dữ liệu của bạn, đăng nhập, đăng ký, phân quyền, nạp dữ liệu trực tuyến \\
+\midrule
+Tổng & 182 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Những chỗ kiểm thử có chủ đích}
+\begin{itemize}[nosep]
+  \item \textbf{Kiểm thử trên MySQL thật.} Các ca CSDL không dùng đối tượng giả: mỗi lần chạy tạo một CSDL tạm \texttt{<tên>\_test}, chạy trên đó và xóa khi xong. Nếu không kết nối được MySQL thì các ca này được bỏ qua chứ không báo lỗi, để máy không có MySQL vẫn chạy được phần còn lại.
+  \item \textbf{Canary chống rò rỉ.} Ca dùng dữ liệu nhiễu thuần túy mà công cụ huấn luyện bất kỳ không được dự đoán tốt (Mục~\ref{sec:automl-chung}); đây là phép thử trực tiếp cho lỗi nguy hiểm nhất của học máy, rò rỉ đáp án.
+  \item \textbf{Ràng buộc tầng CSDL.} Có ca cố ghi vai trò sai hay tên đăng nhập sai bằng SQL trực tiếp, bỏ qua kiểm tra của Python, để chứng tỏ CHECK trong CSDL là chốt chặn thật.
+  \item \textbf{Hành vi sau khi đổi quyền.} Tài khoản bị xóa hoặc hạ quyền có hiệu lực ngay trong phiên đang mở.
+\end{itemize}
+
+\subsection{Kết quả và giới hạn}
+Lần chạy gần nhất khi hoàn thiện báo cáo này (12/11/2026): 182 ca đạt, 0 lỗi, mất 3 phút 27 giây. Cần nói rõ môi trường: khi phát triển trong môi trường thử, các ca CSDL chạy trên MariaDB 10.11 (tương thích MySQL), còn bản chạy trên MySQL 8.0 thật là của GitHub Actions (Mục~\ref{sec:ci}). Bộ kiểm thử \emph{không} đo độ chính xác của mô hình trên dữ liệu thật mới, vì đó là việc của tập test ở Chương~\ref{ch:mohinh}; kiểm thử chỉ bảo đảm quy trình đúng (không rò rỉ, không lệch giữa huấn luyện và dự đoán).
+
+\section{Đóng gói bằng Docker Compose}\label{sec:docker}
+Docker Compose chạy ứng dụng và MySQL cùng nhau bằng một lệnh: \texttt{docker compose up -d -{}-build}. Hướng dẫn đầy đủ nằm ở \texttt{docs/05\_TrienKhai.md}; Phụ lục~\ref{pl:taile} tóm tắt. Các thành phần:
+\begin{itemize}[nosep]
+  \item \textbf{Dịch vụ \texttt{db}}: image \texttt{mysql:8.0}, bảng mã \texttt{utf8mb4}, dữ liệu trong volume \texttt{db\_data} nên không mất khi khởi động lại; kiểm tra sức khỏe bằng \texttt{mysqladmin ping}. Cổng 3306 \emph{không} mở ra ngoài, chỉ ứng dụng truy cập được.
+  \item \textbf{Dịch vụ \texttt{app}}: dựng từ \texttt{Dockerfile} trên \texttt{python:3.12-slim}; chạy bằng tài khoản không phải root; có kiểm tra sức khỏe tại \texttt{/\_stcore/health}; chỉ khởi động sau khi \texttt{db} khỏe. Volume \texttt{user\_models} giữ các mô hình người dùng lưu ở tab Dữ liệu của bạn.
+  \item \textbf{Mô hình huấn luyện lúc dựng image}: bước \texttt{RUN python train\_model.py} huấn luyện mô hình (chỉ dùng tập train) ngay trong image, nên phiên bản thư viện của mô hình luôn khớp với phiên bản trong image và ứng dụng khởi động nhanh.
+  \item \textbf{\texttt{docker/entrypoint.sh}}: chờ MySQL sẵn sàng (tối đa 2 phút), chạy \texttt{init\_db.py} (an toàn khi chạy lặp, không nhân đôi dữ liệu), bảo đảm có mô hình rồi chạy Streamlit. Nhờ vậy lần chạy đầu tự tạo bảng và nạp 13,580 giao dịch, mất khoảng 1--2 phút.
+  \item \textbf{Cấu hình bí mật}: mật khẩu MySQL và quản trị viên đặt trong \texttt{.env} (không đưa lên Git; kho chỉ có \texttt{.env.example}); \texttt{docker-compose.yml} từ chối khởi động nếu thiếu các biến bắt buộc kèm thông báo tiếng Việt. Quản trị viên đầu tiên được tạo từ \texttt{ADMIN\_USERNAME} và \texttt{ADMIN\_PASSWORD} ở lần khởi động đầu.
+\end{itemize}
+
+\paragraph{Khi đưa lên Internet.} Tài liệu triển khai nêu rõ các điều kiện: đặt sau reverse proxy có HTTPS (bắt buộc, vì mật khẩu đi qua mạng mỗi lần đăng nhập), dùng mật khẩu riêng, cân nhắc đặt \texttt{ALLOW\_REGISTRATION=0} nếu không muốn ai cũng tự đăng ký, và bổ sung giới hạn tần suất theo địa chỉ IP ở proxy vì ứng dụng chỉ khóa theo tài khoản. Đồ án không tự cấu hình các lớp này.
+
+\section{Kiểm thử và dựng tự động với GitHub Actions}\label{sec:ci}
+Tệp \texttt{.github/workflows/ci.yml} chạy mỗi lần đẩy mã (\texttt{push}) hoặc mở pull request, gồm hai công việc độc lập:
+\begin{enumerate}[nosep]
+  \item \textbf{\texttt{test}}: dựng một dịch vụ MySQL 8.0, cài \texttt{requirements.txt}, chạy \texttt{init\_db.py -{}-reset} rồi \texttt{init\_db.py} lần nữa (kiểm tra việc chạy lặp lại không lỗi), sau đó chạy toàn bộ \texttt{pytest}. Đây là nơi các ca CSDL chạy trên MySQL 8.0 thật.
+  \item \textbf{\texttt{docker}}: dựng image và chạy ứng dụng cùng MySQL bằng \texttt{docker compose up -d -{}-build}; chờ tối đa 5 phút cho đến khi điểm kiểm tra sức khỏe của Streamlit trả lời; xác nhận bảng \texttt{houses} có đúng 13,580 dòng và bảng \texttt{users} có đúng một quản trị viên; cuối cùng dọn dẹp (\texttt{docker compose down -v}).
+\end{enumerate}
+
+\paragraph{Kết quả đã quan sát.} Trên kho GitHub của đồ án, cả hai công việc đều đã chạy thành công nhiều lần; lần gần nhất tại thời điểm viết là lần đẩy mã vào nhánh \texttt{main} ngày 11/11/2026 (công việc \texttt{docker} khoảng 1 phút 50 giây, công việc \texttt{test} khoảng 3 phút). Nghĩa là việc dựng Docker và khởi tạo CSDL từ trạng thái trống được xác nhận trên máy chạy của GitHub, không chỉ trên máy phát triển. Hai điều cần nói thêm. Thứ nhất, kết quả này chứng minh \emph{trên môi trường của GitHub}; đồ án chưa ghi nhận việc chạy \texttt{docker compose} trên máy của chính sinh viên nên Phụ lục~\ref{pl:taile} cần được thử lại ở máy mục tiêu (\dien{xác nhận đã chạy thử Docker trên máy mình: có/không}). Thứ hai, quy trình chỉ kiểm tra rằng ứng dụng \emph{khởi động và có dữ liệu}, không mở trình duyệt để thử các tab; giao diện được kiểm bằng \texttt{test\_app.py} chứ không phải ở bước này.
