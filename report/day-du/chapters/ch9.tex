@@ -1,0 +1,84 @@
+\chapter{Giao diện Streamlit}\label{ch:giaodien}
+
+Giao diện là một trang Streamlit (\texttt{app.py}, \texttt{ui\_manage.py}, \texttt{ui\_auth.py}, \texttt{ui\_custom.py}). Mục tiêu của giao diện là để người không biết lập trình dùng được mô hình và dữ liệu: nhập thông tin một căn nhà, đọc giá dự đoán kèm mức tin cậy, xem phân tích, và quản lý dữ liệu khi đã đăng nhập. Các hình trong chương là khung giữ chỗ cho ảnh chụp màn hình thật; cách chèn ảnh nêu ở cuối chương.
+
+\section{Bố cục và các tab}\label{sec:bocuc}
+Trang có thanh bên trái dành cho tài khoản (đăng nhập, đăng ký, đổi mật khẩu, đăng xuất) và vùng chính chia thành sáu tab; tab thứ bảy, \emph{Tài khoản}, chỉ xuất hiện khi người dùng là quản trị viên (Bảng~\ref{tab:tabs}).
+
+\begin{table}[H]
+\centering
+\caption{Các tab của ứng dụng}\label{tab:tabs}
+\small
+\begin{tabular}{@{}l L{7.2cm} L{3.4cm}@{}}
+\toprule
+Tab & Chức năng & Ai dùng được \\
+\midrule
+Dự đoán & Nhập thông tin nhà, xem giá dự đoán, khoảng 80\%, so với trung vị suburb; lưu vào lịch sử & Mọi người (lưu cần đăng nhập) \\
+Phân tích dữ liệu & Tổng quan, nhận xét tự sinh, sáu biểu đồ, bảng thống kê & Mọi người \\
+Dữ liệu của bạn & Tải CSV giá bất kỳ hoặc lấy từ Internet, huấn luyện, dự đoán đơn và hàng loạt (Chương~\ref{ch:morong}) & Mọi người (lấy từ Internet và lưu mô hình cần đăng nhập) \\
+Quản lý nhà & Tìm, lọc, thêm, sửa, xóa dữ liệu nhà trong MySQL & Xem: mọi người; ghi: theo phân quyền \\
+Lịch sử dự đoán & Xem, ghi giá thực tế, xóa các lượt đã lưu & Người đã đăng nhập \\
+Về mô hình & Sai số trên tập test, các lưu ý khi dùng, sơ đồ pipeline & Mọi người \\
+Tài khoản & Xem danh sách, đổi vai trò, đặt lại mật khẩu, xóa & Quản trị viên \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\anhchup{dang-nhap.png}{Thanh bên: đăng nhập và đăng ký.}{fig:app-dangnhap}
+
+Khi chưa kết nối được MySQL, thanh bên chỉ báo rằng cần kết nối để đăng nhập, các tab Dự đoán, Phân tích dữ liệu, Dữ liệu của bạn và Về mô hình vẫn chạy bình thường, còn tab Quản lý nhà và Lịch sử dự đoán hiện thông báo lỗi kèm nút \emph{Thử kết nối lại}. Việc tách này có chủ đích: người chấm hoặc người dùng thử có thể xem phần mô hình mà không phải cài MySQL.
+
+\section{Hiển thị phân tích dữ liệu}\label{sec:streamlit}
+Các biểu đồ và bảng thống kê ở Chương~\ref{ch:phantich} cũng được hiển thị trong tab \emph{Phân tích dữ liệu}. Tab này gọi lại chính các hàm của \texttt{analysis.py} nên số liệu khớp với báo cáo, và xem được mà không cần đăng nhập. Tab gồm bốn khối: thẻ tổng quan (số giao dịch, số suburb, giá trung vị, giai đoạn) kèm tỷ lệ thiếu sau làm sạch; các nhận xét tự sinh từ dữ liệu bằng mã (không gõ tay); lưới sáu biểu đồ; và ba bảng thống kê \texttt{groupby} theo loại nhà, theo vùng và theo khoảng cách.
+
+\anhchup{tab-phan-tich-tong-quan.png}{Tab \emph{Phân tích dữ liệu}: thẻ tổng quan và các nhận xét tự sinh từ dữ liệu.}{fig:app-tongquan}
+
+\anhchup{tab-phan-tich-bieu-do.png}{Tab \emph{Phân tích dữ liệu}: lưới biểu đồ và các bảng thống kê theo loại nhà, vùng, khoảng cách.}{fig:app-bieudo}
+
+\section{Dự đoán giá và khoảng sai số}\label{sec:giaodien-dudoan}
+Tab \emph{Dự đoán} chia hai cột. Cột trái là biểu mẫu thông tin căn nhà, cột phải là kết quả, tính lại ngay mỗi khi người dùng đổi một giá trị.
+
+\paragraph{Biểu mẫu.} Người dùng chọn suburb, loại nhà, số phòng, phòng tắm, chỗ đậu xe, diện tích đất, diện tích xây dựng, năm xây, tháng và năm bán. Ba thông tin diện tích đất, diện tích xây dựng và năm xây có hộp chọn ``có/không biết'': bỏ chọn thì giá trị được gửi vào mô hình là \emph{thiếu}, và mô hình xử lý như khi huấn luyện (điền trung vị của tập train, kèm cột đánh dấu “thiếu”), thay vì ép người dùng bịa một con số. Khoảng cách đến trung tâm, vùng, hội đồng và tọa độ được tự điền theo suburb đã chọn và có thể chỉnh. Các ô số có giới hạn chặn giá trị vô lý (Bảng~\ref{tab:gioihan}); giới hạn khớp với \texttt{validation.py} và ràng buộc CHECK của CSDL.
+
+\begin{table}[H]
+\centering
+\caption{Khoảng giá trị cho phép trên biểu mẫu dự đoán}\label{tab:gioihan}
+\small
+\begin{tabular}{@{}l l l l@{}}
+\toprule
+Trường & Khoảng & Trường & Khoảng \\
+\midrule
+Số phòng & 1--10 & Diện tích đất (m\textsuperscript{2}) & 1--100,000 \\
+Phòng tắm & 1--8 & Diện tích xây dựng (m\textsuperscript{2}) & 1--10,000 \\
+Chỗ đậu xe & 0--10 & Năm xây & 1800--2018 \\
+Năm bán & 2016--2030 & Khoảng cách (km) & 0--60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Kết quả.} Ứng dụng hiển thị giá dự đoán (AUD), khoảng ước lượng 80\% dưới dạng ``từ --- đến'' kèm thanh tiến độ cho thấy giá dự đoán nằm ở đâu trong khoảng, và so sánh với giá trung vị của suburb trong dữ liệu huấn luyện. Khoảng 80\% lấy từ phân vị 10\% và 90\% của tỷ lệ log(giá thật/giá dự đoán) trên tập validation (--0.185 và +0.229), tức là nhân giá dự đoán với khoảng 0.831 đến 1.257. Đây là khoảng thực nghiệm chứ không phải khoảng tin cậy thống kê chặt chẽ, và vì sai số trên test cao hơn validation (Chương~\ref{ch:mohinh}) nên khoảng thực tế có thể rộng hơn; trang \emph{Về mô hình} nói rõ điều này.
+
+\paragraph{Cảnh báo ngữ cảnh.} Ứng dụng chủ động báo khi dự đoán kém tin cậy: suburb có dưới 10 giao dịch trong dữ liệu huấn luyện; giá dự đoán trên 1.5 triệu AUD (phân khúc ít mẫu, sai số lớn hơn, Chương~\ref{ch:mohinh}); năm bán sau 2018, vì mô hình chỉ học từ giao dịch 2016--2017.
+
+\paragraph{Dữ liệu vào mô hình.} Một mục mở rộng hiển thị đúng dòng đặc trưng gửi vào mô hình, để người dùng kiểm tra điều mình nhập đã được hiểu như thế nào. Hàm \texttt{predictor.build\_row} dựng dòng đó, tính tuổi nhà từ năm xây và năm bán (không âm).
+
+\anhchup{tab-du-doan.png}{Tab \emph{Dự đoán}: biểu mẫu thông tin căn nhà và kết quả kèm khoảng 80\%.}{fig:app-dudoan}
+
+\section{Quản lý nhà, lịch sử dự đoán và tài khoản}\label{sec:giaodien-lichsu}
+\paragraph{Quản lý nhà.} Tab có ba chế độ chọn bằng nút radio. \emph{Danh sách / tìm kiếm} ai cũng dùng được, có bộ lọc theo suburb, loại nhà, khoảng giá, số phòng, khoảng ngày bán, từ khóa (địa chỉ, ghi chú, suburb), ô ``chỉ nhà do tôi thêm'' (khi đã đăng nhập), sắp xếp và phân trang. \emph{Thêm} chỉ hiện với người đã đăng nhập; biểu mẫu kiểm tra dữ liệu bằng \texttt{validate\_house} và báo lỗi tiếng Việt từng trường. \emph{Sửa / Xóa} hiện với người có quyền; người dùng thường chỉ sửa và xóa được nhà do mình thêm, quản trị viên sửa và xóa mọi nhà, và việc xóa cần tick ô xác nhận. Nút bị mờ và có chú thích khi người dùng thiếu quyền, thay vì biến mất khó hiểu.
+
+\anhchup{tab-quan-ly-nha.png}{Tab \emph{Quản lý nhà}: bộ lọc, danh sách phân trang và các chế độ Thêm, Sửa/Xóa.}{fig:app-nha}
+
+\paragraph{Lịch sử dự đoán.} Người dùng bấm \emph{Lưu vào lịch sử dự đoán} ở tab Dự đoán để ghi một lượt vào bảng \texttt{predictions}, gồm các giá trị đầu vào, giá dự đoán, khoảng 80\% và phiên bản mô hình. Tab Lịch sử dự đoán liệt kê các lượt (người dùng chỉ thấy của mình, quản trị viên thấy tất cả), cho lọc theo suburb và phân trang. Điểm đáng giá nhất của tab là cho phép nhập \emph{giá thực tế} của một lượt sau khi căn nhà được bán thật: khi có đủ cặp giá dự đoán và giá thực tế, người dùng hay người phát triển có thể đo sai số của mô hình trên dữ liệu mới sau thời điểm huấn luyện, đúng loại bằng chứng mà tập test hiện tại (chỉ đến 09/2017) không cung cấp được. Việc xóa một lượt cũng cần tick xác nhận.
+
+\anhchup{tab-lich-su.png}{Tab \emph{Lịch sử dự đoán}: danh sách lượt dự đoán, nhập giá thực tế và xóa.}{fig:app-lichsu}
+
+\paragraph{Tài khoản.} Tab chỉ hiện cho quản trị viên, liệt kê tài khoản (vai trò, số lần sai liên tiếp, đăng nhập gần nhất, đang khóa hay không) và cho đổi vai trò, đặt lại mật khẩu (đồng thời mở khóa), xóa tài khoản. Các ràng buộc ở Mục~\ref{sec:phanquyen} (không xóa hay hạ quyền quản trị viên cuối cùng) được thực thi ở tầng CSDL, nên giao diện chỉ việc hiển thị lỗi.
+
+\anhchup{tab-tai-khoan.png}{Tab \emph{Tài khoản} (chỉ quản trị viên): quản lý vai trò và mật khẩu.}{fig:app-taikhoan}
+
+\paragraph{Về mô hình.} Tab này đọc \texttt{test\_results.json} và hiển thị MAE, MAPE, tỷ lệ trong $\pm$10\% và $\pm$20\% của lần chấm test duy nhất, kèm ba lưu ý: khoảng 80\% có thể hẹp hơn thực tế; mô hình không dùng địa chỉ hay hình thức bán; nhà dưới 600 nghìn AUD có sai số tương đối cao nhất. Cuối tab là sơ đồ pipeline. Con số ở tab này là của mô hình gốc đã chấm test; mô hình huấn luyện lại tại máy chưa được chấm lại trên test (mục~\ref{sec:ketquatest}).
+
+\anhchup{tab-ve-mo-hinh.png}{Tab \emph{Về mô hình}: sai số trên tập test và các lưu ý khi dùng.}{fig:app-mohinh}
+
+\paragraph{Chèn ảnh chụp màn hình.} Các khung giữ chỗ ghi sẵn tên tệp. Để thay bằng ảnh thật, chạy ứng dụng (Phụ lục~\ref{pl:taile}), chụp từng tab và lưu vào \texttt{report/screenshots/} với đúng tên trong khung; khi biên dịch lại, khung tự được thay bằng ảnh. Báo cáo không dùng ảnh dựng sẵn hay ảnh giả.
