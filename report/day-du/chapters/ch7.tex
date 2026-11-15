@@ -56,6 +56,8 @@ Pipeline có 16 bước (Bảng~\ref{tab:16buoc}). Các bước quyết định 
 \end{tabular}
 \end{table}
 
+\paragraph{Mã thực hiện từng bước} (thư mục \texttt{ml\_pipeline/}): \texttt{01\_eda.py} (bước 1--2, ghi \texttt{data\_profile.json}); \texttt{02\_prep.py} (bước 4--8, ghi \texttt{data/train.csv}, \texttt{val.csv}, \texttt{test.csv}); \texttt{03\_model.py} (bước 9--12, ghi \texttt{val\_results.json}); \texttt{04\_error\_analysis.py} (bước 13, ghi \texttt{error\_analysis.json}); \texttt{05\_final\_test.py} (bước 14, ghi \texttt{test\_results.json}). Hợp đồng dự đoán (bước 3) và nhật ký các bước nằm trong \texttt{PIPELINE.md}. \texttt{build\_app\_assets.py} tạo bảng tra suburb (từ train) và dải sai số (từ validation) cho giao diện, không dùng test. Bốn bước đầu là notebook marimo.
+
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.96\linewidth]{architecture.png}
@@ -116,7 +118,7 @@ Việc tinh chỉnh chỉ dùng validation, gồm 20 cấu hình ngẫu nhiên c
 \caption{Mức quan trọng của đặc trưng (hoán vị trên validation): sai số log-giá tăng bao nhiêu khi xáo trộn đặc trưng đó.}\label{fig:quantrong}
 \end{figure}
 
-\paragraph{Lưu ý trung thực về tham số.} Tệp mô hình nhị phân (\texttt{.joblib}) phụ thuộc phiên bản scikit-learn nên không được đưa lên Git; ứng dụng tự huấn luyện lại bằng \texttt{train\_model.py} (chỉ dùng tập train) ở lần chạy đầu. Tham số gốc của mô hình được chọn không còn được lưu, nên quy trình tìm kiếm được chạy lại đúng như cũ (20 cấu hình, \texttt{seed} 0, chỉ dùng validation). Với phiên bản scikit-learn mới, cấu hình tốt nhất hơi khác và cho MAE validation 138,759 AUD, so với 138,431 trước đó. Số liệu test ở mục~\ref{sec:ketquatest} là của mô hình gốc; mô hình huấn luyện lại \emph{không} được chấm lại trên test để giữ nguyên nguyên tắc chỉ dùng test một lần.
+\paragraph{Tham số của mô hình huấn luyện lại.} Tệp \texttt{.joblib} phụ thuộc phiên bản scikit-learn nên không nằm trong Git; ứng dụng tự huấn luyện lại bằng \texttt{train\_model.py} (chỉ dùng tập train, tham số đọc từ \texttt{models/best\_params.json}) ở lần chạy đầu. Tham số của mô hình gốc không còn được lưu, nên tìm kiếm được chạy lại đúng quy trình (20 cấu hình, \texttt{seed} 0, chỉ dùng validation; ghi trong \texttt{PIPELINE.md}). Với phiên bản scikit-learn mới, cấu hình tốt nhất hơi khác và cho MAE validation 138,759 AUD, so với 138,431 trước đó. Số liệu test ở mục~\ref{sec:ketquatest} là của mô hình gốc; mô hình huấn luyện lại không được chấm lại trên test để giữ nguyên tắc chỉ dùng test một lần.
 
 \section{Phân tích lỗi theo phân khúc}\label{sec:phantichloi}
 Phân tích lỗi trên validation (2,239 dòng) tìm ra mô hình yếu ở đâu (Bảng~\ref{tab:loiloai}, \ref{tab:loivung}, Hình~\ref{fig:loiphankhuc}). Độ lệch (bias) là dự đoán trừ giá thật, âm nghĩa là dự đoán thấp hơn giá thật.
@@ -196,12 +198,12 @@ Dummy (trung vị của train) & 466,224 & 37.5 & 703,693 & $-$0.176 \\
 
 Mô hình giảm MAE 61\% so với baseline. Có 42.9\% dự đoán nằm trong $\pm$10\% giá thật và 72.3\% nằm trong $\pm$20\%. MAPE theo khoảng giá trên test là 22.5\% (dưới 600,000, 213 dòng), 16.3\% (600,000 đến dưới 1,000,000, 648 dòng), 12.1\% (1,000,000 đến dưới 1,500,000, 489 dòng) và 15.7\% (từ 1,500,000, 404 dòng).
 
-Hai điểm cần nói thẳng. Thứ nhất, sai số test cao hơn validation (MAE 182,198 so với 138,431; MAPE 15.8\% so với 13.5\%). Nguyên nhân khả dĩ là giá ở giai đoạn test cao hơn giai đoạn train (trung vị 1,001,000 so với 910,000) và mô hình chỉ thấy dữ liệu đến tháng 6/2017; báo cáo không có bằng chứng để tách nguyên nhân chính xác hơn. Thứ hai, R\textsuperscript{2} của test (0.811) cao hơn validation (0.741) dù MAE tệ hơn, vì giá ở tập test phân tán rộng hơn (RMSE của baseline là 703,693 so với 554,540), nên cùng một mức sai số được ``giải thích'' nhiều hơn. Vì vậy MAE và MAPE là thước đo trung thực hơn R\textsuperscript{2} khi so sánh hai giai đoạn. Ở phân khúc dưới 600,000, MAPE test (22.5\%) cao hơn hẳn validation (13.7\%), đáng chú ý khi phân khúc này chủ yếu là căn hộ giá thấp.
+Có hai điểm cần lưu ý. Thứ nhất, sai số test cao hơn validation (MAE 182,198 so với 138,431; MAPE 15.8\% so với 13.5\%). Nguyên nhân có thể là giá giai đoạn test cao hơn giai đoạn train (trung vị 1,001,000 so với 910,000) và mô hình chỉ thấy dữ liệu đến 06/2017; dữ liệu không đủ để tách nguyên nhân chính xác hơn. Thứ hai, R\textsuperscript{2} của test (0.811) cao hơn validation (0.741) dù MAE kém hơn, vì giá ở tập test phân tán rộng hơn (RMSE của baseline là 703,693 so với 554,540). Do đó MAE và MAPE phù hợp hơn R\textsuperscript{2} để so sánh hai giai đoạn. Ở phân khúc dưới 600,000, MAPE test (22.5\%) cao hơn hẳn validation (13.7\%); phân khúc này chủ yếu là căn hộ giá thấp (64\% theo Phép 9).
 
 \paragraph{Khoảng ước lượng 80\%.} Ứng dụng không chỉ trả một con số mà kèm một khoảng. Khoảng lấy từ phân vị 10\% và 90\% của tỷ lệ giá thật chia dự đoán trên validation: giá thật nằm trong khoảng từ 0.83 lần đến 1.26 lần giá dự đoán (tức $-$17\% đến $+$26\%). Do tập test chỉ được chấm một lần để báo cáo sai số, độ phủ thực tế của khoảng này trên test chưa được kiểm tra; vì khoảng lấy từ validation nên có thể hẹp hơn thực tế ở giai đoạn mới.
 
 \section{Bộ huấn luyện tổng quát}\label{sec:automl}
-Ngoài mô hình riêng cho dữ liệu Melbourne, ứng dụng có một bộ huấn luyện tổng quát (\texttt{automl.py}) áp dụng cùng kỷ luật của chương này (chia theo thời gian khi có cột ngày, baseline, chọn theo validation, test một lần) cho một tệp CSV giá bất kỳ. Cách hoạt động, các cảnh báo tự động và kiểm thử của bộ này trình bày ở Mục~\ref{sec:automl-chung} (Chương~\ref{ch:morong}). Trên chính dữ liệu Melbourne với cùng cách chia 9,587/2,239/1,754 dòng, bộ tổng quát cho MAE test khoảng 194,700 AUD, cao hơn mô hình thủ công (182,198 AUD) vì không dùng các biến thiết kế riêng cho bộ dữ liệu này.
+Ngoài mô hình riêng cho dữ liệu Melbourne, ứng dụng có một bộ huấn luyện tổng quát (\texttt{automl.py}) áp dụng cùng kỷ luật của chương này (chia theo thời gian khi có cột ngày, baseline, chọn theo validation, test một lần) cho một tệp CSV giá bất kỳ. Cách hoạt động, các cảnh báo tự động, kiểm thử và kết quả so với mô hình riêng này trình bày ở Mục~\ref{sec:automl-chung} (Chương~\ref{ch:morong}).
 
 \section{Kế hoạch giám sát và huấn luyện lại}\label{sec:giamsat}
 Mô hình chỉ thấy dữ liệu 2016--2017, nên kế hoạch giám sát (bước 16) được ghi lại, dù chưa vận hành thật:

@@ -1,9 +1,9 @@
 \chapter{Giới thiệu}\label{ch:gioithieu}
 
 \section{Bối cảnh và mục tiêu của đồ án}
-Đề tài 8 của môn Lập trình Python là \emph{Ứng dụng dự đoán giá bằng Machine Learning}: xây dựng một ứng dụng nhận các thuộc tính của một bất động sản và trả về mức giá dự đoán. Đồ án này chọn bài toán dự đoán giá nhà ở Melbourne (Úc) trên một bộ dữ liệu giao dịch thật gồm 13,580 căn nhà đã bán từ 28/01/2016 đến 23/09/2017.
+Đề tài 8 của môn Lập trình Python là \emph{Ứng dụng dự đoán giá bằng Machine Learning}: xây dựng ứng dụng nhận thuộc tính của một bất động sản và trả về mức giá dự đoán. Đồ án chọn bài toán dự đoán giá nhà ở Melbourne (Úc) trên bộ dữ liệu 13,580 giao dịch thật, bán từ 28/01/2016 đến 23/09/2017.
 
-Một ứng dụng dự đoán chỉ đáng tin khi người xây dựng hiểu rõ dữ liệu đầu vào, huấn luyện mô hình đúng kỷ luật và báo cáo sai số trung thực. Vì vậy đồ án đi từ dữ liệu đến ứng dụng hoàn chỉnh, gồm các phần sau:
+Đồ án đi từ dữ liệu đến ứng dụng hoàn chỉnh, gồm các phần sau:
 \begin{enumerate}[nosep]
   \item \textbf{Dữ liệu và phân tích}: mô tả nguồn dữ liệu, kiểm tra và làm sạch, phân tích thống kê, trực quan hóa (Chương~\ref{ch:nguon} đến~\ref{ch:ketluan}).
   \item \textbf{Mô hình Machine Learning}: chia dữ liệu theo thời gian, baseline, tinh chỉnh bằng validation, chấm tập test một lần, phân tích lỗi (Chương~\ref{ch:mohinh}).
@@ -13,7 +13,7 @@ Một ứng dụng dự đoán chỉ đáng tin khi người xây dựng hiểu 
 \end{enumerate}
 
 \section{Phạm vi, câu hỏi phân tích và đối tượng sử dụng}
-\paragraph{Phạm vi.} Mô hình chỉ học từ tệp \texttt{data/melb\_data.csv}, nên chỉ có giá trị trong giai đoạn và khu vực mà tệp này bao phủ (Melbourne, 2016--2017, giá danh nghĩa tính bằng AUD). Mô hình dự đoán giá bán tham khảo, không thay thế thẩm định giá. Đồ án là sản phẩm của một sinh viên, nên không có phân công nhóm.
+\paragraph{Phạm vi.} Mô hình chỉ học từ tệp \texttt{data/melb\_data.csv}, nên chỉ có giá trị trong giai đoạn và khu vực tệp này bao phủ (Melbourne, 2016--2017, giá danh nghĩa tính bằng AUD). Kết quả là giá tham khảo, không thay thế thẩm định giá. Đồ án do một sinh viên thực hiện.
 
 \paragraph{Câu hỏi phân tích.} Phần phân tích dữ liệu (Chương~\ref{ch:nguon} đến~\ref{ch:ketluan}) xoay quanh sáu câu hỏi:
 \begin{description}[leftmargin=2.2em,style=sameline,nosep]
@@ -38,10 +38,10 @@ Toàn bộ mã nguồn viết bằng Python 3.12. Bảng~\ref{tab:thuvien} liệ
 \toprule
 Công nghệ & Vai trò & Nơi dùng \\
 \midrule
-NumPy & Tính toán số, biến đổi log của giá, \texttt{log1p} cho diện tích & \texttt{features.py}, \texttt{analysis.py} \\
-Pandas & Đọc CSV, kiểm tra kiểu và dữ liệu thiếu, \texttt{groupby}, \texttt{pivot\_table}, \texttt{cut}, gom theo quý & \texttt{analysis.py}, \texttt{features.py} \\
+NumPy & Log của giá (huấn luyện) và \texttt{exp} khi dự đoán; \texttt{log1p} cho diện tích & \texttt{02\_prep.py}, \texttt{predictor.py}, \texttt{features.py} \\
+Pandas & Đọc CSV, kiểm tra dữ liệu thiếu, \texttt{groupby}, \texttt{cut}, gom theo quý (\texttt{to\_period}); \texttt{pivot\_table} ở Phép 7 & \texttt{analysis.py}, \texttt{features.py}; \texttt{report/tinh\_so\_lieu.py} \\
 scikit-learn & Bộ tiền xử lý (\texttt{ColumnTransformer}, \texttt{SimpleImputer}, \texttt{StandardScaler}, \texttt{OneHotEncoder}, \texttt{TargetEncoder}), các mô hình hồi quy (\texttt{Ridge}, \texttt{RandomForestRegressor}, \texttt{HistGradient\allowbreak BoostingRegressor}) & \texttt{features.py}, \texttt{train\_model.py}, \texttt{automl.py} \\
-Matplotlib, Seaborn & Mọi biểu đồ & \texttt{analysis.py}, \texttt{report/make\_figures.py} \\
+Matplotlib, Seaborn & Biểu đồ trong ứng dụng và trong báo cáo & \texttt{analysis.py}, \texttt{report/make\_figures.py} \\
 Streamlit & Giao diện web: form dự đoán, phân tích, quản lý dữ liệu & \texttt{app.py}, \texttt{ui\_*.py} \\
 MySQL 8, PyMySQL & Cơ sở dữ liệu quan hệ và thư viện kết nối & \texttt{db.py}, \texttt{sql/schema.sql} \\
 \texttt{hashlib}, \texttt{hmac} (thư viện chuẩn) & Băm mật khẩu PBKDF2 và so sánh an toàn & \texttt{auth.py} \\
@@ -52,8 +52,6 @@ GitHub Actions & Chạy kiểm thử và thử dựng Docker tự động & \tex
 \bottomrule
 \end{tabular}
 \end{table}
-
-Đồ án dùng Matplotlib và Seaborn thay cho Plotly để mọi biểu đồ dùng chung một đoạn mã vẽ (\texttt{analysis.py}), nhờ đó hình trong báo cáo, notebook và ứng dụng nhất quán với nhau.
 
 \section{Cấu trúc báo cáo}
 Báo cáo gồm mười hai chương. Chương~\ref{ch:nguon} đến~\ref{ch:ketluan} trình bày dữ liệu và phân tích; Chương~\ref{ch:mohinh} trình bày mô hình; Chương~\ref{ch:hethong} và~\ref{ch:giaodien} trình bày hệ thống và giao diện; Chương~\ref{ch:morong} trình bày các tính năng mở rộng; Chương~\ref{ch:trienkhai} trình bày kiểm thử và triển khai; Chương~\ref{ch:ketluan2} kết luận. Phụ lục A là bảng quy tắc làm sạch, Phụ lục B đối chiếu tiêu chí nghiệm thu, Phụ lục C hướng dẫn cài đặt và tái lập, Phụ lục D mô tả bảng cơ sở dữ liệu và Phụ lục E liệt kê kiểm thử. Các chỗ chữ đỏ trong báo cáo là thông tin cần điền tay trước khi nộp; ảnh chụp màn hình thật chưa có được thay bằng khung giữ chỗ ghi rõ tên tệp.

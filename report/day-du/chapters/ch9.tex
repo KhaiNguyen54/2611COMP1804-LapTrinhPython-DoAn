@@ -29,7 +29,7 @@ Tài khoản & Xem danh sách, đổi vai trò, đặt lại mật khẩu, xóa 
 Khi chưa kết nối được MySQL, thanh bên chỉ báo rằng cần kết nối để đăng nhập, các tab Dự đoán, Phân tích dữ liệu, Dữ liệu của bạn và Về mô hình vẫn chạy bình thường, còn tab Quản lý nhà và Lịch sử dự đoán hiện thông báo lỗi kèm nút \emph{Thử kết nối lại}. Việc tách này có chủ đích: người chấm hoặc người dùng thử có thể xem phần mô hình mà không phải cài MySQL.
 
 \section{Hiển thị phân tích dữ liệu}\label{sec:streamlit}
-Các biểu đồ và bảng thống kê ở Chương~\ref{ch:phantich} cũng được hiển thị trong tab \emph{Phân tích dữ liệu}. Tab này gọi lại chính các hàm của \texttt{analysis.py} nên số liệu khớp với báo cáo, và xem được mà không cần đăng nhập. Tab gồm bốn khối: thẻ tổng quan (số giao dịch, số suburb, giá trung vị, giai đoạn) kèm tỷ lệ thiếu sau làm sạch; các nhận xét tự sinh từ dữ liệu bằng mã (không gõ tay); lưới sáu biểu đồ; và ba bảng thống kê \texttt{groupby} theo loại nhà, theo vùng và theo khoảng cách.
+Các biểu đồ và bảng thống kê ở Chương~\ref{ch:phantich} cũng được hiển thị trong tab \emph{Phân tích dữ liệu}. Tab này gọi các hàm của \texttt{analysis.py}, nên các bảng và biểu đồ có trong tab khớp với báo cáo; các phép tính chỉ có trong báo cáo (Bảng~\ref{tab:nguonma}) không hiển thị ở đây. Tab xem được mà không cần đăng nhập. Tab gồm bốn khối: thẻ tổng quan (số giao dịch, số suburb, giá trung vị, giai đoạn) kèm tỷ lệ thiếu sau làm sạch; các nhận xét tự sinh từ dữ liệu bằng mã (không gõ tay); lưới sáu biểu đồ; và ba bảng thống kê \texttt{groupby} theo loại nhà, theo vùng và theo khoảng cách.
 
 \anhchup{tab-phan-tich-tong-quan.png}{Tab \emph{Phân tích dữ liệu}: thẻ tổng quan và các nhận xét tự sinh từ dữ liệu.}{fig:app-tongquan}
 
@@ -38,7 +38,7 @@ Các biểu đồ và bảng thống kê ở Chương~\ref{ch:phantich} cũng đ
 \section{Dự đoán giá và khoảng sai số}\label{sec:giaodien-dudoan}
 Tab \emph{Dự đoán} chia hai cột. Cột trái là biểu mẫu thông tin căn nhà, cột phải là kết quả, tính lại ngay mỗi khi người dùng đổi một giá trị.
 
-\paragraph{Biểu mẫu.} Người dùng chọn suburb, loại nhà, số phòng, phòng tắm, chỗ đậu xe, diện tích đất, diện tích xây dựng, năm xây, tháng và năm bán. Ba thông tin diện tích đất, diện tích xây dựng và năm xây có hộp chọn ``có/không biết'': bỏ chọn thì giá trị được gửi vào mô hình là \emph{thiếu}, và mô hình xử lý như khi huấn luyện (điền trung vị của tập train, kèm cột đánh dấu “thiếu”), thay vì ép người dùng bịa một con số. Khoảng cách đến trung tâm, vùng, hội đồng và tọa độ được tự điền theo suburb đã chọn và có thể chỉnh. Các ô số có giới hạn chặn giá trị vô lý (Bảng~\ref{tab:gioihan}); giới hạn khớp với \texttt{validation.py} và ràng buộc CHECK của CSDL.
+\paragraph{Biểu mẫu.} Người dùng chọn suburb, loại nhà, số phòng, phòng tắm, chỗ đậu xe, diện tích đất, diện tích xây dựng, năm xây, tháng và năm bán. Ba thông tin diện tích đất, diện tích xây dựng và năm xây có hộp chọn ``có/không biết'': bỏ chọn thì giá trị được gửi vào mô hình là \emph{thiếu}, và mô hình xử lý như khi huấn luyện (điền trung vị của tập train, kèm cột đánh dấu “thiếu”), thay vì ép người dùng bịa một con số. Khoảng cách đến trung tâm, vùng, hội đồng và tọa độ được tự điền theo suburb đã chọn và có thể chỉnh. Các ô số có giới hạn chặn giá trị vô lý (Bảng~\ref{tab:gioihan}); các giới hạn này nằm trong (hoặc bằng) khoảng mà \texttt{validate\_house} và ràng buộc CHECK của bảng \texttt{houses} chấp nhận; chỗ hẹp hơn là số phòng (10 so với 20), phòng tắm (8 so với 10), chỗ đậu xe (10 so với 20) và năm xây (2018 so với 2030).
 
 \begin{table}[H]
 \centering
