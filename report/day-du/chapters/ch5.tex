@@ -1,20 +1,18 @@
 \chapter{Trực quan hóa dữ liệu}\label{ch:trucquan}
 
 \section{Nguyên tắc trình bày}\label{sec:nguyentac}
-Mọi biểu đồ trong báo cáo và trong ứng dụng được vẽ bằng Matplotlib và Seaborn từ cùng các hàm trong \texttt{analysis.py}, và tuân theo các nguyên tắc sau:
+Biểu đồ trong báo cáo vẽ bằng Matplotlib và Seaborn. Sáu biểu đồ phân tích dùng các hàm \texttt{fig\_*} của \texttt{ml\_pipeline/analysis.py}, cùng hàm với tab Phân tích của ứng dụng; histogram giá hai ô (giá gốc và log) và biểu đồ theo số phòng chỉ có trong báo cáo và được vẽ ở \texttt{report/make\_figures.py}, cũng như các hình về dữ liệu thiếu, quy tắc làm sạch và chia tập ở Chương~\ref{ch:lamsach}. Chạy lại \texttt{make\_figures.py} cho lại đúng các hình này từ dữ liệu thật.
+
+Các biểu đồ tuân theo các nguyên tắc sau:
 \begin{itemize}[nosep]
-  \item \textbf{Mỗi biểu đồ trả lời một câu hỏi}, và câu hỏi đó được nêu ngay ở tiêu đề hoặc chú thích hình.
-  \item \textbf{Có tiêu đề, nhãn hai trục và đơn vị} (ví dụ ``Giá (triệu AUD)'', ``Khoảng cách đến trung tâm (km)''). Giá được chia cho một triệu để trục dễ đọc.
-  \item \textbf{Chọn dạng biểu đồ theo bản chất dữ liệu}: biểu đồ cột tần suất (histogram) cho một biến liên tục, hộp (boxplot) để so sánh phân phối giữa các nhóm, cột để so sánh một giá trị tổng hợp giữa các nhóm, đường cho chuỗi theo thời gian, phân tán (scatter) cho hai biến liên tục, bản đồ nhiệt (heatmap) cho ma trận tương quan.
-  \item \textbf{Trung thực về thang đo và số lượng.} Biểu đồ cột bắt đầu từ 0. Biểu đồ đường theo quý chỉ vẽ các quý có từ 200 giao dịch, ghi rõ điều đó ở nhãn trục, và trục tung không bắt đầu từ 0 mà chạy từ 0.7 đến 1.1 triệu AUD để thấy rõ biến động nhỏ, nên mức dao động trông lớn hơn thực tế và được nhắc lại trong phần đọc hình. Biểu đồ cột theo số phòng ghi số giao dịch $n$ trên đầu mỗi cột để người đọc biết cột nào dựa trên ít dữ liệu.
+  \item \textbf{Mỗi biểu đồ trả lời một câu hỏi}, nêu ở tiêu đề hoặc chú thích hình; có tiêu đề, nhãn hai trục và đơn vị (giá chia cho một triệu để trục dễ đọc).
+  \item \textbf{Dạng biểu đồ theo bản chất dữ liệu}: histogram cho một biến liên tục, hộp (boxplot) để so sánh phân phối giữa các nhóm, cột để so sánh một giá trị tổng hợp, đường cho chuỗi theo thời gian, phân tán (scatter) cho hai biến liên tục, heatmap cho ma trận tương quan.
+  \item \textbf{Thang đo và số lượng.} Biểu đồ cột bắt đầu từ 0 và biểu đồ theo số phòng ghi số giao dịch $n$ trên đầu cột. Biểu đồ đường theo quý chỉ vẽ quý có từ 200 giao dịch, ghi điều đó ở nhãn trục, và trục tung chạy từ 0.7 đến 1.1 triệu AUD nên mức dao động trông lớn hơn thực tế. Biểu đồ phân tán dùng mẫu ngẫu nhiên 3,000 điểm (\texttt{random\_state=0}) và giới hạn trục giá 0--5 triệu AUD; biểu đồ hộp ẩn điểm ngoại lai.
   \item \textbf{Dùng trung vị thay cho trung bình} khi tổng hợp giá, vì giá lệch phải (Phép 1).
-  \item \textbf{Bảng màu đơn giản và có ghi chú bằng số}, không dựa vào màu một mình: các giá trị quan trọng được ghi trực tiếp lên hình (nhãn trung vị trên đường, hệ số trong ô heatmap).
-  \item \textbf{Biểu đồ của tập con} nói rõ đã bỏ gì: biểu đồ phân tán dùng mẫu ngẫu nhiên 3,000 điểm (cố định \texttt{random\_state}) và giới hạn trục giá 0--5 triệu AUD; biểu đồ hộp ẩn các điểm ngoại lai để so sánh hộp rõ hơn.
 \end{itemize}
-Tất cả hình trong chương được sinh bằng chương trình \texttt{report/make\_figures.py} từ dữ liệu thật, không dựng tay; chạy lại chương trình này sẽ cho lại đúng các hình.
 
 \section{Các biểu đồ}\label{sec:bieudo}
-Báo cáo trình bày bảy biểu đồ thuộc sáu dạng khác nhau: histogram, hộp, cột (hai biểu đồ), đường, phân tán và heatmap. Sáu trong bảy biểu đồ có trong tab Phân tích của ứng dụng; riêng biểu đồ theo số phòng chỉ có trong báo cáo.
+Báo cáo trình bày bảy biểu đồ thuộc sáu dạng: histogram, hộp, cột (hai biểu đồ), đường, phân tán và heatmap.
 
 \subsection{Phân phối giá (histogram)}
 \begin{figure}[H]

@@ -11,7 +11,7 @@
 \toprule
 Mục tiêu & Kết quả & Xem \\
 \midrule
-Hiểu dữ liệu & 13,580 giao dịch, 21 cột, không trùng; làm sạch có số liệu từng quy tắc; ba phát hiện chính: giá lệch phải, loại nhà và khoảng cách quyết định giá, biến động theo thời gian phần lớn do cơ cấu giao dịch & Ch.~\ref{ch:lamsach}--\ref{ch:ketluan} \\
+Hiểu dữ liệu & 13,580 giao dịch, 21 cột, không trùng; làm sạch có số liệu từng quy tắc; ba phát hiện chính: giá lệch phải; loại nhà và khoảng cách đi cùng mức giá; dao động trung vị thô theo tháng chủ yếu do cơ cấu giao dịch & Ch.~\ref{ch:lamsach}--\ref{ch:ketluan} \\
 Mô hình đúng kỷ luật & Chia theo thời gian, baseline, chọn trên validation, test chấm một lần. \texttt{HistGB} đạt MAE 182,198 AUD, MAPE 15.8\%, R\textsuperscript{2} 0.811 trên test; baseline MAE 466,224, MAPE 37.5\%. Giảm MAE 61\% so với baseline; 42.9\% dự đoán trong $\pm$10\%, 72.3\% trong $\pm$20\% & Ch.~\ref{ch:mohinh} \\
 Ứng dụng & Streamlit với dự đoán kèm khoảng 80\% và cảnh báo, phân tích, quản lý dữ liệu, lịch sử & Ch.~\ref{ch:giaodien} \\
 Cơ sở dữ liệu & MySQL bốn bảng với khóa, CHECK, chỉ mục; thao tác thêm, xem, sửa, xóa, lọc; truy vấn có tham số & Ch.~\ref{ch:hethong} \\
@@ -22,7 +22,7 @@ Kiểm thử và triển khai & 182 ca \texttt{pytest}; Docker Compose; GitHub A
 \end{tabular}
 \end{table}
 
-Một kết quả đáng nói thẳng là sai số. MAPE 15.8\% nghĩa là một dự đoán thường lệch khoảng một phần sáu so với giá bán; ở phân khúc dưới 600,000 AUD là 22.5\%. Mô hình hữu ích để đưa ra mức giá tham khảo và khoảng giá hợp lý, không đủ để thay thẩm định giá. Báo cáo giữ nguyên các con số này thay vì tinh chỉnh thêm sau khi nhìn tập test.
+Về sai số: MAPE 15.8\% nghĩa là một dự đoán thường lệch khoảng một phần sáu so với giá bán; ở phân khúc dưới 600,000 AUD là 22.5\%. Mô hình hữu ích để đưa ra mức giá tham khảo và khoảng giá hợp lý, không đủ để thay thẩm định giá. Báo cáo giữ nguyên các con số này thay vì tinh chỉnh thêm sau khi nhìn tập test.
 
 \section{Hạn chế}\label{sec:hanche}
 \subsection{Hạn chế của dữ liệu}
