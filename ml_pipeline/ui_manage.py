@@ -28,6 +28,14 @@ def db_gate(key: str = "retry") -> bool:
     return ok
 
 
+def _notify(done: bool, ok_msg: str, miss_msg: str) -> None:
+    """Báo thành công khi thao tác có tác dụng, ngược lại báo cảnh báo."""
+    if done:
+        st.success(ok_msg)
+    else:
+        st.warning(miss_msg)
+
+
 def _frame(rows, mapping) -> pd.DataFrame:
     return pd.DataFrame(rows).reindex(columns=list(mapping)).rename(columns=mapping)
 
@@ -160,7 +168,7 @@ def _house_edit(suburbs, user=None):
         data = house_fields(suburbs, house)
         if st.form_submit_button("Cập nhật", disabled=not can_edit):
             try:
-                st.success("Đã cập nhật.") if db.update_house(hid, data, owner) else st.warning("Không có bản ghi nào thay đổi.")
+                _notify(db.update_house(hid, data, owner), "Đã cập nhật.", "Không có bản ghi nào thay đổi.")
             except ValueError as e:
                 st.error(str(e))
             except db.DBError as e:
@@ -169,7 +177,7 @@ def _house_edit(suburbs, user=None):
     confirm = st.checkbox(f"Tôi xác nhận xóa nhà mã {hid}", key=f"confirm_del_{hid}")
     if st.button("Xóa nhà", disabled=not (confirm and can_delete), key=f"del_{hid}"):
         try:
-            st.success("Đã xóa.") if db.delete_house(hid, owner) else st.warning("Nhà này không còn tồn tại.")
+            _notify(db.delete_house(hid, owner), "Đã xóa.", "Nhà này không còn tồn tại.")
         except db.DBError as e:
             st.error(f"Lỗi CSDL: {e}")
 
@@ -207,9 +215,9 @@ def render_history(user=None):
         if st.form_submit_button("Lưu giá thực tế"):
             try:
                 ok = db.set_actual_price(pid, actual or None, owner)
-                st.success("Đã cập nhật.") if ok else st.warning(f"Không có lượt mã {pid} của bạn.")
+                _notify(ok, "Đã cập nhật.", f"Không có lượt mã {pid} của bạn.")
             except (ValueError, db.DBError) as e:
                 st.error(str(e))
     confirm = b.checkbox(f"Tôi xác nhận xóa lượt mã {pid}", key=f"confirm_delp_{pid}")
     if b.button("Xóa lượt dự đoán", disabled=not confirm, key=f"delp_{pid}"):
-        st.success("Đã xóa.") if db.delete_prediction(pid, owner) else st.warning(f"Không có lượt mã {pid} của bạn.")
+        _notify(db.delete_prediction(pid, owner), "Đã xóa.", f"Không có lượt mã {pid} của bạn.")

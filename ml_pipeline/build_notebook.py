@@ -2,8 +2,15 @@ import nbformat as nbf
 
 nb = nbf.v4.new_notebook()
 C = []
-md = lambda s: C.append(nbf.v4.new_markdown_cell(s))
-code = lambda s: C.append(nbf.v4.new_code_cell(s))
+
+
+def md(s):
+    C.append(nbf.v4.new_markdown_cell(s))
+
+
+def code(s):
+    C.append(nbf.v4.new_code_cell(s))
+
 
 md("""# Phân tích và dự đoán giá nhà Melbourne
 **Luồng thực hiện:** Dataset → Data Cleaning → Analysis → Visualization → Model → Conclusions
