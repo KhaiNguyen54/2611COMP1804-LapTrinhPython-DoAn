@@ -147,7 +147,10 @@ def render_accounts(user) -> None:
     confirm = st.checkbox(f"Tôi xác nhận xóa tài khoản {target['username']}", key=f"acc_confirm_{uid}")
     if st.button("Xóa tài khoản", disabled=not confirm, key=f"acc_del_{uid}"):
         try:
-            st.success("Đã xóa.") if db.delete_user(uid) else st.warning("Tài khoản không còn tồn tại.")
+            if db.delete_user(uid):
+                st.success("Đã xóa.")
+            else:
+                st.warning("Tài khoản không còn tồn tại.")
             if uid == user["user_id"]:
                 st.session_state.pop(KEY, None)
                 st.rerun()
