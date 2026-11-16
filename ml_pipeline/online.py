@@ -142,7 +142,7 @@ def _get_once(url: str, deadline: float, max_bytes: int):
 def fetch(url: str, max_bytes: int = MAX_BYTES):
     """Tải một địa chỉ. Trả về (nội dung bytes, content-type, địa chỉ cuối cùng sau chuyển hướng)."""
     deadline = time.monotonic() + DEADLINE
-    for hop in range(MAX_REDIRECTS + 1):
+    for _ in range(MAX_REDIRECTS + 1):
         status, location, body, ctype = _get_once(url, deadline, max_bytes)
         if status == 200:
             return body, ctype, url

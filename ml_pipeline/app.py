@@ -5,7 +5,6 @@ Nếu chưa có MySQL, các tab dự đoán, phân tích và thông tin mô hìn
 import json
 import pathlib
 
-import numpy as np
 import streamlit as st
 
 import analysis
@@ -23,7 +22,8 @@ st.set_page_config(page_title="Dự đoán giá nhà Melbourne", page_icon="🏠
 
 @st.cache_resource(show_spinner="Đang nạp mô hình (nếu phải huấn luyện lại sẽ mất vài chục giây)...")
 def load():
-    test = json.load(open(BASE / "test_results.json")) if (BASE / "test_results.json").exists() else None
+    test_file = BASE / "test_results.json"
+    test = json.loads(test_file.read_text(encoding="utf-8")) if test_file.exists() else None
     return predictor.load_model(), predictor.load_meta(), test
 
 

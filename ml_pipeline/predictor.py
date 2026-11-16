@@ -14,7 +14,7 @@ MODEL_VERSION = f"HistGB-sklearn{sklearn.__version__}"[:40]
 
 
 def load_meta() -> dict:
-    return json.load(open(BASE / "models" / "app_metadata.json", encoding="utf-8"))
+    return json.loads((BASE / "models" / "app_metadata.json").read_text(encoding="utf-8"))
 
 
 def load_model():
@@ -30,6 +30,11 @@ def suburb_table(meta: dict) -> pd.DataFrame:
     return pd.DataFrame(meta["suburbs"]).set_index("Suburb")
 
 
+def nz(v):
+    """None -> NaN để pipeline điền median và cờ thiếu."""
+    return np.nan if v is None else v
+
+
 def build_row(meta: dict, *, suburb: str, ptype: str, rooms: int, bathroom, car, landsize, building_area,
               year_built, sale_month: int, sale_year: int, distance=None) -> pd.DataFrame:
     """Một dòng đúng thứ tự cột F.FEATURES. Giá trị chưa biết truyền None (pipeline sẽ điền median + cờ thiếu)."""
@@ -37,7 +42,6 @@ def build_row(meta: dict, *, suburb: str, ptype: str, rooms: int, bathroom, car,
     if suburb not in sub.index:
         raise KeyError(f"Suburb '{suburb}' không có trong dữ liệu huấn luyện.")
     info = sub.loc[suburb]
-    nz = lambda v: np.nan if v is None else v
     house_age = (sale_year - year_built) if (year_built is not None and sale_year >= year_built) else np.nan
     row = {
         "Landsize": nz(landsize), "BuildingArea": nz(building_area), "Rooms": rooms, "Bathroom": nz(bathroom),
