@@ -1,0 +1,73 @@
+\chapter{Tính năng mở rộng}\label{ch:morong}
+
+Ngoài phần bắt buộc của đề tài (dự đoán giá nhà Melbourne), đồ án làm thêm hai nhóm tính năng nằm ở tab \emph{Dữ liệu của bạn}: lấy dữ liệu từ Internet và huấn luyện, dự đoán trên một tệp dữ liệu giá bất kỳ. Cả hai đều là mục ``khuyến khích'' trong bộ tiêu chí (\texttt{docs/01\_QuyTac\_YeuCau.md}, mục 8) và được làm với cùng kỷ luật như mô hình chính: chia dữ liệu đúng cách, có baseline, chấm test một lần.
+
+\section{Luồng sử dụng}\label{sec:luongmorong}
+Tab \emph{Dữ liệu của bạn} đi theo bốn bước: (1) nạp dữ liệu, bằng cách tải tệp CSV lên, bấm \emph{Dùng dữ liệu mẫu} (3,000 giao dịch Melbourne lấy ngẫu nhiên), hoặc lấy từ Internet; (2) chọn cột giá cần dự đoán, cột ngày (nếu có) và các cột muốn bỏ; (3) huấn luyện, xem sai số, biểu đồ và cảnh báo; (4) dự đoán một dòng hoặc cả tệp CSV rồi tải kết quả. Người dùng đã đăng nhập còn có thể lưu mô hình để nạp lại sau.
+
+\anhchup{tab-du-lieu-cua-ban.png}{Tab \emph{Dữ liệu của bạn}: nạp dữ liệu, chọn cột giá, kết quả huấn luyện và dự đoán.}{fig:app-dulieu}
+
+\section{Lấy dữ liệu từ đường dẫn CSV hoặc JSON}\label{sec:nap-url}
+Người dùng dán một đường dẫn trực tiếp tới tệp CSV hoặc JSON. Module \texttt{online.py} tải nội dung và chuyển thành bảng:
+\begin{itemize}[nosep]
+  \item CSV được đọc bằng cùng bộ đọc của tab Dữ liệu của bạn (tự nhận dấu phân cách và bảng mã).
+  \item JSON được duyệt để tìm danh sách bản ghi: chấp nhận dạng \texttt{[\{...\}, \{...\}]}, \texttt{\{"records": [...]\}}, \texttt{\{"data": [...]\}} và định dạng trả về của CKAN; trường lồng nhau được trải phẳng bằng \texttt{json\_normalize}.
+  \item Nếu đường dẫn trả về một trang web (HTML), JSON hỏng, JSON không có danh sách bản ghi hoặc nội dung rỗng, ứng dụng báo một câu tiếng Việt nói rõ cần đường dẫn tải trực tiếp, thay vì hiện lỗi kỹ thuật.
+\end{itemize}
+Sau khi tải, ứng dụng hiển thị nguồn, giấy phép (nếu có) và thời điểm lấy dữ liệu. Kết quả được lưu đệm 10 phút để cùng một đường dẫn không bị gọi lặp.
+
+\section{Tìm và nạp từ cổng dữ liệu mở CKAN}\label{sec:ckan}
+CKAN là phần mềm cổng dữ liệu mở được nhiều chính phủ dùng và có API thống nhất~[8]. Ứng dụng hỗ trợ cổng mặc định \texttt{data.gov.au} (cổng dữ liệu của Chính phủ Úc, hợp với bài toán nhà ở Melbourne) hoặc một địa chỉ CKAN khác do người dùng nhập. Quy trình: nhập từ khóa (ví dụ \emph{house price}), hệ thống gọi \texttt{package\_search} và chỉ giữ các bộ dữ liệu có tài nguyên đọc được (CSV, JSON hoặc có kho dữ liệu \texttt{datastore}); người dùng chọn bộ dữ liệu và tài nguyên, xem giấy phép và mô tả, rồi bấm nạp. Với tài nguyên có \texttt{datastore}, ứng dụng gọi \texttt{datastore\_search} và lấy tối đa 20,000 dòng đầu, kèm ghi chú ``đã lấy $n/N$ dòng'' khi bị cắt, để người dùng biết dữ liệu chưa đầy đủ.
+
+\section{Chống tấn công SSRF}\label{sec:ssrf}
+\paragraph{Vấn đề.} Khi người dùng nhập một địa chỉ và \emph{máy chủ} ứng dụng tự mở kết nối tới đó, kẻ xấu có thể nhập địa chỉ trỏ tới những nơi máy chủ truy cập được nhưng họ thì không: dịch vụ nội bộ, cơ sở dữ liệu trong mạng riêng, hoặc điểm cấp thông tin xác thực của nền tảng đám mây (\texttt{169.254.169.254}). Đây là lỗ hổng SSRF~[7]. Vì tính năng này đặt máy chủ vào đúng vị trí đó, nó được thiết kế phòng thủ từ đầu và chỉ mở cho người đã đăng nhập (Mục~\ref{sec:phanquyen}).
+
+\paragraph{Các lớp chặn.} Bảng~\ref{tab:ssrf} liệt kê các lớp và lý do; mỗi lớp có kiểm thử riêng bằng một máy chủ HTTP giả chạy trên máy, không phụ thuộc Internet.
+
+\begin{table}[H]
+\centering
+\caption{Các lớp phòng thủ của \texttt{online.py}}\label{tab:ssrf}
+\small
+\begin{tabular}{@{}L{4.1cm} L{9.9cm}@{}}
+\toprule
+Lớp & Nội dung và lý do \\
+\midrule
+Giao thức và cổng & Chỉ \texttt{http://} và \texttt{https://}; chỉ cổng 80, 443, 8080, 8443, để không dùng được ứng dụng dò các dịch vụ khác \\
+Không chứa mật khẩu & Từ chối địa chỉ dạng \texttt{user:pass@host}, thường dùng để đánh lừa việc đọc tên máy chủ \\
+Chỉ IP công cộng & Phân giải tên miền và yêu cầu \emph{mọi} IP trả về đều là địa chỉ công cộng; chặn localhost, dải riêng, link-local, multicast, và IPv6 ánh xạ IPv4. Một tên miền có dù chỉ một IP nội bộ cũng bị chặn \\
+Kết nối thẳng tới IP đã kiểm tra & Mở socket tới đúng IP vừa kiểm tra thay vì để thư viện phân giải lại tên miền lần hai, tránh DNS rebinding (tên miền trả IP công cộng lúc kiểm tra, IP nội bộ lúc kết nối); vẫn kiểm tra chứng chỉ HTTPS theo tên miền \\
+Chuyển hướng & Tự xử lý, tối đa 3 lần, kiểm tra lại từng chặng bằng đúng quy tắc trên; không cho hạ từ https xuống http \\
+Giới hạn tài nguyên & Tối đa 20 MB mỗi lần tải; 15 giây mỗi thao tác mạng và 40 giây tổng cộng, chặn việc treo máy chủ hay làm đầy bộ nhớ \\
+Phạm vi thư viện & Chỉ dùng thư viện chuẩn (\texttt{http.client}, \texttt{socket}, \texttt{ipaddress}) và pandas, không thêm phụ thuộc \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Kiểm thử.} Tệp \texttt{test\_online.py} có 43 ca (Phụ lục~\ref{pl:kiemthu}), gồm: chặn địa chỉ nội bộ và địa chỉ sai định dạng, cổng lạ, không hạ https xuống http, chặn khi chỉ một trong các IP là nội bộ, tên miền không tồn tại, tải CSV, theo chuyển hướng, chuyển hướng vòng lặp hoặc tới địa chỉ nội bộ, lỗi HTTP và vượt dung lượng, hết thời gian chờ, kết nối bị từ chối, các dạng JSON, và luồng tìm, nạp của CKAN. Cần nói rõ giới hạn: các ca này chạy với máy chủ giả trên máy; tính năng \emph{chưa} được thử với cổng \texttt{data.gov.au} thật trong quá trình phát triển, nên hành vi với một cổng thật có thể có khác biệt nhỏ (ví dụ định dạng trả về riêng của từng cổng).
+
+\section{Huấn luyện và dự đoán trên dữ liệu giá bất kỳ}\label{sec:automl-chung}
+Module \texttt{automl.py} đưa quy trình ở Chương~\ref{ch:mohinh} thành một công cụ tổng quát cho bất kỳ tệp nào có một cột giá. Các điểm chính:
+
+\begin{itemize}[nosep]
+  \item \textbf{Nhận cột.} Gợi ý cột giá dựa trên tên cột (\emph{price}, \emph{giá}, \emph{cost}, \emph{rent}\ldots) và kiểu số; nhận cột ngày kể cả định dạng \texttt{dd/mm/yyyy}; ép được số có dấu phẩy ngăn cách.
+  \item \textbf{Làm sạch có báo cáo.} Mỗi quy tắc đã áp dụng được ghi lại cùng số dòng hoặc cột bị ảnh hưởng, hiển thị cho người dùng. Tự loại cột mã định danh, địa chỉ hoặc mô tả tự do, cột hằng số và cột \emph{trùng gần như hoàn toàn với giá} (tương quan tuyệt đối $\ge 0.995$ với giá), vì rất có thể đó là rò rỉ đáp án. Bỏ dòng thiếu giá hoặc trùng hoàn toàn, cột thiếu hơn 95\%; số dòng bị bỏ được đếm lại.
+  \item \textbf{Mã hóa.} Cột phân loại có tối đa 15 giá trị khác nhau dùng one-hot, ngược lại dùng target-encoding; khi giá luôn dương và độ lệch (skew) có giá trị tuyệt đối lớn hơn 1 thì huấn luyện trên log(giá) như mô hình chính.
+  \item \textbf{Chia dữ liệu.} 70\% train, 15\% validation, 15\% test. Có cột ngày thì chia theo thời gian; không có thì chia ngẫu nhiên với seed cố định và \emph{luôn kèm cảnh báo} rằng kết quả chưa phản ánh dự đoán tương lai.
+  \item \textbf{Mô hình.} Baseline đoán trung vị, rồi ba ứng viên \texttt{Ridge}, \texttt{RandomForest} (150 cây) và \texttt{HistGradientBoosting}; chọn theo MAE trên validation; test chỉ chấm một lần cho mô hình đã chọn. Báo cáo MAE, MAPE, RMSE, R\textsuperscript{2} theo đơn vị gốc, khoảng 80\%, biểu đồ dự đoán so với thực tế, phân phối sai số, so sánh mô hình và mức quan trọng của cột.
+  \item \textbf{Giới hạn.} Từ 50 dòng trở lên mới huấn luyện; dưới 300 dòng thì cảnh báo kết quả kém ổn định; trên 200,000 dòng thì lấy mẫu ngẫu nhiên 200,000 dòng.
+  \item \textbf{Dự đoán và lưu mô hình.} Dự đoán một dòng (biểu mẫu tự dựng từ các cột) hoặc cả tệp CSV rồi tải kết quả; chịu được giá trị lạ và thiếu; không cần cột giá khi dự đoán. Mô hình được lưu vào \texttt{models/user/} và nạp lại cho kết quả giống hệt; tên mô hình được kiểm tra để không thoát khỏi thư mục lưu.
+\end{itemize}
+
+\paragraph{Cảnh báo khi kết quả đáng ngờ.} Công cụ tự cảnh báo khi: R\textsuperscript{2} trên test từ 0.98 trở lên (nghi có cột chứa sẵn đáp án); MAE test lớn hơn 1.5 lần MAE validation (giai đoạn sau khác giai đoạn trước, hoặc validation quá nhỏ); không mô hình nào tốt hơn baseline; có cột ngày nhưng người dùng chọn chia ngẫu nhiên; dữ liệu nhỏ. Mục đích là để người không rành thống kê không tin nhầm một con số đẹp mà vô nghĩa.
+
+\paragraph{Kiểm thử.} Tệp \texttt{test\_automl.py} có 28 ca. Hai nhóm ca đáng chú ý: chia theo thời gian không nhìn thấy tương lai, loại cột rò rỉ; và hai ca \emph{canary} dùng dữ liệu nhiễu thuần túy (cột giá không liên quan gì đến các cột còn lại), trong đó công cụ không được ``dự đoán'' giỏi, kể cả khi chia theo thời gian. Nếu công cụ vô tình rò rỉ đáp án, hai ca này sẽ thất bại.
+
+\paragraph{So với mô hình chính.} Chạy công cụ tổng quát trên chính dữ liệu Melbourne với cùng cách chia (9,587/2,239/1,754 dòng) cho MAE test khoảng 194,700 AUD, cao hơn bản thủ công (182,198 AUD; bảng~\ref{tab:test7}) vì công cụ không dùng các biến thiết kế riêng cho bộ dữ liệu này, như target-encoding theo suburb và tuổi nhà. Đó là sự đánh đổi chấp nhận được của một công cụ không biết trước ý nghĩa các cột, và cũng cho thấy giá trị của hiểu biết riêng về dữ liệu (Chương~\ref{ch:phantich}).
+
+\section{Các mục khuyến khích khác}\label{sec:khuyenkhich}
+Ngoài hai nhóm trên, bộ tiêu chí mục 8 còn có:
+\begin{itemize}[nosep]
+  \item \textbf{Docker Compose}: ứng dụng và MySQL chạy cùng nhau bằng một lệnh; trình bày ở Mục~\ref{sec:docker}.
+  \item \textbf{Mật khẩu chỉ trong \texttt{.env}}, CSDL và mô hình người dùng lưu trong volume, ứng dụng tự khởi tạo CSDL ở lần chạy đầu: Mục~\ref{sec:baomat} và~\ref{sec:docker}.
+  \item \textbf{Web scraping}: \emph{chưa làm}. Đồ án chọn lấy dữ liệu qua đường dẫn CSV/JSON và API của CKAN vì ổn định và có giấy phép rõ ràng hơn việc cào trang web, vốn dễ vi phạm điều khoản sử dụng và dễ hỏng khi trang đổi giao diện.
+\end{itemize}

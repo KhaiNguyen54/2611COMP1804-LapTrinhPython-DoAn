@@ -1,0 +1,215 @@
+\chapter{Mô hình Machine Learning}\label{ch:mohinh}
+
+Chương này trình bày việc xây dựng mô hình dự đoán giá theo quy trình 16 bước ghi trong \texttt{ml\_pipeline/PIPELINE.md}. Nguyên tắc xuyên suốt là: chia dữ liệu trước khi học bất kỳ thống kê nào, có baseline để so sánh, chọn mô hình chỉ bằng tập validation, chấm tập test đúng một lần ở cuối và báo cáo kết quả kể cả khi không đẹp. Toàn bộ số liệu dưới đây lấy từ các tệp kết quả của pipeline (\texttt{val\_results.json}, \texttt{test\_results.json}, \texttt{error\_analysis.json}), không tính lại bằng tay.
+
+\section{Đặt bài toán}\label{sec:datbaitoan}
+Trước khi huấn luyện, bài toán được ghi thành một ``hợp đồng dự đoán'' (Bảng~\ref{tab:hopdong}) và được duyệt trước khi sang các bước sau.
+
+\begin{table}[H]
+\centering
+\caption{Hợp đồng dự đoán của mô hình}\label{tab:hopdong}
+\small
+\begin{tabular}{@{}l L{11.2cm}@{}}
+\toprule
+Nội dung & Quyết định \\
+\midrule
+Mục tiêu (target) & Giá bán \texttt{Price} (AUD); huấn luyện trên log(giá), báo cáo lại bằng AUD \\
+Đơn vị dự đoán & Một căn nhà hoặc căn hộ đã bán ở Melbourne \\
+Thời điểm dự đoán & Lúc định giá: chỉ dùng thuộc tính của căn nhà, vị trí và tháng, năm bán \\
+Cột bị loại & \texttt{Address} (gần như định danh), \texttt{Bedroom2} (trùng \texttt{Rooms}), \texttt{Method} và \texttt{SellerG} (chỉ biết sau khi bán, nghi rò rỉ), \texttt{Postcode} (trùng thông tin suburb); lý do ở mục~\ref{sec:hamy} \\
+Thước đo chính & MAE (AUD) và MAPE; phụ: RMSE, R\textsuperscript{2} \\
+Đối chứng & Baseline luôn đoán trung vị (\texttt{Dummy}) và hồi quy tuyến tính \texttt{Ridge} \\
+Cách chia & Theo thời gian: train là giai đoạn cũ nhất, validation ở giữa, test là giai đoạn mới nhất \\
+Ứng viên & \texttt{Ridge}, \texttt{RandomForest}, \texttt{HistGradientBoosting}; không dùng mạng nơ-ron (dữ liệu dạng bảng cỡ vừa), không dùng k-NN (thang đo lẫn lộn, yếu trên dữ liệu bảng), không chia ngẫu nhiên hay k-fold (dữ liệu có thời gian) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Quy trình 16 bước và các cổng kiểm soát}\label{sec:quytrinh}
+Pipeline có 16 bước (Bảng~\ref{tab:16buoc}). Các bước quyết định lớn được chặn bởi bốn cổng (A--D): tại mỗi cổng, quy trình dừng lại để người thực hiện xem kết quả và xác nhận trước khi sang giai đoạn tiếp; cả bốn cổng được duyệt ngày 29/9/2026. Cách làm này tránh việc vô tình dùng tập test để chọn mô hình.
+
+\begin{table}[H]
+\centering
+\caption{Mười sáu bước của pipeline và kết quả chính}\label{tab:16buoc}
+\small
+\begin{tabular}{@{}r L{3.3cm} L{9.3cm}@{}}
+\toprule
+\# & Bước & Kết quả chính \\
+\midrule
+1 & Kiểm tra dữ liệu & 13,580 dòng $\times$ 21 cột, 0 dòng trùng; thiếu: \texttt{BuildingArea} 47.5\%, \texttt{YearBuilt} 39.6\%, \texttt{CouncilArea} 10.1\% \\
+2 & Phân tích khám phá & Giá lệch phải (độ lệch 2.24) nên dùng log(giá); dữ liệu 01/2016--09/2017 \\
+3 & Định nghĩa bài toán & Hợp đồng dự đoán (Bảng~\ref{tab:hopdong}), duyệt ở cổng A \\
+4 & Làm sạch & 7 quy tắc cố định, không xóa dòng nào (Phụ lục~\ref{pl:quytac}) \\
+5 & Kỹ thuật dữ liệu & Thêm \texttt{SaleMonth}, \texttt{HouseAge}; bỏ 5 cột; target = log(giá) \\
+6 & Chia dữ liệu & Theo thời gian (Bảng~\ref{tab:chia7}) \\
+7 & Tạo đặc trưng & Cờ thiếu, \texttt{log1p} cho diện tích, target-encoding cho \texttt{Suburb} và \texttt{CouncilArea} (fit trên train) \\
+8 & Tiền xử lý & \texttt{ColumnTransformer} trong \texttt{features.py}; 30 đặc trưng; 0 ô thiếu ở train và validation \\
+9 & Baseline & \texttt{Dummy} và \texttt{Ridge} (Bảng~\ref{tab:valket}) \\
+10 & Huấn luyện & \texttt{HistGB} và \texttt{RandomForest} mặc định \\
+11 & Tinh chỉnh & 20 cấu hình \texttt{HistGB} và 8 cấu hình \texttt{RandomForest}, chỉ dùng validation \\
+12 & Đánh giá & Chọn \texttt{HistGB} đã tinh chỉnh; test chưa được chạm \\
+13 & Phân tích lỗi & Trên validation, theo loại nhà, vùng, khoảng giá, khoảng cách \\
+14 & Chấm test & Chạy đúng một lần (mục~\ref{sec:ketquatest}) \\
+15 & Triển khai giao diện & Ứng dụng Streamlit (Chương~\ref{ch:giaodien}) \\
+16 & Kế hoạch giám sát & Mục~\ref{sec:giamsat} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Mã thực hiện từng bước} (thư mục \texttt{ml\_pipeline/}): \texttt{01\_eda.py} (bước 1--2, ghi \texttt{data\_profile.json}); \texttt{02\_prep.py} (bước 4--8, ghi \texttt{data/train.csv}, \texttt{val.csv}, \texttt{test.csv}); \texttt{03\_model.py} (bước 9--12, ghi \texttt{val\_results.json}); \texttt{04\_error\_analysis.py} (bước 13, ghi \texttt{error\_analysis.json}); \texttt{05\_final\_test.py} (bước 14, ghi \texttt{test\_results.json}). Hợp đồng dự đoán (bước 3) và nhật ký các bước nằm trong \texttt{PIPELINE.md}. \texttt{build\_app\_assets.py} tạo bảng tra suburb (từ train) và dải sai số (từ validation) cho giao diện, không dùng test. Bốn bước đầu là notebook marimo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{architecture.png}
+\caption{Sơ đồ pipeline: bảy bước huấn luyện (ngoại tuyến) và các bước suy luận khi người dùng dự đoán (trực tuyến).}\label{fig:pipeline}
+\end{figure}
+
+Việc chia dữ liệu theo thời gian cho ba tập không giao nhau (Bảng~\ref{tab:chia7}). Giá trung vị của validation (816,000) thấp hơn train (910,000) còn test cao hơn (1,001,000), tức mô hình phải dự đoán ở các mặt bằng giá khác với lúc học (mục~\ref{sec:hamy}).
+
+\begin{table}[H]
+\centering
+\caption{Ba tập dữ liệu chia theo thời gian}\label{tab:chia7}
+\small
+\begin{tabular}{@{}l r r l r@{}}
+\toprule
+Tập & Số dòng & Tỷ lệ & Giai đoạn bán & Giá trung vị (AUD) \\
+\midrule
+Train & 9,587 & 70.6\% & đến 03/06/2017 & 910,000 \\
+Validation & 2,239 & 16.5\% & 17/06--29/07/2017 & 816,000 \\
+Test & 1,754 & 12.9\% & 12/08--23/09/2017 & 1,001,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Mọi bước ``học từ dữ liệu'' (điền thiếu bằng trung vị, chuẩn hóa, mã hóa one-hot, target-encoding) nằm trong một \texttt{Pipeline} chỉ được \texttt{fit} trên train. Mã hóa \texttt{Suburb} và \texttt{CouncilArea} bằng target-encoding thay vì one-hot vì hai cột này có nhiều giá trị (314 suburb, trong đó 59 suburb dưới 5 giao dịch); one-hot sẽ làm số cột phình lên và quá thưa.
+
+\section{Baseline, các mô hình thử nghiệm và tinh chỉnh}\label{sec:thunghiem}
+Trên tập validation, mọi mô hình đều thắng baseline \texttt{Dummy}. Bảng~\ref{tab:valket} và Hình~\ref{fig:somohinh} cho thấy \texttt{HistGradientBoosting} sau khi tinh chỉnh có MAE thấp nhất (138,431 AUD), thấp hơn 63\% so với \texttt{Dummy} (371,982) và 27\% so với \texttt{Ridge} (189,514). Mô hình tinh chỉnh cho \texttt{HistGB} chỉ giảm thêm 3.5\% MAE so với mặc định (143,426), cho thấy phần lớn cải thiện đến từ việc chọn đúng loại mô hình và cách tiền xử lý chứ không phải từ siêu tham số.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả trên tập validation (đơn vị AUD, MAPE tính bằng \%)}\label{tab:valket}
+\small
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Mô hình & MAE & MAPE & RMSE & R\textsuperscript{2} \\
+\midrule
+Dummy (trung vị) & 371,982 & 45.0 & 554,540 & $-$0.006 \\
+Ridge (baseline) & 189,514 & 19.8 & 356,987 & 0.583 \\
+RandomForest (mặc định) & 149,220 & 15.1 & 295,100 & 0.715 \\
+HistGB (mặc định) & 143,426 & 14.1 & 282,247 & 0.739 \\
+RandomForest (tinh chỉnh) & 146,303 & 14.9 & 292,564 & 0.720 \\
+\textbf{HistGB (tinh chỉnh)} & \textbf{138,431} & \textbf{13.5} & \textbf{281,229} & \textbf{0.741} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{12_model_comparison.png}
+\caption{So sánh MAE của các mô hình trên tập validation (AUD, thấp hơn là tốt hơn). Màu xám: baseline; xanh: mặc định; đỏ: đã tinh chỉnh.}\label{fig:somohinh}
+\end{figure}
+
+Việc tinh chỉnh chỉ dùng validation, gồm 20 cấu hình ngẫu nhiên cho \texttt{HistGB} và 8 cho \texttt{RandomForest}. Mức quan trọng của đặc trưng, đo bằng cách xáo trộn từng đặc trưng trên validation và xem sai số log-giá tăng bao nhiêu (Hình~\ref{fig:quantrong}), xếp \texttt{Distance}, \texttt{Type}, \texttt{Landsize}, \texttt{Rooms} và tọa độ (\texttt{Lattitude}, \texttt{Longtitude}) ở đầu bảng, phù hợp với phân tích ở Chương~\ref{ch:phantich}: loại nhà và vị trí quyết định giá. \texttt{SaleMonth} gần như không đóng góp.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{12_feature_importance.png}
+\caption{Mức quan trọng của đặc trưng (hoán vị trên validation): sai số log-giá tăng bao nhiêu khi xáo trộn đặc trưng đó.}\label{fig:quantrong}
+\end{figure}
+
+\paragraph{Tham số của mô hình huấn luyện lại.} Tệp \texttt{.joblib} phụ thuộc phiên bản scikit-learn nên không nằm trong Git; ứng dụng tự huấn luyện lại bằng \texttt{train\_model.py} (chỉ dùng tập train, tham số đọc từ \texttt{models/best\_params.json}) ở lần chạy đầu. Tham số của mô hình gốc không còn được lưu, nên tìm kiếm được chạy lại đúng quy trình (20 cấu hình, \texttt{seed} 0, chỉ dùng validation; ghi trong \texttt{PIPELINE.md}). Với phiên bản scikit-learn mới, cấu hình tốt nhất hơi khác và cho MAE validation 138,759 AUD, so với 138,431 trước đó. Số liệu test ở mục~\ref{sec:ketquatest} là của mô hình gốc; mô hình huấn luyện lại không được chấm lại trên test để giữ nguyên tắc chỉ dùng test một lần.
+
+\section{Phân tích lỗi theo phân khúc}\label{sec:phantichloi}
+Phân tích lỗi trên validation (2,239 dòng) tìm ra mô hình yếu ở đâu (Bảng~\ref{tab:loiloai}, \ref{tab:loivung}, Hình~\ref{fig:loiphankhuc}). Độ lệch (bias) là dự đoán trừ giá thật, âm nghĩa là dự đoán thấp hơn giá thật.
+
+\begin{table}[H]
+\centering
+\caption{Sai số trên validation theo loại nhà (AUD)}\label{tab:loiloai}
+\small
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Loại nhà & Số dòng & MAE & MAPE (\%) & Độ lệch trung bình \\
+\midrule
+Nhà riêng (\texttt{h}) & 1,606 & 156,659 & 14 & $-$21,002 \\
+Liền kề (\texttt{t}) & 185 & 117,583 & 12 & $-$31,820 \\
+Căn hộ (\texttt{u}) & 448 & 81,696 & 13 & $-$9,290 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Sai số trên validation theo vùng, sắp xếp theo MAPE giảm dần (AUD)}\label{tab:loivung}
+\small
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Vùng & Số dòng & MAE & MAPE (\%) & Độ lệch trung bình \\
+\midrule
+Eastern Victoria & 31 & 145,293 & 24 & $+$100,687 \\
+Southern Metropolitan & 493 & 202,753 & 15 & $-$15,690 \\
+Eastern Metropolitan & 368 & 158,809 & 14 & $-$7,531 \\
+South-Eastern Metropolitan & 200 & 163,280 & 14 & $+$12,714 \\
+Western Victoria & 21 & 54,186 & 15 & $+$22,708 \\
+Northern Metropolitan & 624 & 107,975 & 13 & $-$40,120 \\
+Western Metropolitan & 485 & 92,453 & 12 & $-$25,942 \\
+Northern Victoria & 17 & 60,825 & 11 & $+$19,741 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{13_error_by_segment.png}
+\caption{MAPE trên validation theo loại nhà (trái), theo vùng (giữa) và theo bốn khoảng cách đến trung tâm chia theo tứ phân vị (phải).}\label{fig:loiphankhuc}
+\end{figure}
+
+\paragraph{Nhận xét.}
+\begin{itemize}
+  \item \textbf{Loại nhà:} MAPE khá đều (12\% đến 14\%) ở ba loại. MAE tính bằng AUD lớn nhất ở nhà riêng (156,659) chỉ vì giá nhà riêng cao hơn.
+  \item \textbf{Vùng:} Eastern Victoria sai nhiều nhất (MAPE 24\%, lệch $+$100,687) nhưng chỉ có 31 dòng, nên kết luận kém chắc chắn; ở vùng đô thị MAPE từ 12\% đến 15\%. Southern Metropolitan có MAE lớn nhất (202,753) do giá cao.
+  \item \textbf{Khoảng giá:} MAPE trên validation là 13.7\% (dưới 600,000), 12.4\% (600,000 đến dưới 1,000,000), 13.3\% (1,000,000 đến dưới 1,500,000) và 17.3\% (từ 1,500,000, với 285 dòng). Phân khúc cao cấp khó nhất, đúng như dự đoán ở Phép 9.
+  \item \textbf{Thiếu diện tích xây:} MAPE 13\% khi có \texttt{BuildingArea} và 14\% khi thiếu, nên việc điền thiếu cộng cờ thiếu gần như không làm giảm độ chính xác dù 47.5\% dòng thiếu cột này.
+  \item \textbf{Ngoại lai:} 5\% dòng tệ nhất gây 27.5\% tổng sai số. Lớn nhất là một căn nhà riêng ở Mulgrave bán 9,000,000 AUD mà mô hình dự đoán 969,607 AUD (thấp hơn 8,030,393). Ở chiều ngược lại, một căn ở Sandringham bán 850,000 nhưng được dự đoán 2,925,929 (cao hơn 2,075,929), cho thấy mô hình cũng có thể đánh giá quá cao khi thiếu thông tin về tình trạng căn nhà.
+\end{itemize}
+
+\section{Kết quả cuối cùng trên tập test}\label{sec:ketquatest}
+Tập test (1,754 giao dịch, 12/08--23/09/2017) được chấm đúng một lần cho mô hình đã chọn. Kết quả ở Bảng~\ref{tab:test7} và Hình~\ref{fig:test}.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả trên tập test (chạy một lần)}\label{tab:test7}
+\small
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Mô hình & MAE (AUD) & MAPE (\%) & RMSE (AUD) & R\textsuperscript{2} \\
+\midrule
+HistGB (đã chọn) & 182,198 & 15.8 & 282,203 & 0.811 \\
+Dummy (trung vị của train) & 466,224 & 37.5 & 703,693 & $-$0.176 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{14_test_results.png}
+\caption{Kết quả trên tập test: dự đoán so với giá thật (trái, triệu AUD), phân phối sai số (giữa, nghìn AUD) và MAE của mô hình so với baseline (phải).}\label{fig:test}
+\end{figure}
+
+Mô hình giảm MAE 61\% so với baseline. Có 42.9\% dự đoán nằm trong $\pm$10\% giá thật và 72.3\% nằm trong $\pm$20\%. MAPE theo khoảng giá trên test là 22.5\% (dưới 600,000, 213 dòng), 16.3\% (600,000 đến dưới 1,000,000, 648 dòng), 12.1\% (1,000,000 đến dưới 1,500,000, 489 dòng) và 15.7\% (từ 1,500,000, 404 dòng).
+
+Có hai điểm cần lưu ý. Thứ nhất, sai số test cao hơn validation (MAE 182,198 so với 138,431; MAPE 15.8\% so với 13.5\%). Nguyên nhân có thể là giá giai đoạn test cao hơn giai đoạn train (trung vị 1,001,000 so với 910,000) và mô hình chỉ thấy dữ liệu đến 06/2017; dữ liệu không đủ để tách nguyên nhân chính xác hơn. Thứ hai, R\textsuperscript{2} của test (0.811) cao hơn validation (0.741) dù MAE kém hơn, vì giá ở tập test phân tán rộng hơn (RMSE của baseline là 703,693 so với 554,540). Do đó MAE và MAPE phù hợp hơn R\textsuperscript{2} để so sánh hai giai đoạn. Ở phân khúc dưới 600,000, MAPE test (22.5\%) cao hơn hẳn validation (13.7\%); phân khúc này chủ yếu là căn hộ giá thấp (64\% theo Phép 9).
+
+\paragraph{Khoảng ước lượng 80\%.} Ứng dụng không chỉ trả một con số mà kèm một khoảng. Khoảng lấy từ phân vị 10\% và 90\% của tỷ lệ giá thật chia dự đoán trên validation: giá thật nằm trong khoảng từ 0.83 lần đến 1.26 lần giá dự đoán (tức $-$17\% đến $+$26\%). Do tập test chỉ được chấm một lần để báo cáo sai số, độ phủ thực tế của khoảng này trên test chưa được kiểm tra; vì khoảng lấy từ validation nên có thể hẹp hơn thực tế ở giai đoạn mới.
+
+\section{Bộ huấn luyện tổng quát}\label{sec:automl}
+Ngoài mô hình riêng cho dữ liệu Melbourne, ứng dụng có một bộ huấn luyện tổng quát (\texttt{automl.py}) áp dụng cùng kỷ luật của chương này (chia theo thời gian khi có cột ngày, baseline, chọn theo validation, test một lần) cho một tệp CSV giá bất kỳ. Cách hoạt động, các cảnh báo tự động, kiểm thử và kết quả so với mô hình riêng này trình bày ở Mục~\ref{sec:automl-chung} (Chương~\ref{ch:morong}).
+
+\section{Kế hoạch giám sát và huấn luyện lại}\label{sec:giamsat}
+Mô hình chỉ thấy dữ liệu 2016--2017, nên kế hoạch giám sát (bước 16) được ghi lại, dù chưa vận hành thật:
+\begin{itemize}
+  \item Theo dõi hằng tháng MAPE và MAE khi có giá bán thật (ứng dụng cho phép ghi giá thực tế vào lịch sử dự đoán, mục~\ref{sec:giaodien-lichsu}), và giá trung vị mỗi tháng so với train (910,000 AUD).
+  \item Ngưỡng cảnh báo đề xuất: MAPE tháng trên 20\% (test hiện 15.8\%), giá trung vị lệch quá 15\% so với train, hoặc quá 5\% giao dịch có suburb chưa từng thấy.
+  \item Huấn luyện lại mỗi quý hoặc khi vượt ngưỡng, chạy lại \texttt{02\_prep.py} rồi \texttt{03\_model.py} với dữ liệu mới và giữ cách chia theo thời gian.
+  \item Rủi ro đã biết: sai số cao hơn với nhà dưới 600,000 và trên 1,500,000 AUD; khoảng 80\% có thể hẹp hơn thực tế.
+\end{itemize}

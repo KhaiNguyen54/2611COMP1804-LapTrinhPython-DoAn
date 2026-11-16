@@ -1,6 +1,29 @@
 \chapter{Phân tích thống kê}\label{ch:phantich}
 
-Chương này trình bày chín phép phân tích thống kê trên dữ liệu đã làm sạch (13,580 dòng). Mỗi phép gồm bốn phần: \emph{mục đích}, \emph{phương pháp}, \emph{kết quả} (có số liệu) và \emph{diễn giải}. Các phép được nhóm theo năm mục: thống kê mô tả (4.1), nhóm theo loại nhà, vùng, suburb và thời gian (4.2), tương quan (4.3), xu hướng theo thời gian (4.4) và so sánh các phân khúc (4.5). Các con số được tính bằng các hàm trong \texttt{ml\_pipeline/analysis.py}, chính là các hàm mà tab Phân tích của ứng dụng dùng, nên báo cáo và ứng dụng luôn khớp nhau. Giá tính bằng đô la Úc (AUD), giá trị danh nghĩa tại thời điểm bán.
+Chương này trình bày chín phép phân tích thống kê trên dữ liệu đã làm sạch (13,580 dòng). Mỗi phép gồm \emph{mục đích}, \emph{phương pháp}, \emph{kết quả} (có số liệu) và \emph{diễn giải}, nhóm theo năm mục: thống kê mô tả (4.1), nhóm theo loại nhà, vùng, suburb và thời gian (4.2), tương quan (4.3), xu hướng theo thời gian (4.4) và so sánh các phân khúc (4.5). Giá tính bằng đô la Úc (AUD), giá trị danh nghĩa tại thời điểm bán.
+
+\paragraph{Nguồn mã của số liệu.} Không phải phép nào cũng có trong ứng dụng. Bảng~\ref{tab:nguonma} ghi mỗi phép được tính bằng mã nào và có hiển thị trong tab Phân tích hay không. Toàn bộ số liệu của chương có thể tính lại bằng \texttt{python report/tinh\_so\_lieu.py}; các hàm của \texttt{analysis.py} được script này gọi lại nguyên văn, còn các phép không có trong ứng dụng chỉ nằm ở script.
+
+\begin{table}[H]
+\centering
+\caption{Mã tính từng phép và việc hiển thị trong ứng dụng}\label{tab:nguonma}
+\small
+\begin{tabular}{@{}l L{6.3cm} L{5.4cm}@{}}
+\toprule
+Phép & Mã tính & Trong ứng dụng \\
+\midrule
+1 & \texttt{describe()}, \texttt{quantile()}, \texttt{skew()} của Pandas (\texttt{tinh\_so\_lieu.py}; notebook chỉ có \texttt{describe()}) & Một phần: thẻ tổng quan (\texttt{analysis.overview}) và histogram \\
+2 & \texttt{analysis.stats\_by(df, "Type")} & Có (bảng ``Theo loại nhà'', hộp giá theo loại) \\
+3 & \texttt{stats\_by(df, "Regionname")}; \texttt{analysis.top\_suburbs()} & Vùng: có. Suburb: không (hàm chỉ được dùng ở kiểm thử và báo cáo) \\
+4 & \texttt{groupby} theo năm (\texttt{tinh\_so\_lieu.py}); \texttt{analysis.quarterly()} & Theo quý: có (biểu đồ, nhận xét). Theo năm: không \\
+5 & \texttt{corr()} Pearson và Spearman (\texttt{tinh\_so\_lieu.py}) & Chỉ Pearson (heatmap) \\
+6 & Chỉ số điều chỉnh (\texttt{tinh\_so\_lieu.py}) & Không \\
+7 & \texttt{pivot\_table} (\texttt{tinh\_so\_lieu.py}) & Không \\
+8 & \texttt{analysis.stats\_by\_distance()}, \texttt{stats\_by\_rooms()}; tách theo loại nhà ở \texttt{tinh\_so\_lieu.py} & Bảng theo khoảng cách và nhận xét: có. Tách theo loại nhà: không \\
+9 & \texttt{pd.cut} trên giá (\texttt{tinh\_so\_lieu.py}) & Không \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Thống kê mô tả}\label{sec:mota}
 
@@ -52,7 +75,7 @@ Thuộc tính & Số dòng có giá trị & Trung bình & Trung vị & Lớn nh�
 \end{tabular}
 \end{table}
 
-\paragraph{Diễn giải.} Giá trung bình (1,075,684) cao hơn trung vị (903,000) khoảng 19\%, và độ lệch 2.24 cho thấy phân phối lệch phải rõ rệt (Hình~\ref{fig:hist}): một số ít giao dịch rất đắt kéo trung bình lên. Hệ số biến thiên 0.59 nghĩa là độ lệch chuẩn bằng gần 60\% giá trung bình, tức giá rất phân tán; 10\% giao dịch rẻ nhất dưới 480,000 còn 10\% đắt nhất trên 1,850,000, chênh nhau gần 3.9 lần. Vì vậy trung vị là thước đo tâm phù hợp hơn trung bình, và các so sánh trong chương này chủ yếu dùng trung vị. Lấy logarit làm độ lệch giảm từ 2.24 xuống 0.18, gần đối xứng, đây là lý do mô hình dự đoán log của giá. Các thuộc tính diện tích cũng lệch phải (trung bình lớn hơn trung vị, giá trị lớn nhất gấp hàng chục lần trung vị), nên được biến đổi bằng \texttt{log1p} ở bước tiền xử lý.
+\paragraph{Diễn giải.} Giá trung bình (1,075,684) cao hơn trung vị (903,000) khoảng 19\%, và độ lệch 2.24 cho thấy phân phối lệch phải rõ (Hình~\ref{fig:hist}): một số ít giao dịch rất đắt kéo trung bình lên. Hệ số biến thiên 0.59 cho thấy giá phân tán mạnh; phân vị 90\% (1,850,000) gấp gần 3.9 lần phân vị 10\% (480,000). Vì vậy các so sánh trong chương dùng trung vị. Lấy logarit đưa độ lệch từ 2.24 xuống 0.18, nên mô hình dự đoán log của giá. Các thuộc tính diện tích cũng lệch phải (giá trị lớn nhất gấp hàng chục lần trung vị trở lên) và được biến đổi bằng \texttt{log1p} ở bước tiền xử lý.
 
 \section{Nhóm theo loại nhà, vùng, suburb và thời gian}\label{sec:groupby}
 Các phép trong mục này đều dùng \texttt{groupby} kết hợp lọc và sắp xếp, được gói trong hàm \texttt{stats\_by()} của \texttt{analysis.py}:
@@ -128,7 +151,7 @@ Brighton & 186 & 1,773,500 & Craigieburn & 47 & 548,000 \\
 \end{tabular}
 \end{table}
 
-\paragraph{Diễn giải.} Vùng Southern Metropolitan đắt nhất (trung vị 1,250,000), cao hơn Western Metropolitan, vùng nội đô rẻ nhất, khoảng 1.6 lần (793,000). Ba vùng thuộc bang Victoria ngoài đô thị chỉ có 32 đến 53 giao dịch mỗi vùng (tổng 126 dòng, chưa đến 1\% dữ liệu) nên các con số của chúng kém tin cậy, dù Western Victoria (400,000) rõ ràng là rẻ nhất. Ở cấp suburb, chênh lệch lớn hơn nhiều: suburb đắt nhất (Albert Park, 1,900,000) gấp 3.9 lần suburb rẻ nhất (Werribee, 490,000). Suburb là thuộc tính có rất nhiều giá trị (314) và nhiều suburb thưa dữ liệu, nên mô hình mã hóa nó bằng target encoding thay vì one-hot (Chương~\ref{ch:ketluan}). Hai suburb ở cột bên phải cho thấy hai lý do khác nhau của giá thấp: Werribee xa trung tâm (khoảng cách trung vị 14.7 km, 96\% là nhà riêng), còn ``Melbourne'' (khu trung tâm) gần trung tâm (2.8 km) nhưng 98\% giao dịch là căn hộ.
+\paragraph{Diễn giải.} Southern Metropolitan đắt nhất (trung vị 1,250,000), gấp khoảng 1.6 lần Western Metropolitan (793,000), vùng đô thị rẻ nhất. Ba vùng Victoria ngoài đô thị chỉ có 32 đến 53 giao dịch mỗi vùng (126 dòng, chưa đến 1\% dữ liệu) nên số liệu của chúng kém tin cậy. Ở cấp suburb, chênh lệch lớn hơn: Albert Park (1,900,000) gấp 3.9 lần Werribee (490,000). Suburb có 314 giá trị và nhiều suburb thưa dữ liệu, nên mô hình mã hóa bằng target encoding thay vì one-hot (Chương~\ref{ch:ketluan}). Hai suburb rẻ nhất ở cột bên phải thuộc hai trường hợp khác nhau: Werribee xa trung tâm (khoảng cách trung vị 14.7 km, 96\% là nhà riêng), còn ``Melbourne'' (khu trung tâm) ở gần (2.8 km) nhưng 98\% giao dịch là căn hộ.
 
 \subsection{Phép 4. Giá theo năm và theo quý}\label{sec:p4}
 \paragraph{Mục đích.} Có cái nhìn đầu tiên về việc giá thay đổi thế nào theo thời gian bán.
@@ -158,7 +181,7 @@ Quý & Số giao dịch & Trung vị (AUD) & Chỉ số điều chỉnh \\
 \end{tabular}
 \end{table}
 
-\paragraph{Diễn giải.} Quý 1/2016 chỉ có 28 giao dịch (tháng 1 và 2) nên bị bỏ khỏi mọi so sánh. Trong sáu quý còn lại, trung vị dao động từ 860,000 đến 955,000 (đỉnh ở 2017Q1, cao hơn đáy 11\%), không tăng đều mà đi lên rồi giảm nhẹ. Thay đổi giữa hai năm chỉ 1.1\%. Chỉ nhìn trung vị thô thì kết luận là giá gần như đi ngang, nhưng Phép 6 sẽ cho thấy cách nhìn này bị che khuất bởi sự thay đổi thành phần giao dịch.
+\paragraph{Diễn giải.} Quý 1/2016 chỉ có 28 giao dịch (tháng 1 và 2) nên bị bỏ khỏi mọi so sánh. Trong sáu quý còn lại, trung vị dao động từ 860,000 đến 955,000 (đỉnh ở 2017Q1, cao hơn đáy 11\%), đi lên rồi giảm nhẹ chứ không tăng đều; giữa hai năm chỉ chênh 1.1\%. Chỉ nhìn trung vị thô thì giá gần như đi ngang, nhưng Phép 6 cho thấy cách nhìn này bị che khuất bởi thay đổi cơ cấu giao dịch.
 
 \section{Tương quan giữa các thuộc tính số và giá}\label{sec:tuongquan}
 
@@ -194,7 +217,7 @@ Thuộc tính & Pearson & Spearman \\
 \end{tabular}
 \end{table}
 
-\paragraph{Diễn giải.} Ba thuộc tính liên hệ mạnh nhất với giá là diện tích xây (Spearman 0.636), số phòng (Pearson 0.497) và số phòng tắm (0.469). Với \texttt{BuildingArea}, Spearman (0.636) lớn hơn hẳn Pearson (0.365): quan hệ đơn điệu rõ nhưng không tuyến tính và chịu ảnh hưởng của vài giá trị diện tích rất lớn; đây là lý do dùng \texttt{log1p}. \texttt{Landsize} gần như không có tương quan tuyến tính (0.007) dù Spearman là 0.149, vì diện tích đất của căn hộ thường bằng 0 hoặc thiếu, còn các lô đất rất lớn là ngoại lai. Tuổi nhà có tương quan dương (0.332), nghĩa là nhà cũ đắt hơn: đây là hệ quả của việc nhà cũ tập trung ở các suburb nội đô danh tiếng và nhà mới chủ yếu là căn hộ rẻ hơn (tương quan giữa năm xây và khoảng cách là 0.255, tức nhà xây gần đây nằm xa trung tâm hơn), không phải do tuổi tự nó làm tăng giá. \texttt{Distance} chỉ có tương quan $-$0.163, yếu hơn nhiều so với kỳ vọng; nguyên nhân nằm ở Phép 8. Các thuộc tính đầu vào cũng tương quan với nhau (số phòng và số phòng tắm 0.594, số phòng và diện tích xây 0.424), nên chúng cung cấp thông tin chồng lấn. Tương quan không chứng minh quan hệ nhân quả. Cột \texttt{YearBuilt} có tương quan đối xứng với \texttt{HouseAge} (0.332 và $-$0.332), nên không liệt kê riêng.
+\paragraph{Diễn giải.} Ba thuộc tính liên hệ mạnh nhất với giá là diện tích xây (Spearman 0.636), số phòng (Pearson 0.497) và số phòng tắm (0.469). Với \texttt{BuildingArea}, Spearman (0.636) lớn hơn hẳn Pearson (0.365): quan hệ đơn điệu rõ nhưng không tuyến tính và chịu ảnh hưởng của vài giá trị rất lớn; đây là lý do dùng \texttt{log1p}. \texttt{Landsize} gần như không có tương quan tuyến tính (0.007; Spearman 0.149) vì đất của căn hộ thường bằng 0 hoặc thiếu và có vài lô rất lớn. Tuổi nhà tương quan dương (0.332), tức nhà cũ đắt hơn; khác biệt này gắn với vị trí và loại nhà hơn là bản thân tuổi: nhà xây trước 1960 (2,881 căn có năm xây) chỉ có 7\% là căn hộ, ở gần trung tâm hơn (trung vị 7.7 km) và có giá trung vị 1,260,500, còn nhà xây từ 1960 trở đi có 33\% đến 36\% là căn hộ và giá trung vị 725,000 đến 750,000. \texttt{Distance} chỉ $-$0.163, yếu hơn kỳ vọng; nguyên nhân ở Phép 8. Các thuộc tính đầu vào cũng tương quan với nhau (số phòng và số phòng tắm 0.594; số phòng và diện tích xây 0.424), và tương quan không chứng minh quan hệ nhân quả. \texttt{YearBuilt} tương quan đối xứng với \texttt{HouseAge} nên không liệt kê riêng.
 
 \section{Xu hướng theo thời gian}\label{sec:xuhuong}
 
@@ -223,7 +246,7 @@ Tháng & Số GD & Trung vị thô (AUD) & Southern & Nhà riêng & Chỉ số �
 \end{tabular}
 \end{table}
 
-\paragraph{Diễn giải.} Hai kết luận khác nhau tùy cách nhìn. Trung vị thô theo quý gần như đi ngang (860,000 đến 955,000, không xu hướng rõ), nhưng chỉ số điều chỉnh tăng khoảng 10\% từ 2016Q2 lên 2017Q1 (0.931 $\to$ 1.028) rồi giữ ổn định quanh 1.02. Nói cách khác, có dấu hiệu giá tăng trong năm 2016 và đi ngang từ đầu 2017, còn trung vị thô bị che khuất vì cơ cấu giao dịch thay đổi (ví dụ cơ cấu suburb và loại nhà của quý 3/2017 thiên về nhóm rẻ hơn so với quý 1/2017: trung vị thô giảm 7\% trong khi chỉ số điều chỉnh gần như không đổi). Điểm trũng tháng 7/2017 chủ yếu là hiệu ứng cơ cấu: trong tháng đó tỷ lệ giao dịch ở Southern Metropolitan, vùng đắt nhất, giảm còn 19.3\% (so với khoảng 30\% hai tháng kề bên), và chỉ số điều chỉnh vẫn xấp xỉ 1.0 (bình thường), không phải giá giảm khoảng 18\% so với tháng 6. Tuy nhiên cơ cấu theo loại nhà không giải thích hết: chỉ riêng nhà riêng, trung vị tháng 7 là 847,000, thấp hơn 1,070,000 (tháng 6) và 1,150,000 (tháng 8); phần còn lại đến từ cơ cấu suburb bên trong từng vùng. Hai điều cần lưu ý: dữ liệu chỉ dài 19 tháng có giao dịch và có nhiều khoảng trống (Chương~\ref{ch:nguon}), nên không thể tách mùa vụ khỏi xu hướng; và việc giá tăng đều đến đầu 2017 rồi ổn định chỉ là mô tả, không phải dự báo. Hệ quả cho mô hình: các giao dịch mới nhất (tập test) có mặt bằng giá cao hơn các giao dịch cũ (tập train), điều mà chia theo thời gian phản ánh trung thực (mục~\ref{sec:hamy}).
+\paragraph{Diễn giải.} Hai cách nhìn cho hai kết luận khác nhau. Trung vị thô theo quý gần như đi ngang (860,000 đến 955,000), còn chỉ số điều chỉnh tăng khoảng 10\% từ 2016Q2 lên 2017Q1 (0.931 $\to$ 1.028) rồi giữ quanh 1.02: giá có dấu hiệu tăng trong năm 2016 và đi ngang từ đầu 2017. Trung vị thô bị che khuất vì cơ cấu giao dịch thay đổi: từ 2017Q1 đến 2017Q3 trung vị thô giảm 7\% trong khi chỉ số điều chỉnh gần như không đổi. Điểm trũng tháng 7/2017 chủ yếu là hiệu ứng cơ cấu: tỷ lệ giao dịch ở Southern Metropolitan, vùng đắt nhất, chỉ còn 19.3\% (khoảng 30\% ở hai tháng kề bên) và chỉ số điều chỉnh vẫn xấp xỉ 1.0, tức không phải giá giảm khoảng 18\% so với tháng 6. Cơ cấu theo loại nhà không giải thích hết: riêng nhà riêng, trung vị tháng 7 là 847,000, thấp hơn tháng 6 (1,070,000) và tháng 8 (1,150,000); phần còn lại đến từ cơ cấu suburb trong từng vùng. Dữ liệu chỉ có 19 tháng và nhiều khoảng trống (Chương~\ref{ch:nguon}), nên không tách được mùa vụ khỏi xu hướng; kết quả chỉ mang tính mô tả, không phải dự báo. Hệ quả cho mô hình: giao dịch mới nhất (tập test) có mặt bằng giá cao hơn giao dịch cũ (tập train), điều mà cách chia theo thời gian phản ánh trung thực (mục~\ref{sec:hamy}).
 
 \section{So sánh các phân khúc}\label{sec:phankhuc}
 
@@ -291,7 +314,7 @@ Số phòng & Số giao dịch & Trung vị & Trung bình & Tăng so với mức
 \end{tabular}
 \end{table}
 
-\paragraph{Diễn giải.} Với khoảng cách, nhìn chung giá giảm từ 1,000,000 (trong 5 km) xuống 690,000 (trên 20 km), tức giảm 31\%, nhưng mức giảm này yếu một cách đáng ngờ trong hai khoảng đầu (1,000,000 rồi 970,000). Khi tách theo loại nhà, quy luật hiện rõ ở nhà riêng: từ 1,350,000 xuống 710,000, giảm 47\%, và tương quan giá--khoảng cách riêng cho nhà riêng là $-$0.329 (gấp đôi mức chung $-$0.163). Căn hộ gần như không phụ thuộc vào khoảng cách (580,000 so với 529,000; tương quan $-$0.051). Lý do là căn hộ rẻ nhưng tập trung ở gần trung tâm (42.7\% giao dịch trong 5 km đầu là căn hộ, chỉ 5.3\% ở khoảng trên 20 km), nên kéo thấp mức giá trung vị ở gần trung tâm: đây là hiệu ứng gộp (confounding) mà việc nhóm chung che mất. Với số phòng, giá tăng đơn điệu và nhanh: nhà 4 phòng đắt gấp 3.3 lần nhà 1 phòng (1,285,000 so với 385,000). Mức tăng thêm mỗi phòng giảm dần (+79\%, +38\%, +35\%, +29\%), và mức +8\% ở 6 phòng chỉ dựa trên 67 giao dịch nên không đáng tin. Tương quan giá--số phòng là 0.497 (0.560 nếu dùng log của giá).
+\paragraph{Diễn giải.} Về khoảng cách, giá trung vị giảm từ 1,000,000 (trong 5 km) xuống 690,000 (trên 20 km), tức 31\%, nhưng hai khoảng đầu gần như bằng nhau (1,000,000 và 970,000). Tách theo loại nhà, quy luật hiện rõ ở nhà riêng: từ 1,350,000 xuống 710,000 (giảm 47\%), và tương quan giá--khoảng cách riêng của nhà riêng là $-$0.329, gấp đôi mức chung ($-$0.163). Căn hộ gần như không phụ thuộc khoảng cách (580,000 so với 529,000; tương quan $-$0.051). Nhiều khả năng lý do là căn hộ rẻ nhưng tập trung ở gần trung tâm (42.7\% giao dịch trong 5 km đầu là căn hộ, so với 5.3\% ở trên 20 km) nên kéo thấp giá trung vị ở đó; đây là hiệu ứng gộp (confounding) mà việc nhóm chung che mất. Về số phòng, giá tăng đơn điệu và nhanh: nhà 4 phòng đắt gấp 3.3 lần nhà 1 phòng (1,285,000 so với 385,000), mức tăng thêm mỗi phòng giảm dần (+79\%, +38\%, +35\%, +29\%); mức +8\% ở 6 phòng chỉ dựa trên 67 giao dịch nên không đáng tin. Tương quan giá--số phòng là 0.497 (0.560 với log của giá).
 
 \subsection{Phép 9. Phân khúc theo khoảng giá}
 \paragraph{Mục đích.} Mô tả đặc điểm của các nhóm nhà rẻ và đắt: nhà nào nằm ở đâu, bao nhiêu phòng, diện tích bao nhiêu. Đây là nhóm đầu vào để xác định phân khúc khó dự đoán (mục~\ref{sec:hamy}).

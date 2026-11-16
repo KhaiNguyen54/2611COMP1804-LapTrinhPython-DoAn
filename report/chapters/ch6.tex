@@ -52,7 +52,7 @@ Rò rỉ (leakage) là việc mô hình dùng thông tin chỉ có sau khi giao 
   \item \textbf{Nhà từ 1,500,000 trở lên} (18.7\% dữ liệu, tối đa 9,000,000): phân tán lớn (hệ số biến thiên của nhà riêng 0.54), ít mẫu ở đuôi và các giá trị cực đoan như căn 9,000,000 ở Mulgrave. Phân khúc này cần được theo dõi riêng khi đánh giá mô hình.
   \item \textbf{Phân khúc dưới 600,000} (19.6\%, 64.2\% là căn hộ): căn hộ có diện tích xây và đất thiếu nhiều, khoảng cách ít giải thích giá (Phép 8), nên khó dự đoán chính xác theo tỷ lệ.
   \item \textbf{Ba vùng Victoria ngoài đô thị} (32--53 giao dịch mỗi vùng) và các suburb thưa (59 suburb có dưới 5 dòng): kết quả không ổn định. Suburb chưa từng xuất hiện ở tập train phải được xử lý bằng giá trị mặc định của target encoding.
-  \item \textbf{Dịch chuyển theo thời gian}: giá trung vị của ba tập là 910,000 (train), 816,000 (validation) và 1,001,000 (test),, tức mô hình huấn luyện trên giai đoạn cũ phải dự đoán ở mặt bằng giá khác. Đây là lý do dùng chia theo thời gian thay vì chia ngẫu nhiên: chia ngẫu nhiên sẽ che giấu rủi ro này và cho kết quả lạc quan.
+  \item \textbf{Dịch chuyển theo thời gian}: giá trung vị của ba tập là 910,000 (train), 816,000 (validation) và 1,001,000 (test), tức mô hình huấn luyện trên giai đoạn cũ phải dự đoán ở mặt bằng giá khác. Đây là lý do dùng chia theo thời gian thay vì chia ngẫu nhiên: chia ngẫu nhiên sẽ che giấu rủi ro này và cho kết quả lạc quan.
 \end{itemize}
 
 \section{Hạn chế và hướng cải thiện}\label{sec:hanche}
