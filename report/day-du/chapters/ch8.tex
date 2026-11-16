@@ -1,0 +1,160 @@
+\chapter{Thiết kế hệ thống và cơ sở dữ liệu}\label{ch:hethong}
+
+Chương này mô tả cách các thành phần của ứng dụng nối với nhau, cơ sở dữ liệu MySQL, cơ chế tài khoản và phân quyền, và các lớp bảo vệ đầu vào. Nội dung bám theo \texttt{docs/02\_KienTruc.md}, \texttt{docs/03\_CoSoDuLieu.md} và mã nguồn trong \texttt{ml\_pipeline/}.
+
+\section{Kiến trúc tổng thể}\label{sec:kientruc}
+Ứng dụng là một chương trình Streamlit duy nhất, gồm bốn lớp (dữ liệu, xử lý, mô hình, giao diện) và một cơ sở dữ liệu MySQL. Hình~\ref{fig:kientruc} cho thấy luồng dữ liệu: tệp CSV gốc được làm sạch bằng \texttt{features.py}, chia theo thời gian, huấn luyện thành mô hình dùng trong \texttt{predictor.py}; cùng dữ liệu đó được \texttt{analysis.py} dùng cho tab phân tích và được \texttt{init\_db.py} nạp vào MySQL. Hai luồng phụ là dữ liệu từ Internet (qua \texttt{online.py}) và CSV giá bất kỳ của người dùng (qua \texttt{automl.py}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{kien-truc.png}
+\caption{Kiến trúc tổng quan và luồng dữ liệu của ứng dụng.}\label{fig:kientruc}
+\end{figure}
+
+Bảng~\ref{tab:thanhphan} liệt kê các tệp chính và vai trò. Một quyết định quan trọng là \texttt{features.py} được dùng chung cho cả huấn luyện lẫn giao diện, nên dữ liệu đi vào mô hình lúc dự đoán được xử lý đúng như lúc học và hai phía không lệch nhau.
+
+\begin{table}[H]
+\centering
+\caption{Các thành phần chính trong thư mục \texttt{ml\_pipeline/}}\label{tab:thanhphan}
+\small
+\begin{tabular}{@{}L{4.1cm} L{9.9cm}@{}}
+\toprule
+Tệp & Vai trò \\
+\midrule
+\texttt{features.py} & Làm sạch, tạo biến, bộ tiền xử lý; dùng chung cho huấn luyện và giao diện \\
+\texttt{train\_model.py} & Huấn luyện lại mô hình cuối tại máy, chỉ dùng tập train \\
+\texttt{predictor.py} & Nạp mô hình, dựng dòng đầu vào, dự đoán và khoảng sai số 80\% \\
+\texttt{analysis.py} & Thống kê bằng \texttt{groupby}, nhận xét tính từ dữ liệu, sáu biểu đồ \\
+\texttt{validation.py} & Kiểm tra và chuẩn hóa dữ liệu nhà, ngưỡng khớp ràng buộc CSDL \\
+\texttt{db.py}, \texttt{init\_db.py}, \texttt{sql/schema.sql} & Lớp truy cập MySQL, tạo và nạp CSDL, lược đồ \\
+\texttt{auth.py}, \texttt{ui\_auth.py}, \texttt{manage\_users.py} & Băm mật khẩu, đăng ký và đăng nhập, khóa tạm, phân quyền; giao diện đăng nhập; dòng lệnh quản lý tài khoản \\
+\texttt{online.py} & Tải CSV/JSON từ đường dẫn, tìm và nạp bộ dữ liệu từ cổng CKAN, chặn SSRF (Chương~\ref{ch:morong}) \\
+\texttt{automl.py}, \texttt{ui\_custom.py} & Huấn luyện và dự đoán trên dữ liệu giá bất kỳ (Chương~\ref{ch:morong}) \\
+\texttt{app.py}, \texttt{ui\_manage.py} & Giao diện Streamlit (Chương~\ref{ch:giaodien}) \\
+\texttt{tests/} & Bộ kiểm thử \texttt{pytest} (Chương~\ref{ch:trienkhai}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Các quyết định thiết kế.} (1) Mô hình huấn luyện trên log(giá), chia theo thời gian, tập test chỉ chạy một lần (Chương~\ref{ch:mohinh}). (2) Không lưu tệp mô hình \texttt{.joblib} trong Git vì tệp này phụ thuộc phiên bản scikit-learn; ứng dụng tự huấn luyện lại ở lần chạy đầu (Mục~\ref{sec:docker}). (3) Mọi truy vấn SQL dùng tham số, tên cột sắp xếp lấy từ một danh sách cố định, mật khẩu chỉ đọc từ biến môi trường hoặc tệp \texttt{.env} (Mục~\ref{sec:baomat}). (4) Khi chưa kết nối được MySQL, các tab dự đoán, phân tích và thông tin mô hình vẫn dùng được; hai tab cần CSDL hiện hướng dẫn kết nối và chưa đăng nhập được.
+
+\section{Cơ sở dữ liệu MySQL}\label{sec:csdl}
+\subsection{Mô hình dữ liệu}
+Cơ sở dữ liệu \texttt{nha\_dat} (MySQL 8, engine InnoDB, bộ ký tự \texttt{utf8mb4}) có bốn bảng, quan hệ như Hình~\ref{fig:er}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[height=0.62\textheight,keepaspectratio]{er.png}
+\caption{Sơ đồ quan hệ thực thể (ER) của bốn bảng \texttt{users}, \texttt{suburbs}, \texttt{houses}, \texttt{predictions}.}\label{fig:er}
+\end{figure}
+
+\begin{itemize}[nosep]
+  \item \texttt{suburbs}: bảng tra cứu 314 suburb (vùng, hội đồng, khoảng cách đến trung tâm, tọa độ, số căn trong dữ liệu gốc). Khóa chính là tên suburb.
+  \item \texttt{houses}: dữ liệu nhà, 13,580 dòng sau khi nạp. Giá trị chưa biết lưu NULL thay vì số giả. \texttt{created\_by} là người thêm; NULL với dữ liệu gốc nạp từ tệp hoặc khi tài khoản người thêm đã bị xóa.
+  \item \texttt{predictions}: lịch sử dự đoán, gồm giá dự đoán, khoảng 80\%, phiên bản mô hình và giá thực tế (nhập sau này nếu có).
+  \item \texttt{users}: tài khoản, gồm tên đăng nhập duy nhất, băm mật khẩu, vai trò, số lần đăng nhập sai và thời điểm hết khóa.
+\end{itemize}
+
+Chi tiết từng cột ở Phụ lục~\ref{pl:csdl}.
+
+\subsection{Ràng buộc toàn vẹn}
+Quy tắc nghiệp vụ được đặt ngay trong CSDL, để dù dữ liệu đến từ giao diện, từ tệp nạp hay từ lệnh SQL trực tiếp thì giá trị sai vẫn bị chặn (Bảng~\ref{tab:rangbuoc}). Cùng ngưỡng đó có ở \texttt{validation.py}, nên giao diện báo lỗi bằng tiếng Việt trước khi câu lệnh tới MySQL.
+
+\begin{table}[H]
+\centering
+\caption{Các ràng buộc chính của cơ sở dữ liệu}\label{tab:rangbuoc}
+\small
+\begin{tabular}{@{}l L{3.5cm} L{7.6cm}@{}}
+\toprule
+Loại & Bảng & Nội dung \\
+\midrule
+Khóa chính & cả bốn bảng & \texttt{user\_id}, \texttt{suburb}, \texttt{house\_id}, \texttt{prediction\_id} \\
+Duy nhất & \texttt{users} & \texttt{username} (lưu chữ thường) \\
+Khóa ngoại & \texttt{houses}, \texttt{predictions} & \texttt{houses.suburb}, \texttt{predictions.suburb} $\to$ \texttt{suburbs}: \texttt{ON UPDATE CASCADE ON DELETE RESTRICT} \\
+ & \texttt{houses} & \texttt{created\_by} $\to$ \texttt{users}: \texttt{ON DELETE SET NULL} \\
+ & \texttt{predictions} & \texttt{house\_id} $\to$ \texttt{houses} và \texttt{user\_id} $\to$ \texttt{users}: \texttt{ON DELETE SET NULL} \\
+CHECK & \texttt{houses} & loại nhà thuộc \{h, t, u\}; số phòng 1--20; phòng tắm 1--10; chỗ đậu xe 0--20; diện tích đất $\in (0; 100{,}000]$; diện tích xây dựng $\in (0; 10{,}000]$; năm xây 1800--2030; giá $>0$ \\
+ & \texttt{predictions} & tháng bán 1--12; giá thực tế $>0$ nếu có; cận dưới $\le$ giá dự đoán $\le$ cận trên \\
+ & \texttt{users} & vai trò thuộc \{admin, user\}; tên đăng nhập dài 3--30 ký tự \\
+NOT NULL & các cột bắt buộc & suburb, loại nhà, số phòng, ngày bán, giá, vai trò, băm mật khẩu \ldots \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hành vi của khóa ngoại phản ánh cách dữ liệu được dùng. Không cho xóa suburb còn nhà tham chiếu (\texttt{RESTRICT}). Khi xóa một căn nhà, các lượt dự đoán liên kết với nó vẫn được giữ và chỉ mất liên kết (\texttt{SET NULL}), vì lịch sử dự đoán có giá trị độc lập với việc căn nhà còn trong danh sách hay không. Tương tự, xóa tài khoản không làm mất các lượt dự đoán và nhà người đó từng thêm.
+
+\subsection{Chỉ mục}
+Ngoài chỉ mục tự tạo cho khóa chính và khóa duy nhất, \texttt{houses} có năm chỉ mục phục vụ đúng các thao tác lọc của tab Quản lý nhà: theo suburb, theo cặp (loại nhà, giá), theo ngày bán, theo giá và theo người thêm. Bảng \texttt{predictions} có chỉ mục theo suburb, thời điểm tạo và người dùng, phục vụ tab Lịch sử dự đoán.
+
+\subsection{Lớp truy cập và vòng đời CSDL}
+Mọi thao tác SQL nằm trong \texttt{db.py}, giao diện không viết SQL. Các điểm đáng chú ý:
+\begin{itemize}[nosep]
+  \item Kết nối đọc từ các biến môi trường sau hoặc từ tệp \texttt{.env}: \texttt{MYSQL\_HOST}, \texttt{MYSQL\_PORT}, \texttt{MYSQL\_USER}, \texttt{MYSQL\_PASSWORD}, \texttt{MYSQL\_\allowbreak DATABASE}. Không có mật khẩu nào trong mã nguồn. Tên CSDL được kiểm tra trước khi ghép vào câu lệnh \texttt{CREATE DATABASE}.
+  \item \texttt{init\_db.py} tạo CSDL và bảng rồi nạp dữ liệu; chạy lặp lại an toàn. Tùy chọn \texttt{-{}-reset} nạp lại dữ liệu nhà và lịch sử từ đầu mà không xóa tài khoản; \texttt{-{}-no-seed} chỉ tạo bảng. Hàm \texttt{\_migrate} nâng cấp tự động CSDL tạo từ phiên bản cũ chưa có bảng tài khoản.
+  \item Bộ lọc của tab Quản lý nhà được ghép từ các điều kiện cố định kèm tham số \texttt{\%s}; ký tự đặc biệt của \texttt{LIKE} (\texttt{\%}, \texttt{\_}, \texttt{\textbackslash}) trong từ khóa được thoát. Tên cột sắp xếp lấy từ từ điển \texttt{ORDERS}, chuỗi lạ quay về mặc định, và kích thước trang bị chặn tối đa 500.
+  \item Thao tác sửa và xóa nhận thêm tham số \texttt{owner\_id}: khi có, điều kiện \texttt{created\_by = owner\_id} được đưa vào ngay câu \texttt{UPDATE}/\texttt{DELETE}, nên quyền sở hữu được kiểm tra ở tầng CSDL chứ không chỉ ở giao diện.
+\end{itemize}
+
+\section{Tài khoản và phân quyền}\label{sec:phanquyen}
+\subsection{Ba mức quyền}
+Ứng dụng có ba nhóm: khách (chưa đăng nhập), người dùng (\texttt{user}) và quản trị viên (\texttt{admin}). Bảng~\ref{tab:quyen} tóm tắt quyền của từng nhóm.
+
+\begin{table}[H]
+\centering
+\caption{Phân quyền theo nhóm người dùng}\label{tab:quyen}
+\small
+\begin{tabular}{@{}L{6.6cm} c c c@{}}
+\toprule
+Quyền & Khách & Người dùng & Quản trị \\
+\midrule
+Dự đoán, phân tích, huấn luyện thử trên CSV, xem và tìm nhà & có & có & có \\
+Lưu lịch sử dự đoán, thêm nhà, lưu mô hình, lấy dữ liệu từ Internet & không & có & có \\
+Sửa và xóa nhà & không & \shortstack[c]{chỉ nhà\\do mình thêm} & \shortstack[c]{mọi nhà, kể cả\\dữ liệu gốc} \\
+Xem, sửa, xóa lịch sử dự đoán & không & của mình & tất cả \\
+Quản lý tài khoản & không & không & có \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Việc kiểm tra quyền tập trung ở một từ điển \texttt{PERMISSIONS} ánh xạ hành động sang các vai trò được phép, và hàm \texttt{can(user, action)} trả về đúng/sai; khách (\texttt{None}) và hành động không có trong từ điển đều bị từ chối. Giao diện gọi \texttt{can()} trước mọi thao tác ghi, nên thêm hay đổi một quyền chỉ cần sửa một chỗ.
+
+Việc lấy dữ liệu từ Internet cần đăng nhập vì máy chủ ứng dụng tự mở kết nối tới địa chỉ do người dùng nhập; lý do an ninh ở Mục~\ref{sec:ssrf}.
+
+\subsection{Lưu mật khẩu}
+Mật khẩu không bao giờ được lưu hay ghi log ở dạng thô. Hàm \texttt{hash\_password} dùng PBKDF2-HMAC-SHA256 với 600,000 vòng lặp (mức OWASP khuyến nghị cho thuật toán này~[6]) và muối ngẫu nhiên 16 byte riêng cho từng tài khoản. Chuỗi lưu trong CSDL có dạng \texttt{pbkdf2\_sha256\$số\_vòng\$muối\$băm}, nên có thể tăng số vòng lặp trong tương lai mà vẫn kiểm tra được các băm cũ. Việc so khớp dùng \texttt{hmac.compare\_digest} để thời gian so sánh không phụ thuộc vào vị trí khác biệt đầu tiên.
+
+\subsection{Đăng ký và đăng nhập}
+\begin{itemize}[nosep]
+  \item \textbf{Tên đăng nhập}: 3--30 ký tự thuộc \texttt{[a-z0-9\_.-]}, chuẩn hóa về chữ thường trước khi lưu.
+  \item \textbf{Mật khẩu}: dài 8--128 ký tự, không nằm trong danh sách mật khẩu phổ biến và không trùng tên đăng nhập.
+  \item \textbf{Thông điệp lỗi chung}: đăng nhập thất bại luôn trả cùng một câu, dù sai tên hay sai mật khẩu hay tài khoản bị khóa, nên không lộ tên đăng nhập nào tồn tại. Khi tên đăng nhập không có, hệ thống vẫn băm một chuỗi giả để thời gian phản hồi tương đương.
+  \item \textbf{Khóa tạm}: sai 5 lần liên tiếp thì khóa tài khoản 5 phút; đăng nhập đúng đặt lại bộ đếm. Quản trị viên có thể đặt lại mật khẩu để mở khóa.
+  \item \textbf{Đăng ký}: có thể tắt bằng biến môi trường \texttt{ALLOW\_REGISTRATION=0}.
+  \item \textbf{Quản trị viên đầu tiên}: tạo bằng biến \texttt{ADMIN\_USERNAME} và \texttt{ADMIN\_PASSWORD} khi chạy \texttt{init\_db.py}, hoặc bằng dòng lệnh \texttt{manage\_users.py add TEN -{}-role admin}. Quên mật khẩu thì dùng \texttt{manage\_users.py passwd TEN}.
+  \item \textbf{Quản trị viên cuối cùng}: không thể bị xóa hay hạ quyền. Việc kiểm tra khóa các dòng admin bằng \texttt{SELECT ... FOR UPDATE} trong cùng giao dịch, tránh tình huống hai quản trị viên cùng tự hạ quyền một lúc khiến hệ thống không còn ai quản trị.
+  \item \textbf{Phiên đăng nhập} chỉ nằm trong trình duyệt đang mở (trạng thái phiên của Streamlit); tải lại trang là phải đăng nhập lại. Đây là lựa chọn đơn giản có chủ ý, đổi lại là không có cookie dài hạn để bảo vệ.
+\end{itemize}
+
+\section{Kiểm tra và bảo vệ đầu vào}\label{sec:baomat}
+Bảng~\ref{tab:baomat} liệt kê các rủi ro đầu vào đã được tính đến và cách xử lý; các biện pháp này được kiểm thử tự động ở mức đã nêu trong Phụ lục~\ref{pl:kiemthu}.
+
+\begin{table}[H]
+\centering
+\caption{Rủi ro đầu vào và biện pháp xử lý}\label{tab:baomat}
+\small
+\begin{tabular}{@{}L{3.6cm} L{10.4cm}@{}}
+\toprule
+Rủi ro & Biện pháp \\
+\midrule
+SQL injection & Mọi truy vấn dùng tham số \texttt{\%s}; tên cột sắp xếp chọn từ danh sách cố định; chuỗi \texttt{LIKE} được thoát ký tự đặc biệt \\
+Giá trị sai kiểu hoặc ngoài khoảng & \texttt{normalize\_house} đưa về số, ngày hoặc NULL; \texttt{validate\_house} trả về danh sách lỗi tiếng Việt; sau cùng CHECK trong CSDL là chốt chặn cuối \\
+Dò mật khẩu & PBKDF2 600,000 vòng lặp, khóa tạm 5 lần sai trong 5 phút, thông điệp lỗi chung \\
+Lộ mật khẩu qua mã nguồn & Chỉ đọc từ môi trường hoặc \texttt{.env}; \texttt{.env} nằm trong \texttt{.gitignore}, kho chỉ có \texttt{.env.example} \\
+Sửa hoặc xóa dữ liệu người khác & Kiểm \texttt{can()} ở giao diện và điều kiện \texttt{created\_by} ngay trong câu lệnh SQL \\
+Máy chủ bị lợi dụng truy cập mạng nội bộ (SSRF) & Chặn địa chỉ nội bộ, giới hạn cổng, dung lượng và thời gian; yêu cầu đăng nhập (Mục~\ref{sec:ssrf}) \\
+Tệp CSV tải lên quá lớn hoặc hỏng & Đọc CSV nhiều dấu phân cách, báo lỗi rõ ràng; nếu quá 200,000 dòng thì lấy mẫu ngẫu nhiên 200,000 dòng để huấn luyện; tệp tải từ Internet bị giới hạn 20 MB (Chương~\ref{ch:morong}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các biện pháp trên phù hợp với một đồ án môn học và đã được kiểm thử bằng các ca tự động. Ứng dụng chưa qua kiểm thử xâm nhập độc lập, chưa có HTTPS, giới hạn tần suất theo địa chỉ IP hay xác thực hai bước; nếu đưa ra Internet cần bổ sung các lớp này (Mục~\ref{sec:hanche}).

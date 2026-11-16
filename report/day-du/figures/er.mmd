@@ -1,0 +1,11 @@
+erDiagram
+    direction LR
+    suburbs ||--o{ houses : "có"
+    suburbs ||--o{ predictions : "thuộc"
+    houses  |o--o{ predictions : "liên kết (tùy chọn)"
+    users   |o--o{ predictions : "của"
+    users   |o--o{ houses : "thêm"
+    suburbs { varchar suburb PK  varchar council_area  varchar region_name  double distance  double latitude  double longitude  int property_count }
+    houses { int house_id PK  varchar suburb FK  int created_by FK  char property_type  tinyint rooms  tinyint bathroom  tinyint car  double landsize  double building_area  smallint year_built  date sale_date  bigint price  varchar address  varchar note }
+    users { int user_id PK  varchar username UK  varchar password_hash  varchar role  tinyint failed_logins  datetime locked_until  datetime last_login }
+    predictions { int prediction_id PK  int house_id FK  int user_id FK  varchar suburb FK  char property_type  tinyint rooms  bigint predicted_price  bigint price_low  bigint price_high  bigint actual_price  varchar model_version }

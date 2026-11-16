@@ -1,0 +1,16 @@
+flowchart TB
+    CSV[data/melb_data.csv] --> CLEAN[features.clean / engineer]
+    CLEAN --> SPLIT[Chia theo thời gian<br/>train · val · test]
+    SPLIT --> PRE[Tiền xử lý<br/>fit chỉ trên train]
+    PRE --> MODEL[HistGradientBoosting<br/>train_model.py]
+    MODEL --> PRED[predictor.py]
+    CLEAN --> AN[analysis.py]
+    CLEAN --> SEED[init_db.py]
+    SEED --> DB[(MySQL<br/>suburbs · houses · predictions · users)]
+    PRED --> UI[app.py · Streamlit]
+    WEB[Internet: đường dẫn CSV/JSON · cổng CKAN] --> ONL[online.py<br/>chặn SSRF · giới hạn]
+    ONL --> CSV2
+    CSV2[CSV giá bất kỳ do người dùng tải lên] --> AUTO[automl.py<br/>làm sạch · chia · huấn luyện · dự đoán]
+    AUTO --> UI
+    AN --> UI
+    DB <--> UI
