@@ -99,7 +99,7 @@ def create_database_if_missing():
 
 def init_schema():
     sql = SCHEMA_FILE.read_text(encoding="utf-8")
-    sql = "\n".join(l for l in sql.splitlines() if not l.strip().startswith("--"))
+    sql = "\n".join(line for line in sql.splitlines() if not line.strip().startswith("--"))
     with connect() as c, c.cursor() as cur:
         for stmt in (s.strip() for s in sql.split(";\n")):
             if stmt.strip(";").strip():

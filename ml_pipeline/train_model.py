@@ -12,7 +12,7 @@ BASE = pathlib.Path(__file__).parent
 
 def train_and_save():
     tr = pd.read_csv(BASE / "data" / "train.csv", parse_dates=["Date"])
-    prm = json.load(open(BASE / "models" / "best_params.json"))
+    prm = json.loads((BASE / "models" / "best_params.json").read_text(encoding="utf-8"))
     pipe = Pipeline([("pre", F.build_preprocessor()), ("model", HistGradientBoostingRegressor(**prm))])
     pipe.fit(tr[F.FEATURES], tr["y"])
     joblib.dump(pipe, BASE / "models" / "best_pipeline.joblib")
