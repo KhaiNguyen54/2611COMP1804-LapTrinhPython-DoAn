@@ -2,7 +2,6 @@
 Mọi con số trong nhận xét đều được tính từ dữ liệu, không viết cứng."""
 import pathlib
 
-import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
