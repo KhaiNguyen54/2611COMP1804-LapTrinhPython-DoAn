@@ -27,10 +27,13 @@ def _py(v):
     return v.item() if hasattr(v, "item") else v
 
 
+def mode(s: pd.Series):
+    return s.mode().iloc[0]
+
+
 def build_rows(raw: pd.DataFrame) -> tuple:
     """Từ dữ liệu thô -> (danh sách suburb, danh sách nhà) đã làm sạch theo features.clean."""
     df = F.clean(raw)
-    mode = lambda s: s.mode().iloc[0]
     sub = df.groupby("Suburb").agg(council_area=("CouncilArea", mode), region_name=("Regionname", mode),
                                    distance=("Distance", "median"), latitude=("Lattitude", "median"),
                                    longitude=("Longtitude", "median"), property_count=("Propertycount", "median")).reset_index()
@@ -58,7 +61,7 @@ def _ensure_admin_from_env():
     try:
         state = auth.ensure_admin(user, pw)
     except ValueError as e:
-        raise SystemExit(f"Không tạo được quản trị viên từ ADMIN_USERNAME/ADMIN_PASSWORD: {e}")
+        raise SystemExit(f"Không tạo được quản trị viên từ ADMIN_USERNAME/ADMIN_PASSWORD: {e}") from e
     print(f"Quản trị viên '{auth.normalize_username(user)}': " + ("đã tạo." if state == "created" else "đã có sẵn, giữ nguyên."))
 
 
