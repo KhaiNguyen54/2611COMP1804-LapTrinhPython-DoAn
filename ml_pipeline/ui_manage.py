@@ -40,6 +40,12 @@ def _frame(rows, mapping) -> pd.DataFrame:
     return pd.DataFrame(rows).reindex(columns=list(mapping)).rename(columns=mapping)
 
 
+def _page_picker(total: int, size: int, key: str = None):
+    """Ô chọn trang cho `total` dòng, mỗi trang `size` dòng. Trả (trang, tổng số trang)."""
+    pages = max((total + size - 1) // size, 1)
+    return st.number_input("Trang", 1, pages, 1, key=key), pages
+
+
 def _opt_choice(label, d, key, upto, container):
     cur = d.get(key)
     opts = [UNKNOWN] + list(range(0 if key == "car" else 1, upto + 1))
@@ -124,8 +130,7 @@ def _house_list(suburbs, user=None):
     if isinstance(dr, (tuple, list)) and len(dr) == 2:
         filters["date_from"], filters["date_to"] = dr
     _, total = db.search_houses(filters, order, 1, 1)
-    pages = max((total + size - 1) // size, 1)
-    page = st.number_input("Trang", 1, pages, 1)
+    page, pages = _page_picker(total, size)
     rows, total = db.search_houses(filters, order, page, size)
     st.caption(f"{total:,} nhà khớp bộ lọc (tổng {stats['n']:,}). Trang {page}/{pages}.")
     if rows:
@@ -150,6 +155,27 @@ def _house_add(suburbs, user=None):
                 st.error(f"Lỗi CSDL: {e}")
 
 
+def _house_access(house: dict, user) -> tuple:
+    """(được sửa, được xóa, ràng buộc chủ sở hữu khi ghi). Quản trị đủ cả hai quyền thì không bị giới hạn (None)."""
+    mine = user is not None and house["created_by"] == user["user_id"]
+    can_edit = auth.can(user, "edit_house") or (mine and auth.can(user, "edit_own_house"))
+    can_delete = auth.can(user, "delete_house") or (mine and auth.can(user, "delete_own_house"))
+    if auth.can(user, "edit_house") and auth.can(user, "delete_house"):
+        owner = None
+    else:
+        owner = user["user_id"] if user else 0   # 0: không khớp tài khoản nào
+    return can_edit, can_delete, owner
+
+
+def _house_delete(hid: int, owner, can_delete: bool) -> None:
+    confirm = st.checkbox(f"Tôi xác nhận xóa nhà mã {hid}", key=f"confirm_del_{hid}")
+    if st.button("Xóa nhà", disabled=not (confirm and can_delete), key=f"del_{hid}"):
+        try:
+            _notify(db.delete_house(hid, owner), "Đã xóa.", "Nhà này không còn tồn tại.")
+        except db.DBError as e:
+            st.error(f"Lỗi CSDL: {e}")
+
+
 def _house_edit(suburbs, user=None):
     stats = db.house_stats()
     hid = int(st.number_input("Mã nhà cần sửa/xóa", 1, 2_000_000_000, 1, step=1))
@@ -157,10 +183,7 @@ def _house_edit(suburbs, user=None):
     if not house:
         st.info(f"Không có nhà mã {hid} (tổng {stats['n']:,} nhà). Xem mã ở tab Danh sách.")
         return
-    mine = user is not None and house["created_by"] == user["user_id"]
-    can_edit = auth.can(user, "edit_house") or (mine and auth.can(user, "edit_own_house"))
-    can_delete = auth.can(user, "delete_house") or (mine and auth.can(user, "delete_own_house"))
-    owner = None if auth.can(user, "edit_house") and auth.can(user, "delete_house") else user["user_id"]   # quản trị không bị giới hạn
+    can_edit, can_delete, owner = _house_access(house, user)
     if not (can_edit or can_delete):
         st.info("Bạn chỉ sửa hoặc xóa được nhà do chính bạn thêm. Nhà này là dữ liệu gốc hoặc do người khác thêm.")
         return
@@ -174,15 +197,28 @@ def _house_edit(suburbs, user=None):
             except db.DBError as e:
                 st.error(f"Lỗi CSDL: {e}")
     st.divider()
-    confirm = st.checkbox(f"Tôi xác nhận xóa nhà mã {hid}", key=f"confirm_del_{hid}")
-    if st.button("Xóa nhà", disabled=not (confirm and can_delete), key=f"del_{hid}"):
-        try:
-            _notify(db.delete_house(hid, owner), "Đã xóa.", "Nhà này không còn tồn tại.")
-        except db.DBError as e:
-            st.error(f"Lỗi CSDL: {e}")
+    _house_delete(hid, owner, can_delete)
 
 
 # ------------------------------------------------------------------ lịch sử dự đoán
+def _history_actions(rows: list, owner) -> None:
+    """Cập nhật giá thực tế hoặc xóa một lượt dự đoán (`owner` None = quản trị, không giới hạn)."""
+    st.markdown("**Cập nhật giá thực tế hoặc xóa một lượt**")
+    pid = int(st.number_input("Mã lượt dự đoán", 1, 2_000_000_000, int(rows[0]["prediction_id"]), step=1, key="hist_id"))
+    a, b = st.columns(2)
+    with a.form("form_actual"):
+        actual = st.number_input("Giá thực tế (AUD, 0 = xóa giá)", 0, 100_000_000, 0, step=10_000)
+        if st.form_submit_button("Lưu giá thực tế"):
+            try:
+                ok = db.set_actual_price(pid, actual or None, owner)
+                _notify(ok, "Đã cập nhật.", f"Không có lượt mã {pid} của bạn.")
+            except (ValueError, db.DBError) as e:
+                st.error(str(e))
+    confirm = b.checkbox(f"Tôi xác nhận xóa lượt mã {pid}", key=f"confirm_delp_{pid}")
+    if b.button("Xóa lượt dự đoán", disabled=not confirm, key=f"delp_{pid}"):
+        _notify(db.delete_prediction(pid, owner), "Đã xóa.", f"Không có lượt mã {pid} của bạn.")
+
+
 def render_history(user=None):
     """Mỗi người dùng chỉ thấy và sửa được lượt dự đoán của mình; quản trị thấy và sửa được tất cả."""
     st.subheader("Lịch sử dự đoán")
@@ -198,8 +234,7 @@ def render_history(user=None):
     flt = c1.selectbox("Lọc theo suburb", [""] + suburbs, format_func=lambda s: s or "Tất cả")
     size = c2.selectbox("Số dòng mỗi trang", [10, 20, 50], index=1, key="hist_size")
     _, total = db.list_predictions(flt or None, 1, 1, owner)
-    pages = max((total + size - 1) // size, 1)
-    page = st.number_input("Trang", 1, pages, 1, key="hist_page")
+    page, pages = _page_picker(total, size, "hist_page")
     rows, total = db.list_predictions(flt or None, page, size, owner)
     st.caption(f"{total:,} lượt dự đoán{'' if is_admin else ' của bạn'}. Trang {page}/{pages}.")
     if not rows:
@@ -207,17 +242,4 @@ def render_history(user=None):
         return
     cols = dict(PRED_COLUMNS, username="Người dùng") if is_admin else PRED_COLUMNS
     st.dataframe(_frame(rows, cols), hide_index=True)
-    st.markdown("**Cập nhật giá thực tế hoặc xóa một lượt**")
-    pid = int(st.number_input("Mã lượt dự đoán", 1, 2_000_000_000, int(rows[0]["prediction_id"]), step=1, key="hist_id"))
-    a, b = st.columns(2)
-    with a.form("form_actual"):
-        actual = st.number_input("Giá thực tế (AUD, 0 = xóa giá)", 0, 100_000_000, 0, step=10_000)
-        if st.form_submit_button("Lưu giá thực tế"):
-            try:
-                ok = db.set_actual_price(pid, actual or None, owner)
-                _notify(ok, "Đã cập nhật.", f"Không có lượt mã {pid} của bạn.")
-            except (ValueError, db.DBError) as e:
-                st.error(str(e))
-    confirm = b.checkbox(f"Tôi xác nhận xóa lượt mã {pid}", key=f"confirm_delp_{pid}")
-    if b.button("Xóa lượt dự đoán", disabled=not confirm, key=f"delp_{pid}"):
-        _notify(db.delete_prediction(pid, owner), "Đã xóa.", f"Không có lượt mã {pid} của bạn.")
+    _history_actions(rows, owner)

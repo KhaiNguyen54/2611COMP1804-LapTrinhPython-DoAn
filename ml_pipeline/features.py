@@ -5,7 +5,6 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler, TargetEncoder
 
-DROP_COLS = ["Address", "Bedroom2", "Method", "SellerG", "Postcode"]
 LOG_COLS = ["Landsize", "BuildingArea"]
 NUM_COLS = ["Rooms", "Bathroom", "Car", "Distance", "YearBuilt", "Lattitude", "Longtitude", "Propertycount", "SaleMonth", "HouseAge"]
 OHE_COLS = ["Type", "Regionname"]

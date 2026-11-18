@@ -93,7 +93,7 @@ def test_bang_thong_ke_nhat_quan(df):
 def test_sau_bieu_do_ba_dang_khac_nhau(df):
     import matplotlib.pyplot as plt
     kinds = set()
-    for name, fn in analysis.FIGURES:
+    for _, fn in analysis.FIGURES:
         fig = fn(df)
         ax = fig.axes[0]
         assert ax.get_title() and ax.get_xlabel() is not None

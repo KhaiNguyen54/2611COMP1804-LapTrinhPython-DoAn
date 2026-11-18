@@ -1,7 +1,6 @@
 """Kiểm thử luồng giao diện Streamlit (AppTest): có MySQL và khi chưa có MySQL."""
 import pathlib
 
-import pytest
 from streamlit.testing.v1 import AppTest
 
 import auth
@@ -256,7 +255,8 @@ def test_quan_tri_cuoi_cung_khong_tu_xoa_duoc(app_users):
 
 
 def test_tai_khoan_bi_xoa_hoac_ha_quyen_co_hieu_luc_ngay(app_users):
-    admin, other = make_user("quan_tri", role="admin"), make_user("quan_tri_2", role="admin")
+    admin = make_user("quan_tri", role="admin")
+    make_user("quan_tri_2", role="admin")          # còn quản trị khác nên hạ quyền được
     at = run_as(admin)
     assert "Tài khoản" in tab_labels(at)
     db.set_role(admin["user_id"], "user")                          # bị hạ quyền trong lúc phiên còn mở
