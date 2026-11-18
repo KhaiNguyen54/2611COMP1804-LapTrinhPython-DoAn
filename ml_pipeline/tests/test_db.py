@@ -5,7 +5,7 @@ import pytest
 
 import db
 import init_db
-from conftest import house, SUBURBS
+from conftest import house
 
 
 def test_schema_chay_lap_lai_khong_loi(unit_db):
