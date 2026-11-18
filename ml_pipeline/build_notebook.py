@@ -126,9 +126,9 @@ Quy trình đã thực hiện (chi tiết trong `PIPELINE.md` và các file `02_
 2. Tiền xử lý chỉ học từ train: điền median + cờ thiếu, log và chuẩn hóa, one-hot, target-encoding cho `Suburb`, `CouncilArea`.
 3. So sánh baseline (dummy, Ridge) với Random Forest và HistGradientBoosting, chọn theo MAE trên validation.
 4. Chạy test **đúng một lần** với mô hình đã chọn.""")
-code("""import json
-val = pd.DataFrame(json.load(open("val_results.json"))["val_results"]).T.round(3)
-test = json.load(open("test_results.json"))
+code("""import json, pathlib
+val = pd.DataFrame(json.loads(pathlib.Path("val_results.json").read_text())["val_results"]).T.round(3)
+test = json.loads(pathlib.Path("test_results.json").read_text())
 print("Kết quả trên VALIDATION:"); display(val)
 print("\\nKết quả cuối trên TEST (1 lần duy nhất):")
 display(pd.DataFrame({"HistGB (tuned)": test["model"], "Dummy (median)": test["dummy_train_median"]}).round(3))

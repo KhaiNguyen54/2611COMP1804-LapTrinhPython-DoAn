@@ -130,7 +130,7 @@ with tab_an:
         st.markdown("- " + line)
     st.subheader("Biểu đồ")
     cols = st.columns(2)
-    for i, (title, fn) in enumerate(analysis.FIGURES):
+    for i, (_, fn) in enumerate(analysis.FIGURES):
         fig = fn(df)
         cols[i % 2].pyplot(fig)
     st.subheader("Bảng thống kê (groupby)")
