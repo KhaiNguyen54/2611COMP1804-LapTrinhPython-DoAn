@@ -102,6 +102,28 @@ class _HTTPS(_Pinned, http.client.HTTPSConnection):
         self.sock = self._context.wrap_socket(self._open_socket(), server_hostname=self.host)
 
 
+def _too_big(max_bytes: int) -> OnlineError:
+    return OnlineError(f"Tệp quá lớn (giới hạn {max_bytes // 1024 // 1024} MB).")
+
+
+def _read_body(resp, deadline: float, max_bytes: int) -> bytes:
+    """Đọc thân phản hồi theo khối, dừng khi quá hạn hoặc vượt dung lượng cho phép."""
+    declared = resp.getheader("Content-Length")
+    if declared and declared.isdigit() and int(declared) > max_bytes:
+        raise _too_big(max_bytes)
+    chunks, size = [], 0
+    while True:
+        if time.monotonic() > deadline:
+            raise OnlineError("Tải quá lâu nên đã dừng.")
+        chunk = resp.read(64 * 1024)
+        if not chunk:
+            return b"".join(chunks)
+        size += len(chunk)
+        if size > max_bytes:
+            raise _too_big(max_bytes)
+        chunks.append(chunk)
+
+
 def _get_once(url: str, deadline: float, max_bytes: int):
     p, port, ips = _check(url)
     cls = _HTTPS if p.scheme == "https" else _HTTP
@@ -116,21 +138,8 @@ def _get_once(url: str, deadline: float, max_bytes: int):
             return resp.status, resp.getheader("Location"), b"", ""
         if resp.status != 200:
             raise OnlineError(f"Máy chủ trả về lỗi {resp.status} {resp.reason}.")
-        declared = resp.getheader("Content-Length")
-        if declared and declared.isdigit() and int(declared) > max_bytes:
-            raise OnlineError(f"Tệp quá lớn (giới hạn {max_bytes // 1024 // 1024} MB).")
-        chunks, size = [], 0
-        while True:
-            if time.monotonic() > deadline:
-                raise OnlineError("Tải quá lâu nên đã dừng.")
-            chunk = resp.read(64 * 1024)
-            if not chunk:
-                break
-            size += len(chunk)
-            if size > max_bytes:
-                raise OnlineError(f"Tệp quá lớn (giới hạn {max_bytes // 1024 // 1024} MB).")
-            chunks.append(chunk)
-        return 200, None, b"".join(chunks), resp.getheader("Content-Type") or ""
+        body = _read_body(resp, deadline, max_bytes)
+        return 200, None, body, resp.getheader("Content-Type") or ""
     except (OSError, http.client.HTTPException, ssl.SSLError) as e:
         if isinstance(e, ssl.SSLCertVerificationError):
             raise OnlineError("Chứng chỉ HTTPS của máy chủ không hợp lệ.") from None
