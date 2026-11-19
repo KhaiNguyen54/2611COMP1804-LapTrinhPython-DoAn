@@ -1,0 +1,128 @@
+\chapter{Cài đặt mô hình trong mã nguồn}\label{ch:caidat}
+
+Chương~\ref{ch:mohinh} trình bày quy trình và kết quả; chương này chỉ ra mô hình được cài đặt ở tệp nào và được dùng ra sao trong ứng dụng. Các đoạn mã trích từ thư mục \texttt{ml\_pipeline/}; docstring và chú thích tiếng Việt được lược bỏ (khối mã chỉ dùng ký tự ASCII), một số dòng được ngắt hoặc sắp xếp lại và tên biến tạm của notebook được đổi cho dễ đọc, còn các lời gọi hàm và tham số giữ nguyên. Không có số liệu nào mới: mọi kết quả đã nêu ở Chương~\ref{ch:mohinh}.
+
+\section{Vị trí của mô hình trong mã nguồn}\label{sec:bandoma}
+Bảng~\ref{tab:bandoma} cho biết mỗi bước nằm ở tệp nào. Điểm cốt lõi là tiền xử lý chỉ được định nghĩa một lần, trong \texttt{features.py}, và được dùng chung cho notebook, huấn luyện và giao diện, để hai phía không lệch nhau.
+
+\begin{table}[H]
+\centering
+\caption{Các tệp liên quan đến mô hình (thư mục \texttt{ml\_pipeline/})}\label{tab:bandoma}
+\small
+\begin{tabular}{@{}l p{0.68\linewidth}@{}}
+\toprule
+Tệp & Vai trò \\
+\midrule
+\texttt{features.py} & Làm sạch, tạo biến dẫn xuất và \texttt{build\_preprocessor()} \\
+\texttt{03\_model.py} & Notebook so sánh mô hình và tinh chỉnh siêu tham số, chỉ dùng train và validation \\
+\texttt{05\_final\_test.py} & Chấm tập test đúng một lần \\
+\texttt{train\_model.py} & Huấn luyện lại mô hình cuối tại máy, lưu thành \texttt{best\_pipeline.joblib} \\
+\texttt{models/} & \texttt{best\_params.json}, \texttt{best\_pipeline.joblib}, \texttt{app\_metadata.json} \\
+\texttt{predictor.py} & Nạp mô hình, dựng dòng đầu vào, dự đoán và tính khoảng 80\% \\
+\texttt{app.py} & Giao diện Streamlit, tab \emph{Dự đoán} gọi \texttt{predictor} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Tiền xử lý dùng chung}\label{sec:code-tienxuly}
+Hàm \texttt{build\_preprocessor()} gói toàn bộ tiền xử lý thành một \texttt{ColumnTransformer} của scikit-learn, nên mọi thống kê (trung vị, độ lệch chuẩn, giá trị mã hóa) chỉ được học khi gọi \texttt{fit} trên tập train.
+
+\begin{lstlisting}
+def build_preprocessor() -> ColumnTransformer:
+    log_pipe = Pipeline([("log", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
+                         ("imp", SimpleImputer(strategy="median", add_indicator=True)),
+                         ("sc", StandardScaler())])
+    num_pipe = Pipeline([("imp", SimpleImputer(strategy="median", add_indicator=True)),
+                         ("sc", StandardScaler())])
+    return ColumnTransformer([
+        ("log", log_pipe, LOG_COLS),
+        ("num", num_pipe, NUM_COLS),
+        ("ohe", OneHotEncoder(handle_unknown="ignore", sparse_output=False), OHE_COLS),
+        ("te", TargetEncoder(target_type="continuous", random_state=0), TE_COLS),
+    ])
+\end{lstlisting}
+
+Mười sáu đặc trưng (\texttt{F.FEATURES}) được chia thành bốn nhóm: hai cột diện tích (\texttt{Landsize}, \texttt{BuildingArea}) lấy \texttt{log1p}, điền trung vị kèm cột đánh dấu thiếu rồi chuẩn hóa; mười cột số còn lại điền trung vị kèm cột đánh dấu thiếu rồi chuẩn hóa; \texttt{Type} và \texttt{Regionname} mã hóa one-hot; \texttt{Suburb} và \texttt{CouncilArea}, có nhiều giá trị, dùng \texttt{TargetEncoder}.
+
+\section{Huấn luyện và so sánh mô hình}\label{sec:code-sosanh}
+Mọi mô hình được bọc trong cùng một \texttt{Pipeline} gồm tiền xử lý và mô hình, nên so sánh công bằng. Mô hình học trên $\log(\text{giá})$ (cột \texttt{y}); khi đo sai số, kết quả được đổi về AUD bằng \texttt{np.exp} trước khi tính MAE, MAPE, RMSE và R\textsuperscript{2}. Notebook này chỉ nạp tập train và validation; tập test không được đọc ở bước này.
+
+\begin{lstlisting}
+def make(model):
+    return Pipeline([("pre", F.build_preprocessor()), ("model", model)])
+
+def fit_eval(model):
+    p = make(model).fit(tr[F.FEATURES], tr["y"])
+    pred = np.exp(p.predict(va[F.FEATURES]))
+    return p, pred, metrics(va["Price"].values, pred)
+\end{lstlisting}
+
+Bốn mô hình được thử với cấu hình mặc định như sau; kết quả ở Bảng~\ref{tab:valket}.
+
+\begin{lstlisting}
+DummyRegressor(strategy="median")
+Ridge(alpha=1.0)
+HistGradientBoostingRegressor(random_state=0)
+RandomForestRegressor(n_estimators=200, min_samples_leaf=2, n_jobs=-1, random_state=0)
+\end{lstlisting}
+
+\section{Tinh chỉnh và huấn luyện lại tại máy}\label{sec:code-tinhchinh}
+Việc tinh chỉnh chỉ dùng validation (mục~\ref{sec:thunghiem}): \texttt{ParameterSampler} lấy ngẫu nhiên 20 cấu hình cho \texttt{HistGB}, mỗi cấu hình được huấn luyện trên train rồi đo trên validation, và cấu hình có MAE thấp nhất được chọn.
+
+\begin{lstlisting}
+grid = {"learning_rate": [0.03, 0.05, 0.1], "max_leaf_nodes": [15, 31, 63],
+        "max_depth": [None, 6, 10], "min_samples_leaf": [10, 20, 50],
+        "l2_regularization": [0, 1, 10], "max_iter": [300, 600]}
+for prm in ParameterSampler(grid, n_iter=20, random_state=0):
+    _, _, m = fit_eval(HistGradientBoostingRegressor(random_state=0, **prm))
+    log.append({**prm, **m})
+best = min(log, key=lambda r: r["MAE"])
+\end{lstlisting}
+
+Tệp \texttt{.joblib} phụ thuộc phiên bản scikit-learn nên không nằm trong Git. Hàm \texttt{train\_and\_}\allowbreak\texttt{save()} trong \texttt{train\_model.py} đọc tham số tốt nhất từ \texttt{models/}\allowbreak\texttt{best\_params.json}, huấn luyện lại chỉ trên tập train và lưu mô hình; có thể chạy trực tiếp bằng \texttt{python}~\texttt{train\_}\allowbreak\texttt{model.py}, và ứng dụng cũng tự gọi hàm này ở lần chạy đầu nếu chưa có hoặc không đọc được tệp mô hình.
+
+\begin{lstlisting}
+def train_and_save():
+    tr = pd.read_csv(BASE / "data" / "train.csv", parse_dates=["Date"])
+    prm = json.loads((BASE / "models" / "best_params.json").read_text(encoding="utf-8"))
+    pipe = Pipeline([("pre", F.build_preprocessor()), ("model", HistGradientBoostingRegressor(**prm))])
+    pipe.fit(tr[F.FEATURES], tr["y"])
+    joblib.dump(pipe, BASE / "models" / "best_pipeline.joblib")
+    return pipe
+\end{lstlisting}
+
+Như đã nêu ở mục~\ref{sec:thunghiem}, mô hình huấn luyện lại không được chấm lại trên tập test, để giữ nguyên tắc chỉ dùng test một lần.
+
+\section{Streamlit dùng mô hình thế nào}\label{sec:code-streamlit}
+Một lượt dự đoán trong tab \emph{Dự đoán} (mục~\ref{sec:giaodien-dudoan}) đi qua bốn bước.
+
+\begin{enumerate}
+\item \textbf{Nạp một lần.} Hàm \texttt{load()} trong \texttt{app.py} được gắn \texttt{@st.cache\_resource}, nên mô hình chỉ nạp một lần cho mọi lượt tương tác. Hàm gọi \texttt{predictor.load\_model()}, trả về mô hình đã lưu hoặc huấn luyện lại nếu không đọc được tệp.
+\item \textbf{Dựng đầu vào.} \texttt{predictor.build\_row()} tạo một dòng dữ liệu đúng thứ tự \texttt{F.FEATURES}; giá trị người dùng chưa biết được truyền là \texttt{None} và đổi thành thiếu, để pipeline điền trung vị và đặt cờ thiếu như khi huấn luyện.
+\item \textbf{Dự đoán.} \texttt{predictor.predict()} đổi $\log(\text{giá})$ về AUD bằng \texttt{np.exp}; khoảng 80\% lấy từ phân vị 10\% và 90\% của tỷ lệ log(giá thật/giá dự đoán) trên validation, lưu trong \texttt{models/app\_metadata.json}.
+\item \textbf{Hiển thị.} Giao diện dùng \texttt{st.metric} cho giá dự đoán và hiển thị khoảng 80\%; nút lưu gọi \texttt{db.add\_prediction} và cần đăng nhập.
+\end{enumerate}
+
+\begin{lstlisting}
+@st.cache_resource
+def load():
+    test_file = BASE / "test_results.json"
+    test = json.loads(test_file.read_text(encoding="utf-8")) if test_file.exists() else None
+    return predictor.load_model(), predictor.load_meta(), test
+
+pipe, meta, test = load()
+
+row = predictor.build_row(meta, suburb=suburb, ptype=ptype, rooms=rooms, bathroom=bath, car=car,
+                          landsize=land if k_land else None, building_area=bld if k_bld else None,
+                          year_built=yr if k_yr else None, sale_month=month, sale_year=year, distance=dist)
+pred, lo, hi = predictor.predict(pipe, meta, row)
+\end{lstlisting}
+
+Phần dự đoán nằm trong \texttt{predictor.py}; kết quả \texttt{pred}, \texttt{lo}, \texttt{hi} sau đó được hiển thị bằng \texttt{st.metric} và các dòng văn bản trong tab \emph{Dự đoán}:
+
+\begin{lstlisting}
+def predict(pipe, meta: dict, row: pd.DataFrame) -> tuple:
+    pred = float(np.exp(pipe.predict(row))[0])
+    q = meta["log_ratio_q"]
+    return pred, pred * float(np.exp(q["p10"])), pred * float(np.exp(q["p90"]))
+\end{lstlisting}
