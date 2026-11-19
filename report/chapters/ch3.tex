@@ -150,7 +150,7 @@ ColumnTransformer([
 
 Sau tiền xử lý, ma trận đặc trưng có 30 cột và không còn ô thiếu nào ở tập train và validation.
 
-\section{Dùng chung tiền xử lý giữa các bước xử lý}\label{sec:dungchung}
+\section{Một nguồn tiền xử lý dùng chung}\label{sec:dungchung}
 Lỗi thường gặp nhất của bài toán học máy là tiền xử lý ở mỗi nơi một khác. Dự án tránh lỗi này bằng cách đặt toàn bộ bước làm sạch, tạo biến và tiền xử lý vào một nơi duy nhất, \texttt{ml\_pipeline/features.py}, gồm ba thành phần: \texttt{clean()}, \texttt{engineer()} và \texttt{build\_preprocessor()}. Mọi nơi cần các bước này đều gọi lại chính các hàm đó (Hình~\ref{fig:dungchung}).
 
 \begin{figure}[H]
