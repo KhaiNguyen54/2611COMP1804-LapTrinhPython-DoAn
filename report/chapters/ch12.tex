@@ -42,7 +42,7 @@ Giá danh nghĩa và không có biến vĩ mô (lãi suất, thu nhập, nguồn
 Dữ liệu thiếu nhiều: \texttt{BuildingArea} 47.6\% (sau làm sạch), \texttt{YearBuilt} 39.6\% (căn hộ gần như không có \texttt{Landsize}). & Thu thập thêm từ nguồn khác; điền thiếu theo suburb và loại nhà thay vì một trung vị chung (đã thêm cờ ``thiếu''). \\
 Vùng và suburb thưa dữ liệu (ba vùng dưới 54 giao dịch; 59 suburb dưới 5 dòng). & Gộp nhóm nhỏ hoặc dùng mô hình phân cấp; target encoding hiện đã làm mịn một phần. \\
 Vị trí chỉ có khoảng cách đến trung tâm và tọa độ, chưa có tiện ích (ga, trường học, công viên). & Thêm đặc trưng từ dữ liệu mở về giao thông và tiện ích. \\
-Nguồn gốc dữ liệu chưa được xác minh đầy đủ: ngày tải tệp chưa được ghi (Chương~\ref{ch:nguon}); đơn vị m\textsuperscript{2} của diện tích được suy ra chứ không có mô tả chính thức. & Điền ngày tải trước khi nộp; liên hệ tác giả bộ dữ liệu để xác nhận đơn vị và cách thu thập. \\
+Nguồn gốc dữ liệu chưa được xác minh đầy đủ: ngày tải tệp chưa được ghi (Chương~\ref{ch:nguon}); đơn vị m\textsuperscript{2} của diện tích được suy ra chứ không có mô tả chính thức. & Ghi ngày tải tệp; liên hệ tác giả bộ dữ liệu để xác nhận đơn vị đo của các cột diện tích. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -54,7 +54,7 @@ Ngoài ra, hàm thống kê theo khoảng cách (\texttt{stats\_by\_distance}) d
   \item \textbf{Chỉ có giá trị cho giai đoạn đã học.} Mô hình học từ giao dịch 2016--2017 theo giá danh nghĩa; không có cơ chế cập nhật theo thị trường sau đó. Ứng dụng cảnh báo khi năm bán lớn hơn 2018, nhưng không thể sửa sai lệch đó.
   \item \textbf{Sai số test cao hơn validation} (MAE 182,198 so với 138,431). Báo cáo nêu nguyên nhân khả dĩ là mặt bằng giá của giai đoạn test cao hơn và mô hình chỉ thấy dữ liệu đến 06/2017, nhưng không có bằng chứng để tách riêng nguyên nhân.
   \item \textbf{Phân khúc yếu.} Nhà dưới 600,000 AUD (MAPE test 22.5\%), vùng Eastern Victoria (31 dòng validation, MAPE 24\%, thiên lệch dự đoán cao hơn thực tế), và các ngoại lai cực đoan như giao dịch 9,000,000 AUD ở Mulgrave bị dự đoán khoảng 970,000 AUD. 5\% dòng sai nhất chiếm 27.5\% tổng sai số tuyệt đối.
-  \item \textbf{Khoảng 80\% chưa được kiểm độ phủ trên test.} Khoảng lấy từ validation, nên thực tế có thể hẹp hơn mức tuyên bố.
+  \item \textbf{Khoảng 80\% chưa được kiểm độ phủ trên test.} Khoảng lấy từ validation nên độ phủ thực tế trên dữ liệu mới có thể thấp hơn 80\%.
   \item \textbf{Mô hình huấn luyện lại tại máy chưa được chấm lại trên test.} Con số MAE test ở báo cáo và ở tab Về mô hình là của mô hình gốc; mô hình huấn luyện lại (ví dụ trong Docker) có MAE validation 138,759, gần với 138,431 của mô hình gốc, nhưng chưa được chấm test.
   \item \textbf{Không xét tương quan không gian chi tiết và không có đặc trưng ảnh, văn bản.} Hai căn cạnh nhau cùng suburb nhưng khác hướng, tầng, tình trạng nhà vẫn được xem như nhau.
 \end{itemize}
@@ -63,8 +63,8 @@ Ngoài ra, hàm thống kê theo khoảng cách (\texttt{stats\_by\_distance}) d
 \begin{itemize}[nosep]
   \item \textbf{Bảo mật chỉ ở mức đồ án.} Chưa có HTTPS (cần reverse proxy), chưa giới hạn tần suất theo địa chỉ IP, chưa có xác thực hai bước, chưa qua kiểm thử xâm nhập độc lập. Phiên đăng nhập chỉ trong trình duyệt nên tải lại trang là phải đăng nhập lại.
   \item \textbf{Dữ liệu trực tuyến mới được thử với máy chủ giả.} Tính năng nạp từ URL và CKAN chưa được thử trên cổng \texttt{data.gov.au} thật trong quá trình phát triển (Mục~\ref{sec:ssrf}). Chưa làm web scraping.
-  \item \textbf{Kiểm thử giao diện chưa thay được người dùng thật.} \texttt{test\_app.py} dùng bộ kiểm thử của Streamlit; đồ án chưa có thử nghiệm với người dùng bên ngoài, nên các lựa chọn về bố cục và câu chữ chưa được kiểm chứng ngoài ý kiến tác giả.
-  \item \textbf{Quy mô.} Streamlit một tiến trình và một CSDL đơn lẻ phù hợp để trình diễn và nhóm nhỏ, chưa tối ưu cho nhiều người dùng đồng thời.
+  \item \textbf{Kiểm thử giao diện chưa thay được người dùng thật.} \texttt{test\_app.py} dùng bộ kiểm thử của Streamlit; đồ án chưa có thử nghiệm với người dùng bên ngoài, nên các lựa chọn về bố cục và câu chữ chưa được kiểm chứng ngoài đánh giá của người thực hiện.
+  \item \textbf{Quy mô.} Streamlit một tiến trình và một CSDL đơn lẻ phù hợp để trình diễn và cho một nhóm người dùng nhỏ, chưa tối ưu cho nhiều người dùng đồng thời.
   \item \textbf{Chưa có ảnh chụp màn hình thật} trong bản báo cáo này; các khung giữ chỗ ghi rõ tên tệp cần chèn.
 \end{itemize}
 

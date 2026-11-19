@@ -90,7 +90,7 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 \bottomrule
 \endlastfoot
 \multicolumn{4}{@{}l}{\textbf{Mục 1. Dữ liệu}} \\
-1.1 & Mục ``Nguồn dữ liệu'': tên, nơi lấy, giấy phép, ngày tải, cách thu thập, số bản ghi và thuộc tính, ý nghĩa cột chính & Mục~\ref{sec:nguon}, \ref{sec:quymo}, \ref{sec:tudien} & Đủ tên, nơi lấy, quy mô, ý nghĩa cột. \textcolor{red}{Còn thiếu: giấy phép, ngày tải, cách thu thập gốc} (chỗ \textbf{[Cần điền]} ở Chương~\ref{ch:nguon}) \\
+1.1 & Mục ``Nguồn dữ liệu'': tên, nơi lấy, giấy phép, ngày tải, cách thu thập, số bản ghi và thuộc tính, ý nghĩa cột chính & Mục~\ref{sec:nguon}, \ref{sec:quymo}, \ref{sec:tudien} & Đủ tên, nơi lấy, quy mô, ý nghĩa cột. Đã nêu giấy phép CC BY-NC-SA 4.0 và cách thu thập gốc. \textcolor{red}{Còn thiếu: ngày tải} (chỗ \textbf{[Cần điền]} ở Chương~\ref{ch:nguon}) \\
 1.2 & Dữ liệu thô giữ nguyên trong \texttt{data/}, mọi biến đổi qua mã & Mục~\ref{sec:nguyenven} & Đạt \\
 1.3 & Tối thiểu khoảng 500 bản ghi và 5 thuộc tính & Mục~\ref{sec:quymo} & Đạt (13,580 bản ghi, 21 thuộc tính) \\
 \midrule
@@ -158,7 +158,7 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 9.6 & Mức độ hoàn thiện của ứng dụng & Chương~\ref{ch:trienkhai}, \ref{ch:ketluan2} & Đạt; hạn chế nêu ở Mục~\ref{sec:hanche} \\
 \midrule
 \multicolumn{4}{@{}l}{\textbf{Mục 10. Git, kiểm thử, báo cáo}} \\
-10.1 & Commit một dòng; kiểm thử và tóm tắt trước khi gộp \texttt{main}; đổi hành vi thì cập nhật mã, kiểm thử, tài liệu và báo cáo & Lịch sử Git của kho & Là quy ước làm việc, kiểm tra bằng lịch sử Git chứ không bằng nội dung báo cáo. Phần làm việc nhóm không áp dụng vì đồ án một người \\
+10.1 & Commit một dòng; kiểm thử và tóm tắt trước khi gộp \texttt{main}; đổi hành vi thì cập nhật mã, kiểm thử, tài liệu và báo cáo & Lịch sử Git của kho & Là quy ước làm việc, kiểm tra bằng lịch sử Git chứ không bằng nội dung báo cáo. Phần phối hợp giữa nhiều thành viên không áp dụng vì đồ án do một sinh viên thực hiện (nhóm \Nhom) \\
 10.2 & Không dùng ảnh chụp màn hình giả; chưa có thì để khung giữ chỗ & Chương~\ref{ch:giaodien} & Đạt: mọi hình ứng dụng đang là khung giữ chỗ \\
 \end{longtable}
 
@@ -182,7 +182,7 @@ pip install notebook
 cd ml_pipeline
 jupyter notebook Housing_Price_Analysis.ipynb
 \end{lstlisting}
-Các bước của pipeline học máy (\texttt{01\_eda.py} đến \texttt{05\_final\_test.py}, \texttt{03\_model.py}) là notebook marimo, nhật ký kết quả ở \texttt{ml\_pipeline/PIPELINE.md}.
+Bốn bước đầu của pipeline học máy (\texttt{01\_eda.py} đến \texttt{04\_error\_analysis.py}) là notebook marimo; \texttt{05\_final\_test.py} là tập lệnh chỉ chạy một lần. Nhật ký kết quả ở \texttt{ml\_pipeline/PIPELINE.md}.
 
 \section*{C.3. Huấn luyện lại mô hình}
 \begin{lstlisting}[language=bash]

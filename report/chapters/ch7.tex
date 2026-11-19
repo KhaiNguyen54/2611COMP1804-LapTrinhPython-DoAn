@@ -56,7 +56,7 @@ Pipeline có 16 bước (Bảng~\ref{tab:16buoc}). Các bước quyết định 
 \end{tabular}
 \end{table}
 
-\paragraph{Mã thực hiện từng bước} (thư mục \texttt{ml\_pipeline/}): \texttt{01\_eda.py} (bước 1--2, ghi \texttt{data\_profile.json}); \texttt{02\_prep.py} (bước 4--8, ghi \texttt{data/train.csv}, \texttt{val.csv}, \texttt{test.csv}); \texttt{03\_model.py} (bước 9--12, ghi \texttt{val\_results.json}); \texttt{04\_error\_analysis.py} (bước 13, ghi \texttt{error\_analysis.json}); \texttt{05\_final\_test.py} (bước 14, ghi \texttt{test\_results.json}). Hợp đồng dự đoán (bước 3) và nhật ký các bước nằm trong \texttt{PIPELINE.md}. \texttt{build\_app\_assets.py} tạo bảng tra suburb (từ train) và dải sai số (từ validation) cho giao diện, không dùng test. Bốn bước đầu là notebook marimo.
+\paragraph{Mã thực hiện từng bước} (thư mục \texttt{ml\_pipeline/}): \texttt{01\_eda.py} (bước 1--2, ghi \texttt{data\_profile.json}); \texttt{02\_prep.py} (bước 4--8, ghi \texttt{data/train.csv}, \texttt{val.csv}, \texttt{test.csv}); \texttt{03\_model.py} (bước 9--12, ghi \texttt{val\_results.json}); \texttt{04\_error\_analysis.py} (bước 13, ghi \texttt{error\_analysis.json}); \texttt{05\_final\_test.py} (bước 14, ghi \texttt{test\_results.json}). Hợp đồng dự đoán (bước 3) và nhật ký các bước nằm trong \texttt{PIPELINE.md}. \texttt{build\_app\_assets.py} tạo bảng tra suburb (từ train) và dải sai số (từ validation) cho giao diện, không dùng test. Bốn tệp đầu (\texttt{01\_eda.py} đến \texttt{04\_error\_analysis.py}) là notebook marimo; \texttt{05\_final\_test.py} là tập lệnh chỉ chạy một lần.
 
 \begin{figure}[H]
 \centering
@@ -84,7 +84,7 @@ Test & 1,754 & 12.9\% & 12/08--23/09/2017 & 1,001,000 \\
 Mọi bước ``học từ dữ liệu'' (điền thiếu bằng trung vị, chuẩn hóa, mã hóa one-hot, target-encoding) nằm trong một \texttt{Pipeline} chỉ được \texttt{fit} trên train. Mã hóa \texttt{Suburb} và \texttt{CouncilArea} bằng target-encoding thay vì one-hot vì hai cột này có nhiều giá trị (314 suburb, trong đó 59 suburb dưới 5 giao dịch); one-hot sẽ làm số cột phình lên và quá thưa.
 
 \section{Baseline, các mô hình thử nghiệm và tinh chỉnh}\label{sec:thunghiem}
-Trên tập validation, mọi mô hình đều thắng baseline \texttt{Dummy}. Bảng~\ref{tab:valket} và Hình~\ref{fig:somohinh} cho thấy \texttt{HistGradientBoosting} sau khi tinh chỉnh có MAE thấp nhất (138,431 AUD), thấp hơn 63\% so với \texttt{Dummy} (371,982) và 27\% so với \texttt{Ridge} (189,514). Mô hình tinh chỉnh cho \texttt{HistGB} chỉ giảm thêm 3.5\% MAE so với mặc định (143,426), cho thấy phần lớn cải thiện đến từ việc chọn đúng loại mô hình và cách tiền xử lý chứ không phải từ siêu tham số.
+Trên tập validation, mọi mô hình đều thắng baseline \texttt{Dummy}. Bảng~\ref{tab:valket} và Hình~\ref{fig:somohinh} cho thấy \texttt{HistGradientBoosting} sau khi tinh chỉnh có MAE thấp nhất (138,431 AUD), thấp hơn 63\% so với \texttt{Dummy} (371,982) và 27\% so với \texttt{Ridge} (189,514). Việc tinh chỉnh \texttt{HistGB} chỉ giảm thêm 3.5\% MAE so với mặc định (143,426), cho thấy phần lớn cải thiện đến từ việc chọn đúng loại mô hình và cách tiền xử lý chứ không phải từ siêu tham số.
 
 \begin{table}[H]
 \centering
