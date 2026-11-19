@@ -9,18 +9,18 @@
 \toprule
 Mục & Thông tin \\
 \midrule
-Tên bộ dữ liệu & \emph{Melbourne Housing Dataset} \\
+Tên bộ dữ liệu & \emph{Melbourne Housing Dataset}, bản chụp (snapshot) từ bộ \emph{Melbourne Housing} của Tony Pino \\
 Nơi lấy & Kaggle, tài khoản đăng tải \texttt{ronikmalhotra}: \url{https://www.kaggle.com/datasets/ronikmalhotra/melbourne-housing-dataset} \\
 Tệp sử dụng & \texttt{melb\_data.csv}, lưu trong \texttt{data/} \\
-Giấy phép & \dien{giấy phép ghi ở mục License trên trang Kaggle} \\
+Giấy phép & CC BY-NC-SA 4.0 (Ghi công -- Phi thương mại -- Chia sẻ tương tự). Khi sử dụng, chia sẻ hoặc biến đổi dữ liệu phải ghi công tác giả, không dùng cho mục đích thương mại và phát hành sản phẩm phái sinh theo cùng giấy phép \\
 Ngày tải & \dien{ngày tải tệp về} \\
-Cách thu thập dữ liệu gốc & \dien{phương pháp thu thập do tác giả bộ dữ liệu mô tả trên trang Kaggle} \\
-Cách lấy dữ liệu trong dự án & Tải thủ công một tệp CSV từ Kaggle rồi đặt vào \texttt{data/}; không dùng API hay web scraping để lấy bộ dữ liệu này. \\
+Cách thu thập dữ liệu gốc & Tác giả gốc cào dữ liệu web (web scraping) từ các tin đăng bán nhà công khai trên \url{https://www.domain.com.au}; bộ dữ liệu là bản chụp tại một thời điểm \\
+Cách lấy dữ liệu trong dự án & Tải thủ công một tệp CSV từ Kaggle rồi đặt vào \texttt{data/}. Đồ án không tự thu thập dữ liệu từ trang web gốc và không dùng API hay web scraping để lấy bộ dữ liệu này. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Mỗi dòng của tệp là một giao dịch bán nhà ở Melbourne (Úc), gồm vị trí, các thuộc tính của căn nhà, giá bán và ngày bán. Giá tính bằng đô la Úc (AUD).
+Vì giấy phép là phi thương mại, dữ liệu chỉ được dùng cho mục đích học tập trong đồ án này; báo cáo ghi công nguồn ở Tài liệu tham khảo~[1], [10]. Mỗi dòng của tệp là một giao dịch bán nhà ở Melbourne (Úc), gồm vị trí, các thuộc tính của căn nhà, giá bán và ngày bán. Giá tính bằng đô la Úc (AUD).
 
 Mọi số liệu trong báo cáo này chỉ tính trên tệp \texttt{melb\_data.csv}.
 
