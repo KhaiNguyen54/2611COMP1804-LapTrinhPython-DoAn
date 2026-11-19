@@ -55,16 +55,14 @@ python build_app_assets.py  # bảng tra suburb + dải sai số cho app
 Notebook nộp bài: `ml_pipeline/Housing_Price_Analysis.ipynb`. Nhật ký các bước và quyết định: `ml_pipeline/PIPELINE.md`.
 
 ## Báo cáo (LaTeX)
-Có hai bản báo cáo. Bản rút gọn tập trung vào phân tích dữ liệu nằm ở `report/`; bản đầy đủ cho toàn dự án (mô hình, CSDL, giao diện, tính năng mở rộng, kiểm thử, triển khai) nằm ở `report/day-du/` (biên dịch: `cd report/day-du && xelatex main.tex`, hai lần; dùng chung hình và chương dữ liệu với bản rút gọn, nên chạy `python make_figures.py` trong `report/` trước). Phần dưới mô tả bản rút gọn.
-
-Báo cáo viết bằng LaTeX trong `report/` (mỗi chương một tệp ở `report/chapters/`, thông tin bìa sửa ở đầu `report/main.tex`). Các hình sinh từ dữ liệu thật bằng chính các hàm của `ml_pipeline/analysis.py`.
+Báo cáo đồ án (một bản chính thức, đầy đủ: dữ liệu, mô hình, mã nguồn, CSDL, giao diện, tính năng mở rộng, kiểm thử, triển khai) viết bằng LaTeX trong `report/`: mỗi chương một tệp ở `report/chapters/`, thông tin bìa (trường, khoa, họ tên, MSSV, nhóm, mã học phần, giảng viên) sửa ở đầu `report/main.tex`, logo ở `report/figures/logo-cntt.png`. Các hình phân tích sinh từ dữ liệu thật bằng chính các hàm của `ml_pipeline/analysis.py`.
 ```
 cd report
 python make_figures.py
 xelatex main.tex
 xelatex main.tex
 ```
-Cần `xelatex` (hoặc chọn trình biên dịch XeLaTeX trên Overleaf); biên dịch ít nhất hai lần để mục lục và danh mục hình/bảng đúng. Chữ đỏ trong PDF là chỗ cần điền tay (giấy phép, ngày tải, thông tin bìa). Ảnh chụp màn hình thật đặt vào `report/screenshots/` (tên tệp ghi trong khung giữ chỗ); tệp PDF không đưa lên repo.
+Cần `xelatex` (hoặc chọn trình biên dịch XeLaTeX trên Overleaf); biên dịch ít nhất hai lần để mục lục và danh mục hình/bảng đúng. Chữ đỏ trong PDF là chỗ cần điền tay (giấy phép, ngày tải, ngày truy cập tài liệu). Ảnh chụp màn hình thật đặt vào `report/screenshots/` (tên tệp ghi trong khung giữ chỗ); tệp PDF không đưa lên repo.
 
 ## Lưu ý về phiên bản thư viện
 Repo không kèm file mô hình đã huấn luyện (`best_pipeline.joblib`) vì file này chỉ đọc được bằng đúng phiên bản scikit-learn đã tạo ra nó. Có thể huấn luyện trước bằng `python train_model.py`.

@@ -1,6 +1,7 @@
+% Báo cáo đồ án (bản chính thức duy nhất).
 % Biên dịch bằng XeLaTeX (ít nhất hai lượt để mục lục, danh mục hình/bảng và tham chiếu chéo khớp):
-%   xelatex main.tex && xelatex main.tex
-% Hình trong figures/ sinh bằng:  python make_figures.py
+%   cd report && xelatex main.tex && xelatex main.tex
+% Hình phân tích sinh bằng: python make_figures.py; hình mô hình ở ../ml_pipeline/figures/; sơ đồ ở figures/ (xem figures/ve-so-do.sh).
 \documentclass[12pt,a4paper]{report}
 
 \usepackage{fontspec}
@@ -20,7 +21,7 @@
 \usepackage{listings}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric}
-\usepackage[unicode,hidelinks,pdftitle={Báo cáo phân tích dữ liệu giá nhà Melbourne}]{hyperref}
+\usepackage[unicode,hidelinks,pdftitle={Báo cáo đồ án: Ứng dụng dự đoán giá nhà bằng Machine Learning}]{hyperref}
 \usepackage{xurl}
 
 \linespread{1.2}
@@ -34,7 +35,7 @@
 \renewcommand{\arraystretch}{1.15}
 % Cột văn bản trong bảng: canh trái, không dãn chữ.
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
-\graphicspath{{figures/}}
+\graphicspath{{figures/}{../ml_pipeline/figures/}}
 
 % ---------- tên danh mục bằng tiếng Việt ----------
 \gappto\captionsvietnamese{%
@@ -118,6 +119,8 @@
 \danhmuc{lof}{\listfigurename}{\addcontentsline{toc}{chapter}{\listfigurename}}
 \danhmuc{lot}{\listtablename}{\addcontentsline{toc}{chapter}{\listtablename}}
 
+\input{chapters/vietat}
+
 \clearpage
 \pagenumbering{arabic}
 \setcounter{page}{1}
@@ -127,6 +130,14 @@
 \input{chapters/ch4}
 \input{chapters/ch5}
 \input{chapters/ch6}
+\input{chapters/ch7}
+\input{chapters/ch7b}
+\input{chapters/ch8}
+\input{chapters/ch9}
+\input{chapters/ch10}
+\input{chapters/ch11}
+\input{chapters/ch12}
+\input{chapters/tailieu}
 
 \appendix
 \addtocontents{toc}{\protect\renewcommand{\protect\cftchappresnum}{Phụ lục }}

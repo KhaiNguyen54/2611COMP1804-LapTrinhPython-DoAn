@@ -1,23 +1,21 @@
-\chapter{Giới thiệu}
+\chapter{Giới thiệu}\label{ch:gioithieu}
 
-\section{Bối cảnh và mục tiêu phân tích}
-Đề tài 8 của môn Lập trình Python là \emph{Ứng dụng dự đoán giá bằng Machine Learning}: xây dựng một ứng dụng nhận các thuộc tính của một bất động sản và trả về mức giá dự đoán. Dự án này chọn bài toán dự đoán giá nhà ở Melbourne (Úc) trên một bộ dữ liệu giao dịch thật gồm 13,580 căn nhà đã bán trong giai đoạn từ 28/01/2016 đến 23/09/2017.
+\section{Bối cảnh và mục tiêu của đồ án}
+Đề tài 8 của môn Lập trình Python là \emph{Ứng dụng dự đoán giá bằng Machine Learning}: xây dựng ứng dụng nhận thuộc tính của một bất động sản và trả về mức giá dự đoán. Đồ án chọn bài toán dự đoán giá nhà ở Melbourne (Úc) trên bộ dữ liệu 13,580 giao dịch thật, bán từ 28/01/2016 đến 23/09/2017.
 
-Một mô hình dự đoán chỉ đáng tin khi người xây dựng hiểu rõ dữ liệu đầu vào: dữ liệu đến từ đâu, thiếu và sai ở chỗ nào, yếu tố nào thật sự gắn với giá và dữ liệu có đủ đại diện cho tình huống sử dụng hay không. Báo cáo này trình bày phần việc đó, tức giai đoạn \emph{dữ liệu} của dự án, theo trình tự: nguồn dữ liệu, kiểm tra và làm sạch, phân tích thống kê, trực quan hóa và kết luận. Các kết luận cuối cùng được chuyển thành hàm ý cho bước mô hình hóa.
-
-Các mục tiêu cụ thể của báo cáo:
+Đồ án đi từ dữ liệu đến ứng dụng hoàn chỉnh, gồm các phần sau:
 \begin{enumerate}[nosep]
-  \item Mô tả rõ nguồn gốc, quy mô và ý nghĩa từng cột của dữ liệu (Chương~\ref{ch:nguon}).
-  \item Kiểm tra chất lượng dữ liệu bằng số liệu cụ thể và làm sạch bằng các quy tắc có lý do, có số dòng bị ảnh hưởng (Chương~\ref{ch:lamsach}).
-  \item Thực hiện ít nhất năm phép phân tích thống kê, mỗi phép có mục đích, phương pháp, kết quả và diễn giải (Chương~\ref{ch:phantich}).
-  \item Trình bày ít nhất bốn biểu đồ thuộc ít nhất ba dạng khác nhau, có tiêu đề, nhãn trục và đơn vị (Chương~\ref{ch:trucquan}).
-  \item Rút ra ít nhất ba nhận xét có ý nghĩa, mỗi nhận xét dẫn số liệu cụ thể, cùng các hàm ý cho mô hình hóa (Chương~\ref{ch:ketluan}).
+  \item \textbf{Dữ liệu và phân tích}: mô tả nguồn dữ liệu, kiểm tra và làm sạch, phân tích thống kê, trực quan hóa (Chương~\ref{ch:nguon} đến~\ref{ch:ketluan}).
+  \item \textbf{Mô hình Machine Learning}: chia dữ liệu theo thời gian, baseline, tinh chỉnh bằng validation, chấm tập test một lần, phân tích lỗi (Chương~\ref{ch:mohinh}).
+  \item \textbf{Hệ thống}: cơ sở dữ liệu MySQL, tài khoản và phân quyền (Chương~\ref{ch:hethong}), giao diện Streamlit (Chương~\ref{ch:giaodien}).
+  \item \textbf{Tính năng mở rộng}: nạp dữ liệu từ Internet và huấn luyện trên dữ liệu giá bất kỳ (Chương~\ref{ch:morong}).
+  \item \textbf{Kiểm thử và triển khai}: bộ kiểm thử tự động, đóng gói Docker, quy trình kiểm thử trên GitHub Actions (Chương~\ref{ch:trienkhai}).
 \end{enumerate}
 
-\section{Phạm vi và câu hỏi phân tích đặt ra}
-\paragraph{Phạm vi.} Báo cáo chỉ xử lý một tệp dữ liệu duy nhất, \texttt{data/melb\_data.csv}, và chỉ dùng thông tin có trong tệp đó. Phần phân tích mô tả dữ liệu; báo cáo không đưa ra kết luận về thị trường bất động sản ngoài giai đoạn và khu vực mà dữ liệu bao phủ. Việc huấn luyện, đánh giá mô hình và xây dựng ứng dụng nằm ngoài phạm vi báo cáo này; các phần đó được ghi trong thư mục \texttt{docs/} và tệp \texttt{ml\_pipeline/PIPELINE.md}.
+\section{Phạm vi, câu hỏi phân tích và đối tượng sử dụng}
+\paragraph{Phạm vi.} Mô hình chỉ học từ tệp \texttt{data/melb\_data.csv}, nên chỉ có giá trị trong giai đoạn và khu vực tệp này bao phủ (Melbourne, 2016--2017, giá danh nghĩa tính bằng AUD). Kết quả là giá tham khảo, không thay thế thẩm định giá. Đồ án do một sinh viên thực hiện.
 
-\paragraph{Câu hỏi phân tích.} Toàn bộ báo cáo xoay quanh sáu câu hỏi sau:
+\paragraph{Câu hỏi phân tích.} Phần phân tích dữ liệu (Chương~\ref{ch:nguon} đến~\ref{ch:ketluan}) xoay quanh sáu câu hỏi:
 \begin{description}[leftmargin=2.2em,style=sameline,nosep]
   \item[Q1] Giá nhà phân phối như thế nào, có lệch hay có ngoại lai đáng kể không? (mục~\ref{sec:p1})
   \item[Q2] Giá khác nhau ra sao giữa các loại nhà, các vùng và các suburb? (mục~\ref{sec:p2}, \ref{sec:p3})
@@ -27,25 +25,33 @@ Các mục tiêu cụ thể của báo cáo:
   \item[Q6] Dữ liệu có những hạn chế nào, và điều đó đòi hỏi gì ở bước mô hình hóa? (mục~\ref{sec:hamy}, \ref{sec:hanche})
 \end{description}
 
-\section{Công cụ và thư viện}
-Toàn bộ xử lý dữ liệu và vẽ biểu đồ viết bằng Python. Bảng~\ref{tab:thuvien} liệt kê các thư viện chính và vai trò của chúng.
+\paragraph{Đối tượng sử dụng ứng dụng.} Ứng dụng có ba mức quyền (mục~\ref{sec:phanquyen}): \emph{khách} (xem, dự đoán, phân tích, huấn luyện thử trên dữ liệu của mình), \emph{người dùng} đã đăng nhập (thêm nhà, sửa và xóa nhà do mình thêm, lưu lịch sử dự đoán, lấy dữ liệu từ Internet) và \emph{quản trị viên} (quản lý mọi nhà và tài khoản).
+
+\section{Công nghệ và thư viện}
+Toàn bộ mã nguồn viết bằng Python 3.12. Bảng~\ref{tab:thuvien} liệt kê các công nghệ chính và vai trò của chúng.
 
 \begin{table}[H]
 \centering
-\caption{Các thư viện chính và vai trò trong dự án}\label{tab:thuvien}
+\caption{Các công nghệ chính và vai trò trong dự án}\label{tab:thuvien}
 \small
-\begin{tabular}{@{}l L{6.2cm} L{4.6cm}@{}}
+\begin{tabular}{@{}l L{5.6cm} L{4.6cm}@{}}
 \toprule
-Thư viện & Vai trò & Nơi dùng \\
+Công nghệ & Vai trò & Nơi dùng \\
 \midrule
-NumPy & Tính toán số, biến đổi log của giá, \texttt{log1p} cho diện tích & \texttt{features.py}, \texttt{analysis.py} \\
-Pandas & Đọc CSV, kiểm tra kiểu và dữ liệu thiếu, \texttt{groupby}, \texttt{pivot\_table}, \texttt{cut}, gom theo quý & \texttt{analysis.py}, \texttt{features.py} \\
-scikit-learn & Bộ tiền xử lý dùng chung (\texttt{ColumnTransformer}, \texttt{SimpleImputer}, \texttt{StandardScaler}, \texttt{OneHotEncoder}, \texttt{TargetEncoder}); các mô hình hồi quy ở bước sau & \texttt{features.py}, \texttt{train\_model.py} \\
-Matplotlib, Seaborn & Mọi biểu đồ trong báo cáo và notebook & \texttt{analysis.py}, \texttt{report/make\_figures.py} \\
-Streamlit & Giao diện web hiển thị lại kết quả phân tích (không phải trọng tâm của báo cáo) & \texttt{app.py} \\
-marimo, Jupyter & Notebook tái lập các bước xử lý (marimo) và notebook nộp bài & \texttt{ml\_pipeline/} \\
+NumPy & Log của giá (huấn luyện) và \texttt{exp} khi dự đoán; \texttt{log1p} cho diện tích & \texttt{02\_prep.py}, \texttt{predictor.py}, \texttt{features.py} \\
+Pandas & Đọc CSV, kiểm tra dữ liệu thiếu, \texttt{groupby}, \texttt{cut}, gom theo quý (\texttt{to\_period}); \texttt{pivot\_table} ở Phép 7 & \texttt{analysis.py}, \texttt{features.py}; \texttt{report/tinh\_so\_lieu.py} \\
+scikit-learn & Bộ tiền xử lý (\texttt{ColumnTransformer}, \texttt{SimpleImputer}, \texttt{StandardScaler}, \texttt{OneHotEncoder}, \texttt{TargetEncoder}), các mô hình hồi quy (\texttt{Ridge}, \texttt{RandomForestRegressor}, \texttt{HistGradient\allowbreak BoostingRegressor}) & \texttt{features.py}, \texttt{train\_model.py}, \texttt{automl.py} \\
+Matplotlib, Seaborn & Biểu đồ trong ứng dụng và trong báo cáo & \texttt{analysis.py}, \texttt{report/make\_figures.py} \\
+Streamlit & Giao diện web: form dự đoán, phân tích, quản lý dữ liệu & \texttt{app.py}, \texttt{ui\_*.py} \\
+MySQL 8, PyMySQL & Cơ sở dữ liệu quan hệ và thư viện kết nối & \texttt{db.py}, \texttt{sql/schema.sql} \\
+\texttt{hashlib}, \texttt{hmac} (thư viện chuẩn) & Băm mật khẩu PBKDF2 và so sánh an toàn & \texttt{auth.py} \\
+marimo, Jupyter & Notebook tái lập các bước pipeline (marimo) và notebook nộp bài & \texttt{ml\_pipeline/} \\
+pytest & Kiểm thử tự động, gồm kiểm thử chạy trên MySQL thật & \texttt{ml\_pipeline/tests/} \\
+Docker, Docker Compose & Đóng gói ứng dụng và MySQL chạy cùng nhau & \texttt{Dockerfile}, \texttt{docker-compose.yml} \\
+GitHub Actions & Chạy kiểm thử và thử dựng Docker tự động & \texttt{.github/workflows/\allowbreak ci.yml} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Dự án dùng Matplotlib và Seaborn thay cho Plotly để mọi biểu đồ dùng chung một đoạn mã vẽ (\texttt{analysis.py}), nhờ đó hình trong báo cáo và notebook nhất quán với nhau.
+\section{Cấu trúc báo cáo}
+Báo cáo gồm mười hai chương. Chương~\ref{ch:nguon} đến~\ref{ch:ketluan} trình bày dữ liệu và phân tích; Chương~\ref{ch:mohinh} trình bày mô hình; Chương~\ref{ch:hethong} và~\ref{ch:giaodien} trình bày hệ thống và giao diện; Chương~\ref{ch:morong} trình bày các tính năng mở rộng; Chương~\ref{ch:trienkhai} trình bày kiểm thử và triển khai; Chương~\ref{ch:ketluan2} kết luận. Phụ lục A là bảng quy tắc làm sạch, Phụ lục B đối chiếu tiêu chí nghiệm thu, Phụ lục C hướng dẫn cài đặt và tái lập, Phụ lục D mô tả bảng cơ sở dữ liệu và Phụ lục E liệt kê kiểm thử. Các chỗ chữ đỏ trong báo cáo là thông tin cần điền tay trước khi nộp; ảnh chụp màn hình thật chưa có được thay bằng khung giữ chỗ ghi rõ tên tệp.

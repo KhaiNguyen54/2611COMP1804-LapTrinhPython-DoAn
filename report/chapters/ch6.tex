@@ -1,4 +1,4 @@
-\chapter{Kết luận}\label{ch:ketluan}
+\chapter{Nhận xét và hàm ý cho mô hình hóa}\label{ch:ketluan}
 
 \section{Các nhận xét chính từ dữ liệu}\label{sec:nhanxet}
 Từ chín phép phân tích ở Chương~\ref{ch:phantich}, báo cáo rút ra bảy nhận xét. Mỗi nhận xét dẫn số liệu cụ thể và chỉ ra phép phân tích là nguồn của nó.
@@ -13,7 +13,7 @@ Từ chín phép phân tích ở Chương~\ref{ch:phantich}, báo cáo rút ra b
 \end{enumerate}
 
 \section{Hàm ý cho bước mô hình hóa}\label{sec:hamy}
-Phần này chuyển các nhận xét trên thành quyết định cho mô hình dự đoán giá của dự án (chi tiết huấn luyện nằm ở \texttt{ml\_pipeline/PIPELINE.md}).
+Phần này chuyển các nhận xét trên thành quyết định cho mô hình dự đoán giá của dự án (chi tiết huấn luyện ở Chương~\ref{ch:mohinh}).
 
 \subsection{Mục tiêu và đặc trưng nên dùng}
 Bảng~\ref{tab:dactrung} liệt kê các nhóm đặc trưng giữ lại và bằng chứng từ phân tích.
@@ -54,28 +54,3 @@ Rò rỉ (leakage) là việc mô hình dùng thông tin chỉ có sau khi giao 
   \item \textbf{Ba vùng Victoria ngoài đô thị} (32--53 giao dịch mỗi vùng) và các suburb thưa (59 suburb có dưới 5 dòng): kết quả không ổn định. Suburb chưa từng xuất hiện ở tập train phải được xử lý bằng giá trị mặc định của target encoding.
   \item \textbf{Dịch chuyển theo thời gian}: giá trung vị của ba tập là 910,000 (train), 816,000 (validation) và 1,001,000 (test), tức mô hình huấn luyện trên giai đoạn cũ phải dự đoán ở mặt bằng giá khác. Đây là lý do dùng chia theo thời gian thay vì chia ngẫu nhiên: chia ngẫu nhiên sẽ che giấu rủi ro này và cho kết quả lạc quan.
 \end{itemize}
-
-\section{Hạn chế và hướng cải thiện}\label{sec:hanche}
-Bảng~\ref{tab:hanche} nêu các hạn chế của dữ liệu và cách làm, cùng hướng cải thiện tương ứng.
-
-\begin{table}[H]
-\centering
-\caption{Hạn chế và hướng cải thiện}\label{tab:hanche}
-\small
-\begin{tabular}{@{}L{7.0cm} L{6.7cm}@{}}
-\toprule
-Hạn chế & Hướng cải thiện \\
-\midrule
-Giai đoạn ngắn và có khoảng trống: 19 tháng có giao dịch, quý 1/2016 chỉ có 28 giao dịch, không có giao dịch tháng 3/2016 và tháng 1/2017. Không tách được mùa vụ khỏi xu hướng. & Thu thêm dữ liệu nhiều năm, đủ các tháng; khi đó mới ước lượng được mùa vụ và đánh giá mô hình qua nhiều chu kỳ giá. \\
-Chỉ có các căn đã bán (thiên lệch chọn mẫu): không biết những căn không bán được. & Bổ sung dữ liệu niêm yết nếu có; nêu rõ phạm vi áp dụng của mô hình. \\
-Giá danh nghĩa và không có biến vĩ mô (lãi suất, thu nhập, nguồn cung) nên không giải thích được diễn biến theo thời gian. & Thêm chuỗi vĩ mô theo tháng, hoặc quy đổi giá về một chỉ số giá nhà chung. \\
-Dữ liệu thiếu nhiều: \texttt{BuildingArea} 47.6\%, \texttt{YearBuilt} 39.6\% (căn hộ gần như không có \texttt{Landsize}). & Thu thập thêm từ nguồn khác; điền thiếu theo suburb và loại nhà thay vì một trung vị chung (đã thêm cờ ``thiếu''). \\
-Vùng và suburb thưa dữ liệu (ba vùng dưới 54 giao dịch; 59 suburb dưới 5 dòng). & Gộp nhóm nhỏ hoặc dùng mô hình phân cấp; target encoding hiện đã làm mịn một phần. \\
-Vị trí chỉ có khoảng cách đến trung tâm và tọa độ, chưa có tiện ích (ga, trường học, công viên). & Thêm đặc trưng từ dữ liệu mở về giao thông và tiện ích. \\
-Phân khúc cao cấp ít mẫu, sai số lớn; sai số hiện tại chưa đủ để định giá thay chuyên gia. & Dùng khoảng dự đoán hoặc hồi quy phân vị; đối chiếu với thẩm định thực tế. \\
-Nguồn gốc dữ liệu chưa được xác minh đầy đủ: giấy phép, ngày tải và cách thu thập gốc (Chương~\ref{ch:nguon}); đơn vị m\textsuperscript{2} của diện tích được suy ra chứ không có mô tả chính thức. & Điền thông tin còn trống trước khi nộp; liên hệ tác giả bộ dữ liệu để xác nhận đơn vị và cách thu thập. \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Ngoài ra, hàm thống kê theo khoảng cách (\texttt{stats\_by\_distance}) dùng khoảng mở ở cận dưới nên bỏ qua 6 dòng có khoảng cách bằng 0 (6 trên 13,580 dòng). Sai lệch nhỏ này đã được ghi chú ở Phép 8 và chưa được sửa trong mã.
