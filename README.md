@@ -62,7 +62,7 @@ python make_figures.py
 xelatex main.tex
 xelatex main.tex
 ```
-Cần `xelatex` (hoặc chọn trình biên dịch XeLaTeX trên Overleaf); biên dịch ít nhất hai lần để mục lục và danh mục hình/bảng đúng. Chữ đỏ trong PDF là chỗ cần điền tay (giấy phép, ngày tải, ngày truy cập tài liệu). Ảnh chụp màn hình thật đặt vào `report/screenshots/` (tên tệp ghi trong khung giữ chỗ); tệp PDF không đưa lên repo.
+Cần `xelatex` (hoặc chọn trình biên dịch XeLaTeX trên Overleaf); biên dịch ít nhất hai lần để mục lục và danh mục hình/bảng đúng. Chữ đỏ trong PDF là chỗ cần điền tay (ngày tải dữ liệu, ngày truy cập tài liệu). Ảnh chụp màn hình thật đặt vào `report/screenshots/` (tên tệp ghi trong khung giữ chỗ); tệp PDF không đưa lên repo.
 
 ## Lưu ý về phiên bản thư viện
 Repo không kèm file mô hình đã huấn luyện (`best_pipeline.joblib`) vì file này chỉ đọc được bằng đúng phiên bản scikit-learn đã tạo ra nó. Có thể huấn luyện trước bằng `python train_model.py`.
