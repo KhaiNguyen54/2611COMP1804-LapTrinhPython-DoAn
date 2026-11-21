@@ -1,6 +1,6 @@
 \chapter{Tính năng mở rộng}\label{ch:morong}
 
-Ngoài phần bắt buộc của đề tài (dự đoán giá nhà Melbourne), đồ án làm thêm hai nhóm tính năng nằm ở tab \emph{Dữ liệu của bạn}: lấy dữ liệu từ Internet và huấn luyện, dự đoán trên một tệp dữ liệu giá bất kỳ. Cả hai đều là mục ``khuyến khích'' trong bộ tiêu chí (\texttt{docs/01\_QuyTac\_YeuCau.md}, mục 8) và được làm với cùng kỷ luật như mô hình chính: chia dữ liệu đúng cách, có baseline, chấm test một lần.
+Ngoài phần bắt buộc của đề tài (dự đoán giá nhà Melbourne), đồ án làm thêm hai nhóm tính năng nằm ở tab \emph{Dữ liệu của bạn}: lấy dữ liệu từ Internet và huấn luyện, dự đoán trên một tệp dữ liệu giá bất kỳ. Cả hai đều là mục ``khuyến khích'' trong bộ tiêu chí (\texttt{docs/01\_QuyTac\_YeuCau.md}, mục 8) và được làm theo cùng quy trình như mô hình chính: chia dữ liệu đúng cách, có baseline, chấm test một lần.
 
 \section{Luồng sử dụng}\label{sec:luongmorong}
 Tab \emph{Dữ liệu của bạn} đi theo bốn bước: (1) nạp dữ liệu, bằng cách tải tệp CSV lên, bấm \emph{Dùng dữ liệu mẫu} (3,000 giao dịch Melbourne lấy ngẫu nhiên), hoặc lấy từ Internet; (2) chọn cột giá cần dự đoán, cột ngày (nếu có) và các cột muốn bỏ; (3) huấn luyện, xem sai số, biểu đồ và cảnh báo; (4) dự đoán một dòng hoặc cả tệp CSV rồi tải kết quả. Người dùng đã đăng nhập còn có thể lưu mô hình để nạp lại sau.

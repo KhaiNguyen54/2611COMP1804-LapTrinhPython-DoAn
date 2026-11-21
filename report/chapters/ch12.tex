@@ -1,7 +1,7 @@
 \chapter{Kết luận}\label{ch:ketluan2}
 
 \section{Kết quả đạt được so với mục tiêu}\label{sec:ketqua}
-Đồ án đặt mục tiêu xây dựng một ứng dụng dự đoán giá nhà Melbourne đi từ dữ liệu thật đến sản phẩm chạy được, với kỷ luật học máy đúng đắn và báo cáo trung thực. Bảng~\ref{tab:muctieu} đối chiếu từng mục tiêu với kết quả; đối chiếu chi tiết theo bộ tiêu chí nghiệm thu ở Phụ lục~\ref{pl:tieuchi}.
+Đồ án đặt mục tiêu xây dựng một ứng dụng dự đoán giá nhà Melbourne đi từ dữ liệu thật đến sản phẩm chạy được, với quy trình đánh giá mô hình đúng cách và báo cáo cả những kết quả chưa đẹp. Bảng~\ref{tab:muctieu} đối chiếu từng mục tiêu với kết quả; đối chiếu chi tiết theo bộ tiêu chí nghiệm thu ở Phụ lục~\ref{pl:tieuchi}.
 
 \begin{table}[H]
 \centering
@@ -12,7 +12,7 @@
 Mục tiêu & Kết quả & Xem \\
 \midrule
 Hiểu dữ liệu & 13,580 giao dịch, 21 cột, không trùng; làm sạch có số liệu từng quy tắc; ba phát hiện chính: giá lệch phải; loại nhà và khoảng cách đi cùng mức giá; dao động trung vị thô theo tháng chủ yếu do cơ cấu giao dịch & Ch.~\ref{ch:lamsach}--\ref{ch:ketluan} \\
-Mô hình đúng kỷ luật & Chia theo thời gian, baseline, chọn trên validation, test chấm một lần. \texttt{HistGB} đạt MAE 182,198 AUD, MAPE 15.8\%, R\textsuperscript{2} 0.811 trên test; baseline MAE 466,224, MAPE 37.5\%. Giảm MAE 61\% so với baseline; 42.9\% dự đoán trong $\pm$10\%, 72.3\% trong $\pm$20\% & Ch.~\ref{ch:mohinh} \\
+Mô hình đúng quy trình & Chia theo thời gian, baseline, chọn trên validation, test chấm một lần. \texttt{HistGB} đạt MAE 182,198 AUD, MAPE 15.8\%, R\textsuperscript{2} 0.811 trên test; baseline MAE 466,224, MAPE 37.5\%. Giảm MAE 61\% so với baseline; 42.9\% dự đoán trong $\pm$10\%, 72.3\% trong $\pm$20\% & Ch.~\ref{ch:mohinh} \\
 Ứng dụng & Streamlit với dự đoán kèm khoảng 80\% và cảnh báo, phân tích, quản lý dữ liệu, lịch sử & Ch.~\ref{ch:giaodien} \\
 Cơ sở dữ liệu & MySQL bốn bảng với khóa, CHECK, chỉ mục; thao tác thêm, xem, sửa, xóa, lọc; truy vấn có tham số & Ch.~\ref{ch:hethong} \\
 Tài khoản và phân quyền & Ba mức quyền, PBKDF2 600,000 vòng, khóa tạm, quản trị viên cuối cùng được bảo vệ & Ch.~\ref{ch:hethong} \\
@@ -42,7 +42,7 @@ Giá danh nghĩa và không có biến vĩ mô (lãi suất, thu nhập, nguồn
 Dữ liệu thiếu nhiều: \texttt{BuildingArea} 47.6\% (sau làm sạch), \texttt{YearBuilt} 39.6\% (căn hộ gần như không có \texttt{Landsize}). & Thu thập thêm từ nguồn khác; điền thiếu theo suburb và loại nhà thay vì một trung vị chung (đã thêm cờ ``thiếu''). \\
 Vùng và suburb thưa dữ liệu (ba vùng dưới 54 giao dịch; 59 suburb dưới 5 dòng). & Gộp nhóm nhỏ hoặc dùng mô hình phân cấp; target encoding hiện đã làm mịn một phần. \\
 Vị trí chỉ có khoảng cách đến trung tâm và tọa độ, chưa có tiện ích (ga, trường học, công viên). & Thêm đặc trưng từ dữ liệu mở về giao thông và tiện ích. \\
-Nguồn gốc dữ liệu chỉ dựa vào trang bộ dữ liệu trên Kaggle (Chương~\ref{ch:nguon}) và chưa được đối chiếu với nguồn gốc; đơn vị m\textsuperscript{2} của diện tích được suy ra chứ không có mô tả chính thức. & Liên hệ tác giả bộ dữ liệu để xác nhận đơn vị đo của các cột diện tích. \\
+Nguồn gốc dữ liệu chỉ dựa vào trang bộ dữ liệu trên Kaggle (Chương~\ref{ch:nguon}) và chưa được đối chiếu với tin đăng gốc trên domain.com.au; đơn vị m\textsuperscript{2} của diện tích được suy ra chứ không có mô tả chính thức. & Liên hệ tác giả bộ dữ liệu để xác nhận đơn vị đo của các cột diện tích. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -69,7 +69,7 @@ Ngoài ra, hàm thống kê theo khoảng cách (\texttt{stats\_by\_distance}) d
 \end{itemize}
 
 \section{Hướng phát triển}\label{sec:huongphattrien}
-Các hướng dưới đây xếp theo mức đáng làm, gồm cả việc giải quyết trực tiếp các hạn chế trên.
+Các hướng dưới đây xếp theo thứ tự ưu tiên và gồm cả việc xử lý trực tiếp các hạn chế nêu trên.
 \begin{enumerate}[nosep]
   \item \textbf{Đánh giá mô hình trên dữ liệu mới.} Dùng chính tab Lịch sử dự đoán: khi người dùng nhập giá thực tế, tổng hợp sai số theo thời gian và kiểm tra độ phủ của khoảng 80\%; đây là cách rẻ nhất để biết mô hình có xuống cấp hay không. Kèm theo là chấm test lại mô hình huấn luyện lại tại máy.
   \item \textbf{Thêm dữ liệu.} Dữ liệu nhiều năm hơn và có chỉ số giá nhà vĩ mô, để mô hình và phân tích tách được xu hướng khỏi mùa vụ (Bảng~\ref{tab:hanche}).

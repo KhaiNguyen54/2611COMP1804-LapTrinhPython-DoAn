@@ -47,7 +47,7 @@ Giá trị lỗi hoặc bất thường & Xem Bảng~\ref{tab:loi}. \\
 \caption{Tỷ lệ dữ liệu thiếu theo cột trong tệp gốc. \texttt{BuildingArea} và \texttt{YearBuilt} thiếu gần một nửa nên không thể xóa các dòng thiếu.}\label{fig:missing}
 \end{figure}
 
-Điểm đáng lưu ý nhất là hai cột diện tích xây dựng và năm xây thiếu rất nhiều: sau làm sạch, xóa mọi dòng thiếu một trong hai cột này sẽ mất 6,740 dòng (49.6\% dữ liệu). Vì vậy dự án không xóa dòng mà xử lý giá trị thiếu ở bước tiền xử lý (mục~\ref{sec:thieu}).
+Hai cột diện tích xây dựng và năm xây thiếu nhiều nhất: sau làm sạch, xóa mọi dòng thiếu một trong hai cột này sẽ mất 6,740 dòng (49.6\% dữ liệu). Vì vậy dự án không xóa dòng mà xử lý giá trị thiếu ở bước tiền xử lý (mục~\ref{sec:thieu}).
 
 \section{Bảng quy tắc làm sạch}\label{sec:quytac}
 Làm sạch được viết thành hàm \texttt{clean()} trong \texttt{features.py} với bảy quy tắc cố định, không dùng thống kê của bất kỳ tập dữ liệu nào, nên có thể áp dụng y hệt cho dữ liệu mới. Mỗi quy tắc chuyển giá trị không hợp lệ thành giá trị thiếu (\texttt{NaN}) thay vì xóa dòng. Bảng~\ref{tab:quytac} gồm quy tắc, lý do và số dòng bị ảnh hưởng; phiên bản đầy đủ kèm đoạn mã nằm ở Phụ lục~\ref{pl:quytac}.
@@ -133,7 +133,7 @@ Test & 1,754 & 12/08/2017 & 23/09/2017 & 1,001,000 \\
 \caption{Số giao dịch theo tháng bán của ba tập: các tập nối tiếp nhau theo thời gian và không chồng lấn ngày nào.}\label{fig:split}
 \end{figure}
 
-Hai điều cần ghi nhận từ Bảng~\ref{tab:chia}. Thứ nhất, giá trung vị khác nhau rõ giữa các tập (816,000 ở validation, thấp hơn train 10.3\%; 1,001,000 ở test, cao hơn train 10.0\%), nên sai số đo trên validation chưa chắc bằng sai số trên test. Thứ hai, có 54 suburb (147 dòng) ở validation và 46 suburb (111 dòng) ở test chưa từng xuất hiện trong train, nên bộ mã hóa suburb phải xử lý được giá trị lạ.
+Bảng~\ref{tab:chia} cho thấy hai điều. Thứ nhất, giá trung vị khác nhau rõ giữa các tập (816,000 ở validation, thấp hơn train 10.3\%; 1,001,000 ở test, cao hơn train 10.0\%), nên sai số đo trên validation chưa chắc bằng sai số trên test. Thứ hai, có 54 suburb (147 dòng) ở validation và 46 suburb (111 dòng) ở test chưa từng xuất hiện trong train, nên bộ mã hóa suburb phải xử lý được giá trị lạ.
 
 \paragraph{Nguyên tắc chỉ học thống kê từ train.} Mọi đại lượng được ``học'' từ dữ liệu, gồm trung vị để điền thiếu, trung bình và độ lệch chuẩn để chuẩn hóa, và bảng mã hóa mục tiêu của suburb, chỉ được tính (\texttt{fit}) trên tập train rồi áp dụng (\texttt{transform}) cho validation và test. Đoạn mã dưới đây nằm trong \texttt{build\_preprocessor()}; việc gọi \texttt{fit} chỉ trên train bảo đảm không rò rỉ thông tin từ tương lai vào quá trình học.
 
@@ -151,7 +151,7 @@ ColumnTransformer([
 Sau tiền xử lý, ma trận đặc trưng có 30 cột và không còn ô thiếu nào ở tập train và validation.
 
 \section{Một nguồn tiền xử lý dùng chung}\label{sec:dungchung}
-Lỗi thường gặp nhất của bài toán học máy là tiền xử lý ở mỗi nơi một khác. Dự án tránh lỗi này bằng cách đặt toàn bộ bước làm sạch, tạo biến và tiền xử lý vào một nơi duy nhất, \texttt{ml\_pipeline/features.py}, gồm ba thành phần: \texttt{clean()}, \texttt{engineer()} và \texttt{build\_preprocessor()}. Mọi nơi cần các bước này đều gọi lại chính các hàm đó (Hình~\ref{fig:dungchung}).
+Nếu tiền xử lý được viết riêng ở từng nơi, kết quả lúc huấn luyện và lúc dự đoán rất dễ lệch nhau. Để tránh, dự án đặt toàn bộ bước làm sạch, tạo biến và tiền xử lý vào một nơi duy nhất, \texttt{ml\_pipeline/features.py}, gồm ba thành phần: \texttt{clean()}, \texttt{engineer()} và \texttt{build\_preprocessor()}. Mọi nơi cần các bước này đều gọi lại chính các hàm đó (Hình~\ref{fig:dungchung}).
 
 \begin{figure}[H]
 \centering
