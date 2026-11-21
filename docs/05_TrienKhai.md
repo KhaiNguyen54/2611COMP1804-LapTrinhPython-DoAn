@@ -46,4 +46,5 @@ Mô hình dự đoán nhà được huấn luyện sẵn lúc build image (chỉ
 ## Xử lý sự cố
 - `required variable MYSQL_PASSWORD is missing` (hoặc `ADMIN_PASSWORD`): chưa tạo `.env` hoặc chưa điền mật khẩu.
 - Ứng dụng khởi động lại liên tục: xem `docker compose logs app`; thường do mật khẩu trong `.env` khác với lần khởi tạo MySQL đầu tiên. Nếu mật khẩu đã đổi, chạy `docker compose down -v` để khởi tạo lại (mất dữ liệu).
-- Cổng 8501 bị chiếm: đặt `APP_PORT=8502` trong `.env`.
+- `exec /entrypoint.sh: no such file or directory`: `docker/entrypoint.sh` có ký tự xuống dòng kiểu Windows (CRLF), thường do Git trên Windows tự đổi khi clone (`core.autocrlf=true`), nên Linux trong container không đọc được dòng `#!/bin/sh`. Kho đã khắc phục bằng `.gitattributes` (ép tệp `.sh` và `Dockerfile` dùng LF) và bằng bước `sed` trong `Dockerfile`. Với bản clone cũ, chạy `sed -i 's/\r$//' docker/entrypoint.sh` rồi `docker compose up -d --build`.
+- Cổng 8501 bị chiếm (thông báo `ports are not available`): đặt `APP_PORT=8502` trong `.env` rồi chạy lại `docker compose up -d`. Biến này chỉ có hiệu lực khi nằm trong tệp `.env` (không phải `.env.example`) và đặt cùng thư mục với `docker-compose.yml`; kiểm tra bằng `docker compose config`, cổng ngoài là giá trị `published`. Nếu Docker Desktop vẫn báo lỗi chuyển tiếp cổng, thoát hẳn Docker Desktop và mở lại.
