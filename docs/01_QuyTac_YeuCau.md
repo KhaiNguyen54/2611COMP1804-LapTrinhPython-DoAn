@@ -1,9 +1,9 @@
 # Bộ quy tắc và tiêu chí nghiệm thu
 
-Đề tài 8: **Ứng dụng dự đoán giá bằng Machine Learning** (dữ liệu nhà đất, mô hình hồi quy).
+Đề tài: **Ứng dụng dự đoán giá bằng Machine Learning** (dữ liệu nhà đất, mô hình hồi quy).
 Kết quả cần đạt: tiền xử lý dữ liệu, huấn luyện mô hình, đánh giá sai số, giao diện nhập dữ liệu và hiển thị kết quả dự đoán.
 
-Tài liệu này là chuẩn để đối chiếu trước mỗi lần nộp. Mỗi quy tắc có **tiêu chí đạt** kiểm tra được.
+Tài liệu này là chuẩn để đối chiếu. Mỗi quy tắc có **tiêu chí đạt** kiểm tra được.
 
 ## 1. Dữ liệu
 **Quy tắc:** dùng dữ liệu thực tế (file, API, web scraping hoặc Open Data) và mô tả rõ nguồn.
@@ -90,7 +90,7 @@ Tiêu chí đạt:
 - Cài và chạy từ máy sạch chỉ bằng `requirements.txt` và README; không cần thao tác thủ công ẩn.
 - Có kiểm thử cho phần xử lý, mô hình và CSDL; chạy kiểm thử trước khi push.
 
-## 8. Khuyến khích (làm thêm khi dư thời gian)
+## 8. Khuyến khích
 - Lấy dữ liệu trực tuyến qua đường dẫn CSV/JSON hoặc API cổng dữ liệu mở CKAN (đã làm, mục "Dữ liệu trực tuyến" bên dưới); web scraping chưa làm.
 - Triển khai ứng dụng bằng **Docker Compose** (ứng dụng + MySQL chạy cùng nhau bằng một lệnh), hướng dẫn ở `docs/05_TrienKhai.md`.
 - Tiêu chí: mật khẩu chỉ đặt trong tệp `.env` không đưa lên Git; CSDL và mô hình người dùng lưu trong volume; ứng dụng tự khởi tạo CSDL khi chạy lần đầu.
@@ -103,12 +103,7 @@ Tab "Dữ liệu của bạn" có thể lấy dữ liệu từ Internet: dán đ
 - Hiển thị nguồn, giấy phép (nếu cổng cung cấp) và thời điểm lấy; kết quả được lưu đệm 10 phút để không gọi lặp.
 - Kiểm thử bằng máy chủ HTTP giả chạy trên máy, không phụ thuộc Internet; có ca khóa từng lớp chặn (địa chỉ nội bộ, cổng lạ, chuyển hướng, dung lượng).
 
-## 9. Tiêu chí đánh giá chính (đề cương)
+## 9. Tiêu chí đánh giá chính
 Thu thập và tổ chức dữ liệu · Xử lý dữ liệu bằng thư viện Python · Phân tích và trực quan hóa · Giao diện người dùng · Cơ sở dữ liệu · Mức độ hoàn thiện của ứng dụng.
 
-## 10. Làm việc nhóm với Git, kiểm thử, báo cáo
-- Mỗi commit một dòng nội dung ngắn, không thân commit, không thông tin phiên làm việc.
-- Chạy kiểm thử và tóm tắt kết quả trước khi push `main`; đẩy nhánh làm việc để kiểm trước, `main` chỉ gộp khi đã xem tóm tắt.
-- Đổi hành vi thì cập nhật cùng lúc mã, kiểm thử, README, docs và báo cáo; rà lại số liệu cũ.
-- Không dùng ảnh chụp màn hình giả; chưa có ảnh thì để khung giữ chỗ.
-- Sau mỗi công việc phải có tóm tắt: đã làm gì, kết quả kiểm thử, còn gì chưa làm.
+
