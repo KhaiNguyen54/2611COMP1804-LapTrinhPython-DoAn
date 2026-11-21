@@ -2,7 +2,7 @@
 
 Tệp: `data/melb_data.csv` (dữ liệu thô, giữ nguyên, không sửa tay).
 
-## Mô tả (đã kiểm tra trực tiếp trên tệp)
+## Mô tả 
 - 13,580 bản ghi × 21 thuộc tính; mỗi dòng là một giao dịch bán nhà ở Melbourne (Úc).
 - Giai đoạn bán: 28/01/2016 – 23/09/2017; 314 suburb; giá từ 85,000 đến 9,000,000 AUD.
 - Không có dòng trùng lặp. Thiếu dữ liệu: `BuildingArea` 47.5%, `YearBuilt` 39.6%, `CouncilArea` 10.1%, `Car` 0.5%.
@@ -15,8 +15,6 @@ Tệp: `data/melb_data.csv` (dữ liệu thô, giữ nguyên, không sửa tay).
 | Giao dịch | Price (AUD), Date, Method, SellerG |
 
 ## Nguồn
-- Bộ dữ liệu: **Melbourne Housing Dataset** trên Kaggle, tài khoản đăng tải `ronikmalhotra` (theo đường dẫn): https://www.kaggle.com/datasets/ronikmalhotra/melbourne-housing-dataset
+- Bộ dữ liệu: **Melbourne Housing Dataset** trên Kaggle (theo đường dẫn): https://www.kaggle.com/datasets/dansbecker/melbourne-housing-snapshotmelbourne-housing-dataset
 - Tệp dùng trong dự án: `melb_data.csv`.
-
-## Thông tin cần bổ sung
-Giấy phép sử dụng (mục License trên trang Kaggle) và ngày tải: _chưa ghi, cần bổ sung_.
+- Giấy phép sử dụng: CC BY-NC-SA 4.0
