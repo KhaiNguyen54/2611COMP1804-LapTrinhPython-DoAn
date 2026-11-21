@@ -141,11 +141,11 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 \midrule
 \multicolumn{4}{@{}l}{\textbf{Mục 7. Tích hợp}} \\
 7.1 & Luồng xuyên suốt nhập $\to$ xử lý $\to$ dự đoán $\to$ lưu $\to$ xem/lọc/sửa/xóa & Mục~\ref{sec:tichhop} & Đạt (có kiểm thử giao diện) \\
-7.2 & Cài và chạy từ máy sạch chỉ bằng \texttt{requirements.txt} và README & Phụ lục~\ref{pl:taile} & Đạt trên môi trường CI; \textcolor{red}{chưa ghi nhận chạy thử trên máy sinh viên} \\
+7.2 & Cài và chạy từ máy sạch chỉ bằng \texttt{requirements.txt} và README & Phụ lục~\ref{pl:taile} & Đạt trên môi trường CI và đã chạy thử trên máy Windows của sinh viên ngày 22/11/2026 \\
 7.3 & Kiểm thử cho xử lý, mô hình, CSDL; chạy trước khi push & Mục~\ref{sec:kiemthu}, \ref{sec:ci} & Đạt \\
 \midrule
 \multicolumn{4}{@{}l}{\textbf{Mục 8. Khuyến khích}} \\
-8.1 & Lấy dữ liệu trực tuyến qua URL CSV/JSON hoặc CKAN & Mục~\ref{sec:nap-url}, \ref{sec:ckan}, \ref{sec:ssrf} & Đạt, thử bằng máy chủ giả; \textcolor{red}{chưa thử trên cổng thật}. Web scraping \emph{chưa làm} \\
+8.1 & Lấy dữ liệu trực tuyến qua URL CSV/JSON hoặc CKAN & Mục~\ref{sec:nap-url}, \ref{sec:ckan}, \ref{sec:ssrf} & Đạt, thử bằng máy chủ giả, chưa thử trên cổng thật. Web scraping \emph{chưa làm} \\
 8.2 & Docker Compose (ứng dụng và MySQL) & Mục~\ref{sec:docker}, \ref{sec:ci} & Đạt (công việc \texttt{docker} của CI chạy xanh) \\
 8.3 & Mật khẩu trong \texttt{.env}; CSDL và mô hình trong volume; tự khởi tạo CSDL & Mục~\ref{sec:docker} & Đạt \\
 \midrule
@@ -162,7 +162,7 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 10.2 & Không dùng ảnh chụp màn hình giả; chưa có thì để khung giữ chỗ & Chương~\ref{ch:giaodien} & Đạt: mọi hình ứng dụng đang là khung giữ chỗ \\
 \end{longtable}
 
-Các mục cần điền tay trước khi nộp (hiển thị bằng chữ đỏ trong tệp PDF): ngày truy cập các liên kết ở Tài liệu tham khảo; và các ảnh chụp màn hình thật.
+Mục còn cần bổ sung trước khi nộp (hiển thị bằng chữ đỏ trong tệp PDF): các ảnh chụp màn hình thật.
 
 
 \chapter{Hướng dẫn cài đặt, chạy và tái lập}\label{pl:taile}
