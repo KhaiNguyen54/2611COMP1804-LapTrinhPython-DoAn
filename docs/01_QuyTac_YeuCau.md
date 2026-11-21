@@ -9,7 +9,7 @@ Tài liệu này là chuẩn để đối chiếu. Mỗi quy tắc có **tiêu c
 **Quy tắc:** dùng dữ liệu thực tế (file, API, web scraping hoặc Open Data) và mô tả rõ nguồn.
 
 Tiêu chí đạt:
-- README và notebook có mục "Nguồn dữ liệu": tên bộ dữ liệu, nơi lấy, giấy phép, ngày tải, cách thu thập, số bản ghi và số thuộc tính, ý nghĩa từng cột chính.
+- README và notebook có mục "Nguồn dữ liệu": tên bộ dữ liệu, nơi lấy, giấy phép, cách thu thập, số bản ghi và số thuộc tính, ý nghĩa từng cột chính.
 - Dữ liệu thô giữ nguyên trong `data/`, không sửa tay. Mọi biến đổi đều qua mã.
 - Quy mô tối thiểu khoảng 500 bản ghi và 5 thuộc tính.
 
