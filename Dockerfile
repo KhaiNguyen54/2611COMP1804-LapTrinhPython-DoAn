@@ -11,7 +11,9 @@ COPY ml_pipeline ml_pipeline
 COPY docker/entrypoint.sh /entrypoint.sh
 
 # Chạy bằng tài khoản thường; thư mục mô hình người dùng ghi được (gắn volume lên đây)
+# sed bỏ ký tự CR để script vẫn chạy được khi mã nguồn được clone trên Windows (xuống dòng CRLF)
 RUN useradd --create-home app \
+    && sed -i 's/\r$//' /entrypoint.sh \
     && chmod +x /entrypoint.sh \
     && mkdir -p ml_pipeline/models/user \
     && chown -R app:app /app
