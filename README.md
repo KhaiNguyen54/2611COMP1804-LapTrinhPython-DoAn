@@ -1,6 +1,6 @@
 # Dự đoán và quản lý giá nhà Melbourne
 
-Ứng dụng Streamlit thống nhất: dự đoán giá bằng Machine Learning (hồi quy), phân tích và trực quan hóa dữ liệu, quản lý dữ liệu nhà trên MySQL, và **huấn luyện rồi dự đoán trên bất kỳ tệp CSV giá nào do bạn tải lên**.
+Ứng dụng Streamlit thống nhất: dự đoán giá bằng Machine Learning (hồi quy), phân tích và trực quan hóa dữ liệu, quản lý dữ liệu nhà trên MySQL, và **huấn luyện rồi dự đoán trên bất kỳ tệp CSV giá nào do người dùng tải lên**.
 
 - Dữ liệu: `data/melb_data.csv` (13,580 giao dịch, 21 thuộc tính). Mô tả: [docs/04_NguonDuLieu.md](docs/04_NguonDuLieu.md).
 - Mã nguồn, mô hình, biểu đồ, notebook: `ml_pipeline/`.
@@ -11,12 +11,16 @@
 cp .env.example .env        # điền MYSQL_ROOT_PASSWORD, MYSQL_PASSWORD và ADMIN_PASSWORD
 docker compose up -d --build
 ```
-Mở http://localhost:8501. Ứng dụng và MySQL chạy cùng nhau, tự tạo CSDL, nạp dữ liệu và tạo tài khoản quản trị (`ADMIN_USERNAME`, mặc định `admin`, cùng `ADMIN_PASSWORD` bạn đặt). Chi tiết: [docs/05_TrienKhai.md](docs/05_TrienKhai.md).
+Truy cập http://localhost:8501 (hoặc cổng đặt trong `APP_PORT` ở tệp `.env`). Ứng dụng và MySQL chạy cùng nhau, tự tạo CSDL, nạp dữ liệu và tạo tài khoản quản trị với tên `ADMIN_USERNAME` (mặc định `admin`) và mật khẩu `ADMIN_PASSWORD` khai báo trong `.env`. Lần đầu mất khoảng 1 đến 2 phút. Chi tiết: [docs/05_TrienKhai.md](docs/05_TrienKhai.md).
+
+Sự cố thường gặp khi chạy Docker:
+- Container `app` khởi động lại liên tục với thông báo `exec /entrypoint.sh: no such file or directory`: tệp `docker/entrypoint.sh` đang ở định dạng xuống dòng Windows (CRLF). Kho đã có `.gitattributes` và `Dockerfile` tự chuyển về LF; nếu vẫn gặp ở bản clone cũ, chạy `sed -i 's/\r$//' docker/entrypoint.sh` rồi `docker compose up -d --build`.
+- Lỗi `ports are not available` khi mở cổng 8501: cổng đang bị chương trình khác dùng. Đặt `APP_PORT=8502` (hoặc cổng khác còn trống) trong `.env`, sau đó chạy lại `docker compose up -d`.
 
 ## Tài khoản
 Đăng ký hoặc đăng nhập ở thanh bên (cần MySQL). Khách vẫn dự đoán, xem phân tích, tìm kiếm nhà và huấn luyện thử trên CSV của mình. Đăng nhập để lưu lịch sử dự đoán, thêm nhà (và sửa/xóa nhà do mình thêm), lưu mô hình; quản trị viên còn sửa/xóa mọi nhà và quản lý tài khoản. Phân quyền chi tiết: [docs/02_KienTruc.md](docs/02_KienTruc.md). Tạo quản trị viên đầu tiên khi chạy không Docker: `python manage_users.py add TEN --role admin`.
 
-## Huấn luyện trên dữ liệu của bạn
+## Huấn luyện trên dữ liệu người dùng
 Tab **Dữ liệu của bạn**: tải CSV có cột giá (hoặc bấm "Dùng dữ liệu mẫu"), chọn cột giá, bấm Huấn luyện. Sau khi đăng nhập còn có thể lấy dữ liệu từ Internet: dán đường dẫn trực tiếp tới CSV/JSON hoặc tìm bộ dữ liệu trên cổng dữ liệu mở CKAN (mặc định data.gov.au); ứng dụng hiển thị nguồn và giấy phép. Ứng dụng tự làm sạch, chia dữ liệu (theo thời gian nếu có cột ngày), huấn luyện baseline cùng 3 mô hình, báo sai số trên tập test rồi cho dự đoán một dòng hoặc cả tệp CSV.
 
 ## Chạy ứng dụng
