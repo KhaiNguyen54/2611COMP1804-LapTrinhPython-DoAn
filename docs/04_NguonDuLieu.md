@@ -15,6 +15,7 @@ Tệp: `data/melb_data.csv` (dữ liệu thô, giữ nguyên, không sửa tay).
 | Giao dịch | Price (AUD), Date, Method, SellerG |
 
 ## Nguồn
-- Bộ dữ liệu: **Melbourne Housing Dataset** trên Kaggle (theo đường dẫn): https://www.kaggle.com/datasets/dansbecker/melbourne-housing-snapshotmelbourne-housing-dataset
+- Bộ dữ liệu: **Melbourne Housing Snapshot** trên Kaggle, do Tony Pino tạo, đăng bởi tài khoản `dansbecker`: https://www.kaggle.com/datasets/dansbecker/melbourne-housing-snapshot
 - Tệp dùng trong dự án: `melb_data.csv`.
-- Giấy phép sử dụng: CC BY-NC-SA 4.0
+- Giấy phép sử dụng: CC BY-NC-SA 4.0 (ghi công, phi thương mại, chia sẻ tương tự). Khi chia sẻ lại hoặc biến đổi dữ liệu phải giữ thông tin ghi công và tuân thủ giấy phép.
+- Cách thu thập gốc: cào dữ liệu web (web scraping) từ các tin đăng bán nhà công khai trên https://www.domain.com.au; bộ dữ liệu là bản chụp tại một thời điểm. Dự án không tự cào dữ liệu: tệp CSV được tải thủ công từ Kaggle và đặt vào `data/`.
