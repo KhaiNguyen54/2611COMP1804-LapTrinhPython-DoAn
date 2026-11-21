@@ -32,18 +32,18 @@
 - Figure 02_temporal_coverage.png: dữ liệu chỉ từ 28/01/2016 đến 23/09/2017; Q1/2016 gần như trống.
 - Figure 02_price_by_category.png: giá khác biệt rõ theo loại nhà (h > t > u) và vùng.
 
-## Prediction contract (đề xuất — chờ duyệt)
+## Prediction contract (đã duyệt ở cổng A, 2026-09-29)
 - Target: Price (AUD), huấn luyện trên log(Price), báo cáo lại theo AUD.
 - Đơn vị dự đoán: một căn nhà/đơn vị đã bán ở Melbourne.
 - Thời điểm dự đoán: khi định giá, chỉ dùng thuộc tính căn nhà + vị trí + tháng/năm bán.
-- Loại khỏi mô hình: Address (định danh), Bedroom2 (dư thừa Rooms), Method & SellerG (chỉ biết sau khi bán).
-- Metric chính: MAE (AUD) + MAPE; phụ: RMSE, R². So với baseline dummy (median) và Linear Regression.
+- Loại khỏi mô hình: Address (định danh), Bedroom2 (dư thừa Rooms), Method và SellerG (chỉ biết sau khi bán), Postcode (trùng thông tin với Suburb).
+- Metric chính: MAE (AUD) + MAPE; phụ: RMSE, R². So với baseline dummy (trung vị) và Ridge.
 - Split: theo thời gian (train ≈ đến 06/2017 trước, val, test = giai đoạn mới nhất).
-- Ứng viên: Ridge, Random Forest, HistGradientBoosting/LightGBM. Không dùng neural net (dữ liệu vừa, bảng).
+- Ứng viên: Ridge, Random Forest, HistGradientBoosting. Không dùng mạng nơ-ron (dữ liệu dạng bảng, cỡ vừa).
 
 - Figure 04_cleaning_rules.png: Landsize=0 (1,939 dòng) là quy tắc ảnh hưởng nhiều nhất; các ô thiếu được điền ở bước preprocessing, không xóa dòng.
 - Figure 06_time_split.png: train < validation < test theo thời gian, không chồng lấn ngày nào.
-- Figure 08_preprocessing_checks.png: giá trung vị val (816k) thấp hơn train (910k) do mùa vụ/thời điểm; Suburb sau mã hóa có quan hệ rõ với log(giá).
+- Figure 08_preprocessing_checks.png: giá trung vị val (816k) thấp hơn train (910k) do thời điểm bán khác nhau (dữ liệu quá ngắn để tách mùa vụ khỏi xu hướng); Suburb sau mã hóa có quan hệ rõ với log(giá).
 
 Model rationale:
 - traits: regression, 13,580 rows (medium), target skewed (log), has_datetime, no groups, high-cardinality categoricals (Suburb, CouncilArea)
@@ -70,8 +70,8 @@ Model rationale:
 ## Ghi chú sửa lỗi (2026-10-15)
 - Lỗi `ModuleNotFoundError: No module named '_loss'` khi mở app: file models/best_pipeline.joblib được lưu bằng scikit-learn 1.8.0 và không đọc được trên phiên bản khác.
 - Cách sửa: bỏ file .joblib khỏi gói; app.py tự gọi train_model.py (chỉ dùng tập train, tham số trong models/best_params.json) ở lần chạy đầu và lưu lại file mới, hợp với phiên bản scikit-learn trên máy.
-- Lưu ý trung thực: tham số gốc của mô hình đã chọn không còn lưu lại, nên mình chạy lại đúng quy trình tìm kiếm (20 cấu hình, seed 0, chỉ dùng validation). Phiên bản scikit-learn khác cho ra cấu hình tốt nhất hơi khác (validation MAE 138,759 AUD, so với 138,431 trước đó). Số liệu test (MAE 182,198 AUD) là của mô hình gốc; mô hình huấn luyện lại KHÔNG được chạy lại trên test để giữ nguyên nguyên tắc dùng test một lần. Kỳ vọng sai số tương đương.
+- Lưu ý: tham số gốc của mô hình đã chọn không còn được lưu, nên tìm kiếm được chạy lại đúng quy trình (20 cấu hình, seed 0, chỉ dùng validation). Phiên bản scikit-learn khác cho ra cấu hình tốt nhất hơi khác (validation MAE 138,759 AUD, so với 138,431 trước đó). Số liệu test (MAE 182,198 AUD) là của mô hình gốc; mô hình huấn luyện lại không được chấm lại trên test để giữ nguyên tắc dùng test một lần. Sai số test được kỳ vọng ở mức tương đương.
 
 ## Trình huấn luyện cho dữ liệu bất kỳ (automl.py)
-- Áp dụng cùng kỷ luật của pipeline này trong mã: chia trước khi học, chia theo thời gian khi có cột ngày, bộ tiền xử lý chỉ học từ train, baseline, chọn theo validation, test chấm một lần.
+- Áp dụng cùng quy trình của pipeline này trong mã: chia trước khi học, chia theo thời gian khi có cột ngày, bộ tiền xử lý chỉ học từ train, baseline, chọn theo validation, test chấm một lần.
 - Trên dữ liệu Melbourne (cùng cách chia 9,587/2,239/1,754 dòng) trình tự động cho test MAE khoảng 194,700 AUD, cao hơn bản thủ công (182,198 AUD) vì không dùng các biến thiết kế riêng cho bộ dữ liệu này. Đây là đánh đổi chấp nhận được của công cụ tổng quát.

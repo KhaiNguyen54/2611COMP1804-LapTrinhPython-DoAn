@@ -44,7 +44,7 @@ Tiêu chí đạt:
 - Nhật ký các bước và quyết định lưu trong `ml_pipeline/PIPELINE.md`.
 
 ### Huấn luyện và dự đoán trên dữ liệu giá bất kỳ
-Ứng dụng cho phép tải một tệp CSV giá bất kỳ, huấn luyện và dự đoán trên đó. Bộ huấn luyện áp dụng cùng kỷ luật như trên:
+Ứng dụng cho phép tải một tệp CSV giá bất kỳ, huấn luyện và dự đoán trên đó. Bộ huấn luyện áp dụng cùng quy trình như trên:
 - Tự nhận cột giá và cột ngày; có cột ngày thì chia theo thời gian, nếu không thì chia ngẫu nhiên cố định seed và có cảnh báo.
 - Làm sạch có báo cáo từng quy tắc; loại cột mã định danh, địa chỉ/mô tả tự do, hằng số và cột trùng gần như hoàn toàn với giá (nghi rò rỉ).
 - Luôn có baseline; chọn mô hình theo validation; test chỉ chấm một lần cho mô hình đã chọn.
