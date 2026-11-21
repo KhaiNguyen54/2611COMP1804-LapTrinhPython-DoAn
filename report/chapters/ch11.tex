@@ -61,6 +61,8 @@ Docker Compose chạy ứng dụng và MySQL cùng nhau bằng một lệnh: \te
   \item \textbf{Cấu hình bí mật}: mật khẩu MySQL và quản trị viên đặt trong \texttt{.env} (không đưa lên Git; kho chỉ có \texttt{.env.example}); \texttt{docker-compose.yml} từ chối khởi động nếu thiếu các biến bắt buộc kèm thông báo tiếng Việt. Quản trị viên đầu tiên được tạo từ \texttt{ADMIN\_USERNAME} và \texttt{ADMIN\_PASSWORD} ở lần khởi động đầu.
 \end{itemize}
 
+\paragraph{Lỗi xuống dòng khi chạy trên Windows.} Khi chạy thử \texttt{docker compose} trên máy Windows, dịch vụ \texttt{app} khởi động lại liên tục với thông báo \texttt{exec /entrypoint.sh: no such file or directory}. Nguyên nhân là Git trên Windows đổi ký tự xuống dòng của \texttt{docker/entrypoint.sh} sang CRLF, nên Linux trong container không nhận ra trình thông dịch ở dòng đầu \texttt{\#!/bin/sh}. Đồ án khắc phục bằng hai lớp: tệp \texttt{.gitattributes} ép các tệp \texttt{.sh} và \texttt{Dockerfile} luôn dùng LF, và \texttt{Dockerfile} có thêm bước \texttt{sed} bỏ ký tự CR của script khi dựng image. Một lỗi khác dễ gặp là cổng 8501 đã bị chương trình khác chiếm; khi đó đặt \texttt{APP\_PORT} khác trong \texttt{.env}. Cả hai trường hợp được ghi ở mục xử lý sự cố của \texttt{docs/05\_TrienKhai.md}.
+
 \paragraph{Khi đưa lên Internet.} Tài liệu triển khai nêu rõ các điều kiện: đặt sau reverse proxy có HTTPS (bắt buộc, vì mật khẩu đi qua mạng mỗi lần đăng nhập), dùng mật khẩu riêng, cân nhắc đặt \texttt{ALLOW\_REGISTRATION=0} nếu không muốn ai cũng tự đăng ký, và bổ sung giới hạn tần suất theo địa chỉ IP ở proxy vì ứng dụng chỉ khóa theo tài khoản. Đồ án không tự cấu hình các lớp này.
 
 \section{Kiểm thử và dựng tự động với GitHub Actions}\label{sec:ci}
