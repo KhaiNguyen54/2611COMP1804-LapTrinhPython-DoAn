@@ -1,6 +1,6 @@
 \chapter{Giao diện Streamlit}\label{ch:giaodien}
 
-Giao diện là một trang Streamlit (\texttt{app.py}, \texttt{ui\_manage.py}, \texttt{ui\_auth.py}, \texttt{ui\_custom.py}). Mục tiêu của giao diện là để người không biết lập trình dùng được mô hình và dữ liệu: nhập thông tin một căn nhà, đọc giá dự đoán kèm mức tin cậy, xem phân tích, và quản lý dữ liệu khi đã đăng nhập. Các hình trong chương là khung giữ chỗ cho ảnh chụp màn hình thật; cách chèn ảnh nêu ở cuối chương.
+Giao diện là một trang Streamlit (\texttt{app.py}, \texttt{ui\_manage.py}, \texttt{ui\_auth.py}, \texttt{ui\_custom.py}). Mục tiêu của giao diện là để người không biết lập trình dùng được mô hình và dữ liệu: nhập thông tin một căn nhà, đọc giá dự đoán kèm mức tin cậy, xem phân tích, và quản lý dữ liệu khi đã đăng nhập. Các hình trong chương là ảnh chụp màn hình thật của ứng dụng.
 
 \section{Bố cục và các tab}\label{sec:bocuc}
 Trang có thanh bên trái dành cho tài khoản (đăng nhập, đăng ký, đổi mật khẩu, đăng xuất) và vùng chính chia thành sáu tab; tab thứ bảy, \emph{Tài khoản}, chỉ xuất hiện khi người dùng là quản trị viên (Bảng~\ref{tab:tabs}).
@@ -34,6 +34,8 @@ Các biểu đồ và bảng thống kê ở Chương~\ref{ch:phantich} cũng đ
 \anhchup{tab-phan-tich-tong-quan.png}{Tab \emph{Phân tích dữ liệu}: thẻ tổng quan và các nhận xét tự sinh từ dữ liệu.}{fig:app-tongquan}
 
 \anhchup{tab-phan-tich-bieu-do.png}{Tab \emph{Phân tích dữ liệu}: lưới biểu đồ và các bảng thống kê theo loại nhà, vùng, khoảng cách.}{fig:app-bieudo}
+
+\anhchup{tab2-phan-tich-bieu-do.png}{Tab \emph{Phân tích dữ liệu}: biểu đồ giá theo loại nhà, ma trận tương quan và bảng thống kê theo vùng.}{fig:app-bieudo2}
 
 \section{Dự đoán giá và khoảng sai số}\label{sec:giaodien-dudoan}
 Tab \emph{Dự đoán} chia hai cột. Cột trái là biểu mẫu thông tin căn nhà, cột phải là kết quả, tính lại ngay mỗi khi người dùng đổi một giá trị.
@@ -81,4 +83,3 @@ Năm bán & 2016--2030 & Khoảng cách (km) & 0--60 \\
 
 \anhchup{tab-ve-mo-hinh.png}{Tab \emph{Về mô hình}: sai số trên tập test và các lưu ý khi dùng.}{fig:app-mohinh}
 
-\paragraph{Chèn ảnh chụp màn hình.} Các khung giữ chỗ ghi sẵn tên tệp. Để thay bằng ảnh thật, chạy ứng dụng (Phụ lục~\ref{pl:taile}), chụp từng tab và lưu vào \texttt{report/screenshots/} với đúng tên trong khung; khi biên dịch lại, khung tự được thay bằng ảnh. Báo cáo không dùng ảnh dựng sẵn hay ảnh giả.

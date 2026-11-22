@@ -91,12 +91,10 @@
 % Chỗ cần người nộp bài điền: hiện chữ đỏ đậm trong ngoặc vuông để không bị bỏ sót.
 \newcommand{\dien}[1]{\textcolor{red}{\textbf{[Cần điền: #1]}}}
 
-% Khung giữ chỗ cho ảnh chụp màn hình thật: chưa có tệp thì hiện khung ghi tên tệp cần chèn (không dùng ảnh giả).
+% Ảnh chụp màn hình ứng dụng (tệp trong report/screenshots/): #1 tên tệp, #2 chú thích, #3 nhãn.
 \newcommand{\anhchup}[3]{%
   \begin{figure}[H]\centering
-  \IfFileExists{screenshots/#1}%
-    {\includegraphics[width=0.95\linewidth]{screenshots/#1}}%
-    {\fbox{\parbox[c][5.5cm][c]{0.85\linewidth}{\centering\textit{Khung giữ chỗ: chèn ảnh chụp màn hình\\[2pt]\texttt{screenshots/\detokenize{#1}}}}}}%
+  \includegraphics[width=0.95\linewidth]{screenshots/#1}%
   \caption{#2}\label{#3}\end{figure}}
 
 % ---------- thông tin bìa (điền một lần ở đây) ----------
