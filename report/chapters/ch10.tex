@@ -1,22 +1,22 @@
 \chapter{Tính năng mở rộng}\label{ch:morong}
 
-Ngoài phần bắt buộc của đề tài (dự đoán giá nhà Melbourne), đồ án làm thêm hai nhóm tính năng nằm ở tab \emph{Dữ liệu của bạn}: lấy dữ liệu từ Internet và huấn luyện, dự đoán trên một tệp dữ liệu giá bất kỳ. Cả hai đều là mục ``khuyến khích'' trong bộ tiêu chí (\texttt{docs/01\_QuyTac\_YeuCau.md}, mục 8) và được làm theo cùng quy trình như mô hình chính: chia dữ liệu đúng cách, có baseline, chấm test một lần.
+Ngoài phần bắt buộc của đề tài (dự đoán giá nhà Melbourne), đồ án làm thêm hai nhóm tính năng nằm ở tab \emph{Dữ liệu nạp vào}: lấy dữ liệu từ Internet và huấn luyện, dự đoán trên một tệp dữ liệu giá bất kỳ. Cả hai đều là mục ``khuyến khích'' trong bộ tiêu chí (\texttt{docs/01\_QuyTac\_YeuCau.md}, mục 8) và được làm theo cùng quy trình như mô hình chính: chia dữ liệu đúng cách, có baseline, chấm test một lần.
 
 \section{Luồng sử dụng}\label{sec:luongmorong}
-Tab \emph{Dữ liệu của bạn} đi theo bốn bước: (1) nạp dữ liệu, bằng cách tải tệp CSV lên, bấm \emph{Dùng dữ liệu mẫu} (3,000 giao dịch Melbourne lấy ngẫu nhiên), hoặc lấy từ Internet; (2) chọn cột giá cần dự đoán, cột ngày (nếu có) và các cột muốn bỏ; (3) huấn luyện, xem sai số, biểu đồ và cảnh báo; (4) dự đoán một dòng hoặc cả tệp CSV rồi tải kết quả. Người dùng đã đăng nhập còn có thể lưu mô hình để nạp lại sau.
+Tab \emph{Dữ liệu nạp vào} đi theo bốn bước: (1) nạp dữ liệu, bằng cách tải tệp CSV lên, bấm \emph{Dùng dữ liệu mẫu} (3,000 giao dịch Melbourne lấy ngẫu nhiên), hoặc lấy từ Internet; (2) chọn cột giá cần dự đoán, cột ngày (nếu có) và các cột muốn bỏ; (3) huấn luyện, xem sai số, biểu đồ và cảnh báo; (4) dự đoán một dòng hoặc cả tệp CSV rồi tải kết quả. Người dùng đã đăng nhập còn có thể lưu mô hình để nạp lại sau.
 
-\anhchup{tab-du-lieu-cua-ban.png}{Tab \emph{Dữ liệu của bạn}: nạp dữ liệu, chọn cột giá, kết quả huấn luyện và dự đoán.}{fig:app-dulieu}
+\anhchup{tab-du-lieu-nap-vao.png}{Tab \emph{Dữ liệu nạp vào}: nạp dữ liệu, chọn cột giá, kết quả huấn luyện và dự đoán.}{fig:app-dulieu}
 
-\anhchup{tab1-du-lieu-cua-ban.png}{Tab \emph{Dữ liệu của bạn}: xem trước dữ liệu và bảng thông tin các cột, rồi chọn cột giá và cột ngày.}{fig:app-dulieu2}
+\anhchup{tab1-du-lieu-nap-vao.png}{Tab \emph{Dữ liệu nạp vào}: xem trước dữ liệu và bảng thông tin các cột, rồi chọn cột giá và cột ngày.}{fig:app-dulieu2}
 
-\anhchup{tab2-du-lieu-cua-ban.png}{Tab \emph{Dữ liệu của bạn}: kết quả huấn luyện gồm sai số trên test, biểu đồ dự đoán so với thực tế và phân phối sai số.}{fig:app-dulieu3}
+\anhchup{tab2-du-lieu-nap-vao.png}{Tab \emph{Dữ liệu nạp vào}: kết quả huấn luyện gồm sai số trên test, biểu đồ dự đoán so với thực tế và phân phối sai số.}{fig:app-dulieu3}
 
-\anhchup{tab3-du-lieu-cua-ban.png}{Tab \emph{Dữ liệu của bạn}: biểu mẫu dự đoán một dòng và kết quả kèm khoảng 80\%.}{fig:app-dulieu4}
+\anhchup{tab3-du-lieu-nap-vao.png}{Tab \emph{Dữ liệu nạp vào}: biểu mẫu dự đoán một dòng và kết quả kèm khoảng 80\%.}{fig:app-dulieu4}
 
 \section{Lấy dữ liệu từ đường dẫn CSV hoặc JSON}\label{sec:nap-url}
 Người dùng dán một đường dẫn trực tiếp tới tệp CSV hoặc JSON. Module \texttt{online.py} tải nội dung và chuyển thành bảng:
 \begin{itemize}[nosep]
-  \item CSV được đọc bằng cùng bộ đọc của tab Dữ liệu của bạn (tự nhận dấu phân cách và bảng mã).
+  \item CSV được đọc bằng cùng bộ đọc của tab Dữ liệu nạp vào (tự nhận dấu phân cách và bảng mã).
   \item JSON được duyệt để tìm danh sách bản ghi: chấp nhận dạng \texttt{[\{...\}, \{...\}]}, \texttt{\{"records": [...]\}}, \texttt{\{"data": [...]\}} và định dạng trả về của CKAN; trường lồng nhau được trải phẳng bằng \texttt{json\_normalize}.
   \item Nếu đường dẫn trả về một trang web (HTML), JSON hỏng, JSON không có danh sách bản ghi hoặc nội dung rỗng, ứng dụng báo một câu tiếng Việt nói rõ cần đường dẫn tải trực tiếp, thay vì hiện lỗi kỹ thuật.
 \end{itemize}
@@ -70,7 +70,7 @@ Module \texttt{automl.py} đưa quy trình ở Chương~\ref{ch:mohinh} thành m
 
 \paragraph{So với mô hình chính.} Chạy công cụ tổng quát trên chính dữ liệu Melbourne với cùng cách chia (9,587/2,239/1,754 dòng) cho MAE test khoảng 194,700 AUD, cao hơn bản thủ công (182,198 AUD; Bảng~\ref{tab:test7}) vì công cụ không dùng các biến thiết kế riêng cho bộ dữ liệu này, như target-encoding theo suburb và tuổi nhà. Đó là sự đánh đổi chấp nhận được của một công cụ không biết trước ý nghĩa các cột, và cũng cho thấy giá trị của hiểu biết riêng về dữ liệu (Chương~\ref{ch:phantich}).
 
-\section{Các mục khuyến khích khác}\label{sec:khuyenkhich}
+\section{Các mục khuyến khích}\label{sec:khuyenkhich}
 Ngoài hai nhóm trên, bộ tiêu chí mục 8 còn có:
 \begin{itemize}[nosep]
   \item \textbf{Docker Compose}: ứng dụng và MySQL chạy cùng nhau bằng một lệnh; trình bày ở Mục~\ref{sec:docker}.

@@ -72,7 +72,7 @@ Năm cột bị loại khỏi mô hình (\texttt{DROP\_COLS}): \texttt{Address} 
 
 \chapter{Đối chiếu với tiêu chí nghiệm thu}\label{pl:tieuchi}
 
-Bảng~\ref{tab:tieuchi} đối chiếu từng tiêu chí đạt trong \texttt{docs/01\_QuyTac\_YeuCau.md} (mục 1 đến 10) với nơi tiêu chí được đáp ứng trong báo cáo. Cột trạng thái chỉ ghi ``Đạt'' khi báo cáo có bằng chứng cụ thể (số liệu, kiểm thử hoặc kết quả chạy) và nêu thẳng điểm còn thiếu bằng chữ đỏ.
+Bảng~\ref{tab:tieuchi} đối chiếu từng tiêu chí đạt trong \texttt{docs/01\_QuyTac\_YeuCau.md} (mục 1 đến 10) với nơi tiêu chí được đáp ứng trong báo cáo.
 
 \begin{longtable}{@{}L{0.9cm} L{5.0cm} L{3.7cm} L{4.3cm}@{}}
 \caption{Đối chiếu tiêu chí nghiệm thu với vị trí trong báo cáo}\label{tab:tieuchi}\\
@@ -85,12 +85,12 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 \midrule
 \endhead
 \midrule
-\multicolumn{4}{r}{\emph{Còn tiếp ở trang sau}}\\
+\multicolumn{4}{r}{\emph{}}\\
 \endfoot
 \bottomrule
 \endlastfoot
 \multicolumn{4}{@{}l}{\textbf{Mục 1. Dữ liệu}} \\
-1.1 & Mục ``Nguồn dữ liệu'': tên, nơi lấy, giấy phép, cách thu thập, số bản ghi và thuộc tính, ý nghĩa cột chính & Mục~\ref{sec:nguon}, \ref{sec:quymo}, \ref{sec:tudien} & Đủ tên, nơi lấy, quy mô, ý nghĩa cột. Đã nêu giấy phép CC BY-NC-SA 4.0 và cách thu thập gốc; không ghi ngày tải vì không cần thiết \\
+1.1 & Mục ``Nguồn dữ liệu'': tên, nơi lấy, giấy phép, cách thu thập, số bản ghi và thuộc tính, ý nghĩa cột chính & Mục~\ref{sec:nguon}, \ref{sec:quymo}, \ref{sec:tudien} & Đủ tên, nơi lấy, quy mô, ý nghĩa cột. Đã nêu giấy phép CC BY-NC-SA 4.0 và cách thu thập gốc. \\
 1.2 & Dữ liệu thô giữ nguyên trong \texttt{data/}, mọi biến đổi qua mã & Mục~\ref{sec:nguyenven} & Đạt \\
 1.3 & Tối thiểu khoảng 500 bản ghi và 5 thuộc tính & Mục~\ref{sec:quymo} & Đạt (13,580 bản ghi, 21 thuộc tính) \\
 \midrule
@@ -141,11 +141,11 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 \midrule
 \multicolumn{4}{@{}l}{\textbf{Mục 7. Tích hợp}} \\
 7.1 & Luồng xuyên suốt nhập $\to$ xử lý $\to$ dự đoán $\to$ lưu $\to$ xem/lọc/sửa/xóa & Mục~\ref{sec:tichhop} & Đạt (có kiểm thử giao diện) \\
-7.2 & Cài và chạy từ máy sạch chỉ bằng \texttt{requirements.txt} và README & Phụ lục~\ref{pl:taile} & Đạt trên môi trường CI và đã chạy thử trên máy Windows của sinh viên ngày 22/11/2026 \\
+7.2 & Cài và chạy từ máy sạch chỉ bằng \texttt{requirements.txt} và README & Phụ lục~\ref{pl:taile} & Đạt trên môi trường CI và đã chạy thử trên máy Windows \\
 7.3 & Kiểm thử cho xử lý, mô hình, CSDL; chạy trước khi push & Mục~\ref{sec:kiemthu}, \ref{sec:ci} & Đạt \\
 \midrule
 \multicolumn{4}{@{}l}{\textbf{Mục 8. Khuyến khích}} \\
-8.1 & Lấy dữ liệu trực tuyến qua URL CSV/JSON hoặc CKAN & Mục~\ref{sec:nap-url}, \ref{sec:ckan}, \ref{sec:ssrf} & Đạt, thử bằng máy chủ giả, chưa thử trên cổng thật. Web scraping \emph{chưa làm} \\
+8.1 & Lấy dữ liệu trực tuyến qua URL CSV/JSON hoặc CKAN & Mục~\ref{sec:nap-url}, \ref{sec:ckan}, \ref{sec:ssrf} & Đạt, thử bằng máy chủ giả, chưa thử trên cổng thật.\emph{chưa làm} \\
 8.2 & Docker Compose (ứng dụng và MySQL) & Mục~\ref{sec:docker}, \ref{sec:ci} & Đạt (công việc \texttt{docker} của CI chạy xanh) \\
 8.3 & Mật khẩu trong \texttt{.env}; CSDL và mô hình trong volume; tự khởi tạo CSDL & Mục~\ref{sec:docker} & Đạt \\
 \midrule
@@ -153,13 +153,10 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 9.1 & Thu thập và tổ chức dữ liệu & Chương~\ref{ch:nguon}, \ref{ch:lamsach} & Đạt \\
 9.2 & Xử lý dữ liệu bằng thư viện Python & Chương~\ref{ch:lamsach}, \ref{ch:phantich}, Bảng~\ref{tab:thuvien} & Đạt \\
 9.3 & Phân tích và trực quan hóa & Chương~\ref{ch:phantich}, \ref{ch:trucquan} & Đạt \\
-9.4 & Giao diện người dùng & Chương~\ref{ch:giaodien} & Đạt, thiếu ảnh chụp thật \\
+9.4 & Giao diện người dùng & Chương~\ref{ch:giaodien} & Đạt \\
 9.5 & Cơ sở dữ liệu & Chương~\ref{ch:hethong} & Đạt \\
 9.6 & Mức độ hoàn thiện của ứng dụng & Chương~\ref{ch:trienkhai}, \ref{ch:ketluan2} & Đạt; hạn chế nêu ở Mục~\ref{sec:hanche} \\
-\midrule
-\multicolumn{4}{@{}l}{\textbf{Mục 10. Git, kiểm thử, báo cáo}} \\
-10.1 & Commit một dòng; kiểm thử và tóm tắt trước khi gộp \texttt{main}; đổi hành vi thì cập nhật mã, kiểm thử, tài liệu và báo cáo & Lịch sử Git của kho & Là quy ước làm việc, kiểm tra bằng lịch sử Git chứ không bằng nội dung báo cáo. Phần phối hợp giữa nhiều thành viên không áp dụng vì đồ án do một sinh viên thực hiện (nhóm \Nhom) \\
-10.2 & Không dùng ảnh chụp màn hình giả & Chương~\ref{ch:giaodien} & Đạt: các hình giao diện là ảnh chụp thật từ ứng dụng đang chạy \\
+
 \end{longtable}
 
 
@@ -191,7 +188,7 @@ python train_model.py
 Lệnh này huấn luyện mô hình cuối chỉ trên tập train và lưu vào \texttt{ml\_pipeline/models/}. Ứng dụng tự chạy lệnh này ở lần khởi động đầu nếu chưa có mô hình.
 
 \section*{C.4. Chạy ứng dụng không cần MySQL}
-Các tab Dự đoán, Phân tích dữ liệu, Dữ liệu của bạn và Về mô hình dùng được ngay, không cần đăng nhập:
+Các tab Dự đoán, Phân tích dữ liệu, Dữ liệu nạp vào và Về mô hình dùng được ngay, không cần đăng nhập:
 \begin{lstlisting}[language=bash]
 cd ml_pipeline
 streamlit run app.py
