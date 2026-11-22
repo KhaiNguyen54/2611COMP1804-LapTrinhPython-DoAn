@@ -4,7 +4,7 @@
 |---|------|-----------|---------|
 | 1 | Data inspection | done | 13,580 dòng × 21 cột; 0 trùng lặp; thiếu: BuildingArea 47.5%, YearBuilt 39.6%, CouncilArea 10.1%, Car 0.5% |
 | 2 | EDA | done | Giá lệch phải (skew ≈ 2.24) -> dùng log(Price); dữ liệu 01/2016–09/2017 |
-| 3 | Define problem | approved-gate | Hợp đồng được duyệt 2026-09-29 |
+| 3 | Define problem | approved-gate | Hợp đồng chốt ngày 2026-09-29 |
 | 4 | Data cleaning | done | 7 quy tắc (Landsize=0: 1,939 dòng; BuildingArea=0/>10k: 18; Bathroom=0: 34; YearBuilt<1800: 1; Landsize>100k: 1; CouncilArea thiếu -> 'Unknown': 1,369). Không xóa dòng nào |
 | 5 | Data engineering | done | Thêm SaleMonth, HouseAge; bỏ Address, Bedroom2, Method, SellerG, Postcode; target = log(Price) |
 | 6 | Split | done | Theo thời gian: train 9,587 (→03/06/2017), val 2,239 (17/06–29/07/2017), test 1,754 (12/08–23/09/2017) |
@@ -27,7 +27,7 @@
 - Figure 02_temporal_coverage.png: dữ liệu chỉ từ 28/01/2016 đến 23/09/2017; Q1/2016 gần như trống.
 - Figure 02_price_by_category.png: giá khác biệt rõ theo loại nhà (h > t > u) và vùng.
 
-## Prediction contract (đã duyệt ở cổng A, 2026-09-29)
+## Prediction contract (chốt ngày 2026-09-29)
 - Target: Price (AUD), huấn luyện trên log(Price), báo cáo lại theo AUD.
 - Đơn vị dự đoán: một căn nhà/đơn vị đã bán ở Melbourne.
 - Thời điểm dự đoán: khi định giá, chỉ dùng thuộc tính căn nhà + vị trí + tháng/năm bán.
