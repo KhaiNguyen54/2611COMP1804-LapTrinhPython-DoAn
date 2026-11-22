@@ -106,7 +106,7 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 3.2 & Ít nhất 4 biểu đồ thuộc ít nhất 3 dạng & Mục~\ref{sec:bieudo} & Đạt (7 biểu đồ, 6 dạng) \\
 3.3 & Ít nhất 3 nhận xét có số liệu & Mục~\ref{sec:nhanxet} & Đạt (7 nhận xét) \\
 3.4 & Biểu đồ có tiêu đề, nhãn trục, đơn vị & Mục~\ref{sec:nguyentac}, \ref{sec:bieudo} & Đạt; heatmap có hai trục là tên thuộc tính nên không có đơn vị \\
-3.5 & Phân tích hiển thị được trong ứng dụng & Mục~\ref{sec:streamlit} & Chức năng đạt. \textcolor{red}{Còn thiếu: ảnh chụp màn hình thật} \\
+3.5 & Phân tích hiển thị được trong ứng dụng & Mục~\ref{sec:streamlit} & Chức năng đạt. Có ảnh chụp màn hình ở Chương~\ref{ch:giaodien} \\
 3.6 & Notebook theo luồng Dataset $\to$ Cleaning $\to$ Analysis $\to$ Visualization $\to$ Conclusions & Chương~\ref{ch:nguon} đến~\ref{ch:ketluan} & Đạt; notebook có thêm phần mô hình trước kết luận \\
 \midrule
 \multicolumn{4}{@{}l}{\textbf{Mục 4. Mô hình Machine Learning}} \\
@@ -159,10 +159,9 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 \midrule
 \multicolumn{4}{@{}l}{\textbf{Mục 10. Git, kiểm thử, báo cáo}} \\
 10.1 & Commit một dòng; kiểm thử và tóm tắt trước khi gộp \texttt{main}; đổi hành vi thì cập nhật mã, kiểm thử, tài liệu và báo cáo & Lịch sử Git của kho & Là quy ước làm việc, kiểm tra bằng lịch sử Git chứ không bằng nội dung báo cáo. Phần phối hợp giữa nhiều thành viên không áp dụng vì đồ án do một sinh viên thực hiện (nhóm \Nhom) \\
-10.2 & Không dùng ảnh chụp màn hình giả; chưa có thì để khung giữ chỗ & Chương~\ref{ch:giaodien} & Đạt: mọi hình ứng dụng đang là khung giữ chỗ \\
+10.2 & Không dùng ảnh chụp màn hình giả & Chương~\ref{ch:giaodien} & Đạt: các hình giao diện là ảnh chụp thật từ ứng dụng đang chạy \\
 \end{longtable}
 
-Mục còn cần bổ sung trước khi nộp (hiển thị bằng chữ đỏ trong tệp PDF): các ảnh chụp màn hình thật.
 
 
 \chapter{Hướng dẫn cài đặt, chạy và tái lập}\label{pl:taile}
@@ -240,7 +239,7 @@ python make_figures.py          # ve lai hinh phan tich tu du lieu that
 xelatex main.tex
 xelatex main.tex
 \end{lstlisting}
-Sơ đồ kiến trúc và ER vẽ từ Mermaid bằng \texttt{report/figures/ve-so-do.sh} (cần \texttt{mmdc}). Ảnh chụp màn hình thật lưu vào \texttt{report/screenshots/} với đúng tên ghi trong từng khung giữ chỗ; thông tin bìa sửa ở đầu \texttt{main.tex}.
+Sơ đồ kiến trúc và ER vẽ từ Mermaid bằng \texttt{report/figures/ve-so-do.sh} (cần \texttt{mmdc}). Ảnh chụp màn hình ứng dụng lưu trong \texttt{report/screenshots/}; thông tin bìa sửa ở đầu \texttt{main.tex}.
 
 
 \chapter{Mô tả các bảng cơ sở dữ liệu}\label{pl:csdl}
