@@ -110,7 +110,7 @@ Coburg & h & 4 & 145,000 & 04/06/2016 \\
 Căn nhà ở Mulgrave giá 9,000,000 AUD với ba phòng là điểm bất thường lớn nhất; dự án vẫn giữ nó và coi đây là một trường hợp khó dự đoán, sẽ được nhắc lại khi phân tích sai số của mô hình.
 
 \section{Chia tập train, validation, test theo thời gian}\label{sec:chia}
-Dữ liệu có cột ngày bán nên chia theo thời gian, không chia ngẫu nhiên: mô hình được huấn luyện trên quá khứ và kiểm tra trên giai đoạn sau, đúng như khi dùng thật. Mốc chia lấy ở phân vị 70\% và 85\% của cột ngày, cắt theo ngày để không tách một ngày giữa hai tập. Bảng~\ref{tab:chia} cho kết quả và Hình~\ref{fig:split} minh họa.
+Dữ liệu có cột ngày bán nên chia theo thời gian, không chia ngẫu nhiên: mô hình được huấn luyện trên quá khứ và kiểm tra trên giai đoạn sau, đúng như khi dùng thật. Mốc chia lấy ở phân vị 70\% và 85\% của cột ngày, cắt theo ngày để không tách một ngày giữa hai tập. Kết quả được ghi ở Bảng~\ref{tab:chia} và vẽ lại ở Hình~\ref{fig:split}.
 
 \begin{table}[H]
 \centering
@@ -133,7 +133,7 @@ Test & 1,754 & 12/08/2017 & 23/09/2017 & 1,001,000 \\
 \caption{Số giao dịch theo tháng bán của ba tập: các tập nối tiếp nhau theo thời gian và không chồng lấn ngày nào.}\label{fig:split}
 \end{figure}
 
-Bảng~\ref{tab:chia} cho thấy hai điều. Thứ nhất, giá trung vị khác nhau rõ giữa các tập (816,000 ở validation, thấp hơn train 10.3\%; 1,001,000 ở test, cao hơn train 10.0\%), nên sai số đo trên validation chưa chắc bằng sai số trên test. Thứ hai, có 54 suburb (147 dòng) ở validation và 46 suburb (111 dòng) ở test chưa từng xuất hiện trong train, nên bộ mã hóa suburb phải xử lý được giá trị lạ.
+Qua Bảng~\ref{tab:chia} có thể rút ra hai điều. Thứ nhất, giá trung vị khác nhau rõ giữa các tập (816,000 ở validation, thấp hơn train 10.3\%; 1,001,000 ở test, cao hơn train 10.0\%), nên sai số đo trên validation chưa chắc bằng sai số trên test. Thứ hai, có 54 suburb (147 dòng) ở validation và 46 suburb (111 dòng) ở test chưa từng xuất hiện trong train, nên bộ mã hóa suburb phải xử lý được giá trị lạ.
 
 \paragraph{Nguyên tắc chỉ học thống kê từ train.} Mọi đại lượng được ``học'' từ dữ liệu, gồm trung vị để điền thiếu, trung bình và độ lệch chuẩn để chuẩn hóa, và bảng mã hóa mục tiêu của suburb, chỉ được tính (\texttt{fit}) trên tập train rồi áp dụng (\texttt{transform}) cho validation và test. Đoạn mã dưới đây nằm trong \texttt{build\_preprocessor()}; việc gọi \texttt{fit} chỉ trên train bảo đảm không rò rỉ thông tin từ tương lai vào quá trình học.
 

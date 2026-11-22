@@ -2,7 +2,7 @@
 
 Chương này trình bày chín phép phân tích thống kê trên dữ liệu đã làm sạch (13,580 dòng). Mỗi phép gồm \emph{mục đích}, \emph{phương pháp}, \emph{kết quả} (có số liệu) và \emph{diễn giải}, nhóm theo năm mục: thống kê mô tả (4.1), nhóm theo loại nhà, vùng, suburb và thời gian (4.2), tương quan (4.3), xu hướng theo thời gian (4.4) và so sánh các phân khúc (4.5). Giá tính bằng đô la Úc (AUD), giá trị danh nghĩa tại thời điểm bán.
 
-\paragraph{Nguồn mã của số liệu.} Không phải phép nào cũng có trong ứng dụng. Bảng~\ref{tab:nguonma} ghi mỗi phép được tính bằng mã nào và có hiển thị trong tab Phân tích hay không. Toàn bộ số liệu của chương có thể tính lại bằng \texttt{python report/tinh\_so\_lieu.py}; các hàm của \texttt{analysis.py} được script này gọi lại nguyên văn, còn các phép không có trong ứng dụng chỉ nằm ở script.
+\paragraph{Nguồn mã của số liệu.} Không phải phép nào cũng có trong ứng dụng. Bảng~\ref{tab:nguonma} cho biết mỗi phép được tính bằng đoạn mã nào và có xuất hiện trong tab Phân tích hay không. Toàn bộ số liệu của chương có thể tính lại bằng \texttt{python report/tinh\_so\_lieu.py}; các hàm của \texttt{analysis.py} được script này gọi lại nguyên văn, còn các phép không có trong ứng dụng chỉ nằm ở script.
 
 \begin{table}[H]
 \centering
@@ -35,7 +35,7 @@ df["Price"].describe()
 df["Price"].quantile([.1, .9, .99])
 df["Price"].skew(), np.log(df["Price"]).skew()
 \end{lstlisting}
-\paragraph{Kết quả.} Bảng~\ref{tab:mota-gia} và Bảng~\ref{tab:mota-so} tóm tắt kết quả.
+\paragraph{Kết quả.} Kết quả nằm ở Bảng~\ref{tab:mota-gia} (giá) và Bảng~\ref{tab:mota-so} (các thuộc tính số).
 
 \begin{table}[H]
 \centering
@@ -106,12 +106,12 @@ Căn hộ (\texttt{u}) & 3,017 & 22.2\% & 560,000 & 605,127 & 0.43 \\
 \end{tabular}
 \end{table}
 
-\paragraph{Diễn giải.} Giá trung vị của nhà riêng gấp 1.9 lần căn hộ (1,080,000 so với 560,000), nhà liền kề nằm giữa. Nhà riêng cũng có độ phân tán cao nhất (hệ số biến thiên 0.54), vì nhóm này chứa cả những căn rất đắt (tối đa 9,000,000). Trung vị của từng loại nhà cho thấy căn hộ nhỏ hơn rõ rệt (diện tích xây 75 m\textsuperscript{2}, 2 phòng) so với nhà riêng (144 m\textsuperscript{2}, 3 phòng), nhưng lại nằm gần trung tâm hơn (6.9 km so với 10.4 km). Điều này sẽ quan trọng khi đọc ảnh hưởng của khoảng cách ở Phép 8. Hình~\ref{fig:typebox} minh họa chênh lệch này.
+\paragraph{Diễn giải.} Giá trung vị của nhà riêng gấp 1.9 lần căn hộ (1,080,000 so với 560,000), nhà liền kề nằm giữa. Nhà riêng cũng có độ phân tán cao nhất (hệ số biến thiên 0.54), vì nhóm này chứa cả những căn rất đắt (tối đa 9,000,000). Trung vị của từng loại nhà cho thấy căn hộ nhỏ hơn rõ rệt (diện tích xây 75 m\textsuperscript{2}, 2 phòng) so với nhà riêng (144 m\textsuperscript{2}, 3 phòng), nhưng lại nằm gần trung tâm hơn (6.9 km so với 10.4 km). Điều này sẽ quan trọng khi đọc ảnh hưởng của khoảng cách ở Phép 8. Chênh lệch này thấy rõ trên biểu đồ hộp ở Hình~\ref{fig:typebox}.
 
 \subsection{Phép 3. Giá theo vùng và theo suburb}\label{sec:p3}
 \paragraph{Mục đích.} Xác định nơi nào đắt và rẻ, và độ chênh giữa các nơi đó lớn đến mức nào.
 \paragraph{Phương pháp.} \texttt{stats\_by(df, "Regionname")} cho 8 vùng; với suburb, lọc những suburb có ít nhất 30 giao dịch rồi sắp xếp theo trung vị (hàm \texttt{top\_suburbs()}), vì trung vị của suburb ít giao dịch dao động mạnh.
-\paragraph{Kết quả.} Bảng~\ref{tab:vung} liệt kê các vùng; Bảng~\ref{tab:suburb} liệt kê năm suburb đắt nhất và rẻ nhất. Trong 314 suburb có 125 suburb đạt ngưỡng 30 giao dịch và 59 suburb có dưới 5 giao dịch.
+\paragraph{Kết quả.} Số liệu theo vùng ở Bảng~\ref{tab:vung}, còn năm suburb đắt nhất và rẻ nhất ở Bảng~\ref{tab:suburb}. Trong 314 suburb có 125 suburb đạt ngưỡng 30 giao dịch và 59 suburb có dưới 5 giao dịch.
 
 \begin{table}[H]
 \centering
@@ -155,7 +155,7 @@ Brighton & 186 & 1,773,500 & Craigieburn & 47 & 548,000 \\
 
 \subsection{Phép 4. Giá theo năm và theo quý}\label{sec:p4}
 \paragraph{Mục đích.} Có cái nhìn đầu tiên về việc giá thay đổi thế nào theo thời gian bán.
-\paragraph{Phương pháp.} Nhóm theo năm và theo quý của cột \texttt{Date} (đoạn mã dưới đây), tính số giao dịch và trung vị.
+\paragraph{Phương pháp.} Nhóm theo năm và theo quý của cột \texttt{Date} (đoạn mã bên dưới), tính số giao dịch và trung vị.
 \begin{lstlisting}
 df.groupby(df["Date"].dt.year)["Price"].agg(["count", "median", "mean"])
 df.groupby(df["Date"].dt.to_period("Q"))["Price"].median()

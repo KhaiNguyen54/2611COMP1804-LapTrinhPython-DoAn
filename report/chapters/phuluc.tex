@@ -1,7 +1,7 @@
 \chapter{Bảng đầy đủ quy tắc làm sạch}\label{pl:quytac}
 
 \section*{A.1. Bảy quy tắc và đoạn mã tương ứng}
-Mã nguồn dưới đây là hàm \texttt{clean()} trong \texttt{ml\_pipeline/features.py}. Các quy tắc không dùng thống kê của tập dữ liệu nào, nên áp dụng giống hệt cho dữ liệu huấn luyện và dữ liệu nhập từ giao diện.
+Đoạn mã sau là hàm \texttt{clean()} trong \texttt{ml\_pipeline/features.py}. Các quy tắc không dùng thống kê của tập dữ liệu nào, nên áp dụng giống hệt cho dữ liệu huấn luyện và dữ liệu nhập từ giao diện.
 
 \begin{table}[H]
 \centering
@@ -163,7 +163,7 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 
 \chapter{Hướng dẫn cài đặt, chạy và tái lập}\label{pl:taile}
 
-Các lệnh dưới đây bắt đầu từ thư mục gốc của kho mã và ghi rõ khi cần chuyển thư mục. Dữ liệu thô nằm ở \texttt{data/melb\_data.csv}; không cần tải thêm gì. Cần Python 3.12 (phiên bản dùng trong Docker và CI).
+Các lệnh bắt đầu từ thư mục gốc của kho mã và ghi rõ khi cần chuyển thư mục. Dữ liệu thô nằm ở \texttt{data/melb\_data.csv}; không cần tải thêm gì. Cần Python 3.12 (phiên bản dùng trong Docker và CI).
 
 \section*{C.1. Cài đặt}
 \begin{lstlisting}[language=bash]
@@ -241,7 +241,7 @@ Sơ đồ kiến trúc và ER vẽ từ Mermaid bằng \texttt{report/figures/ve
 
 \chapter{Mô tả các bảng cơ sở dữ liệu}\label{pl:csdl}
 
-Bốn bảng dưới đây được tạo bởi \texttt{ml\_pipeline/sql/schema.sql}; quan hệ giữa chúng ở Hình~\ref{fig:er} và các ràng buộc ở Bảng~\ref{tab:rangbuoc}. Cột ``NULL'' cho biết cột có cho phép giá trị rỗng hay không.
+Bốn bảng được tạo bởi \texttt{ml\_pipeline/sql/schema.sql}; quan hệ giữa chúng ở Hình~\ref{fig:er} và các ràng buộc ở Bảng~\ref{tab:rangbuoc}. Cột ``NULL'' cho biết cột có cho phép giá trị rỗng hay không.
 
 \begin{longtable}{@{}L{3.7cm} L{3.4cm} c L{5.3cm}@{}}
 \caption{Các cột của bảng \texttt{users}}\label{tab:db-users}\\
@@ -351,7 +351,7 @@ Cột & Kiểu & NULL & Ý nghĩa và ràng buộc \\
 
 \chapter{Danh sách kiểm thử tự động}\label{pl:kiemthu}
 
-Bộ kiểm thử có 182 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}. Danh sách dưới đây là tên hàm kiểm thử, lấy trực tiếp từ kết quả thu thập của \texttt{pytest}; dấu $\times n$ nghĩa là hàm được tham số hóa và chạy $n$ lần với các đầu vào khác nhau. Tên ca viết không dấu để dùng làm định danh Python.
+Bộ kiểm thử có 182 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}. Danh sách bên dưới gồm tên các hàm kiểm thử, lấy trực tiếp từ kết quả thu thập của \texttt{pytest}; dấu $\times n$ nghĩa là hàm được tham số hóa và chạy $n$ lần với các đầu vào khác nhau. Tên ca viết không dấu để dùng làm định danh Python.
 
 \section*{\texttt{test\_features.py} (7 ca)}
 \begin{enumerate}[nosep,leftmargin=2.2em]

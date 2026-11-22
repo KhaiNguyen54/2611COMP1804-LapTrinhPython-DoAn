@@ -3,7 +3,7 @@
 Chương này mô tả cách các thành phần của ứng dụng nối với nhau, cơ sở dữ liệu MySQL, cơ chế tài khoản và phân quyền, và các lớp bảo vệ đầu vào. Nội dung bám theo \texttt{docs/02\_KienTruc.md}, \texttt{docs/03\_CoSoDuLieu.md} và mã nguồn trong \texttt{ml\_pipeline/}.
 
 \section{Kiến trúc tổng thể}\label{sec:kientruc}
-Ứng dụng là một chương trình Streamlit duy nhất, gồm bốn lớp (dữ liệu, xử lý, mô hình, giao diện) và một cơ sở dữ liệu MySQL. Hình~\ref{fig:kientruc} cho thấy luồng dữ liệu: tệp CSV gốc được làm sạch bằng \texttt{features.py}, chia theo thời gian, huấn luyện thành mô hình dùng trong \texttt{predictor.py}; cùng dữ liệu đó được \texttt{analysis.py} dùng cho tab phân tích và được \texttt{init\_db.py} nạp vào MySQL. Hai luồng phụ là dữ liệu từ Internet (qua \texttt{online.py}) và CSV giá bất kỳ của người dùng (qua \texttt{automl.py}).
+Ứng dụng là một chương trình Streamlit duy nhất, gồm bốn lớp (dữ liệu, xử lý, mô hình, giao diện) và một cơ sở dữ liệu MySQL. Luồng dữ liệu (Hình~\ref{fig:kientruc}) đi như sau: tệp CSV gốc được làm sạch bằng \texttt{features.py}, chia theo thời gian, huấn luyện thành mô hình dùng trong \texttt{predictor.py}; cùng dữ liệu đó được \texttt{analysis.py} dùng cho tab phân tích và được \texttt{init\_db.py} nạp vào MySQL. Hai luồng phụ là dữ liệu từ Internet (qua \texttt{online.py}) và CSV giá bất kỳ của người dùng (qua \texttt{automl.py}).
 
 \begin{figure}[H]
 \centering
@@ -11,7 +11,7 @@ Chương này mô tả cách các thành phần của ứng dụng nối với n
 \caption{Kiến trúc tổng quan và luồng dữ liệu của ứng dụng.}\label{fig:kientruc}
 \end{figure}
 
-Bảng~\ref{tab:thanhphan} liệt kê các tệp chính và vai trò. Một quyết định quan trọng là \texttt{features.py} được dùng chung cho cả huấn luyện lẫn giao diện, nên dữ liệu đi vào mô hình lúc dự đoán được xử lý đúng như lúc học và hai phía không lệch nhau.
+Các tệp chính và vai trò của chúng có trong Bảng~\ref{tab:thanhphan}. Một quyết định quan trọng là \texttt{features.py} được dùng chung cho cả huấn luyện lẫn giao diện, nên dữ liệu đi vào mô hình lúc dự đoán được xử lý đúng như lúc học và hai phía không lệch nhau.
 
 \begin{table}[H]
 \centering
@@ -97,7 +97,7 @@ Mọi thao tác SQL nằm trong \texttt{db.py}, giao diện không viết SQL. C
 
 \section{Tài khoản và phân quyền}\label{sec:phanquyen}
 \subsection{Ba mức quyền}
-Ứng dụng có ba nhóm: khách (chưa đăng nhập), người dùng (\texttt{user}) và quản trị viên (\texttt{admin}). Bảng~\ref{tab:quyen} tóm tắt quyền của từng nhóm.
+Ứng dụng có ba nhóm: khách (chưa đăng nhập), người dùng (\texttt{user}) và quản trị viên (\texttt{admin}). Quyền của từng nhóm được tóm lại ở Bảng~\ref{tab:quyen}.
 
 \begin{table}[H]
 \centering
@@ -136,7 +136,7 @@ Mật khẩu không bao giờ được lưu hay ghi log ở dạng thô. Hàm \t
 \end{itemize}
 
 \section{Kiểm tra và bảo vệ đầu vào}\label{sec:baomat}
-Bảng~\ref{tab:baomat} liệt kê các rủi ro đầu vào đã được tính đến và cách xử lý; các biện pháp này được kiểm thử tự động ở mức đã nêu trong Phụ lục~\ref{pl:kiemthu}.
+Các rủi ro đầu vào đã được tính đến và cách xử lý nằm ở Bảng~\ref{tab:baomat}; các biện pháp này được kiểm thử tự động ở mức đã nêu trong Phụ lục~\ref{pl:kiemthu}.
 
 \begin{table}[H]
 \centering
