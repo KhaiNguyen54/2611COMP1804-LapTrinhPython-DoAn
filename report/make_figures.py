@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "ml_pipeline"))
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 import numpy as np
 import pandas as pd
 import seaborn as sns
@@ -74,6 +75,10 @@ def f_split(d):
     for name, p, c in parts:
         m = p.groupby(p.Date.dt.to_period("M")).size()
         ax.bar(m.index.to_timestamp(), m.values, width=20, color=c, label=f"{name} ({len(p):,} dòng)")
+    ax.xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%m/%Y"))
+    ax.tick_params(axis="x", labelsize=8)
+    plt.setp(ax.get_xticklabels(), rotation=45, ha="right")
     ax.set_xlabel("Tháng bán")
     ax.set_ylabel("Số giao dịch")
     ax.set_title("Chia dữ liệu theo thời gian: train < validation < test")

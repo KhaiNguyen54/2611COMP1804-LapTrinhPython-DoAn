@@ -28,7 +28,7 @@ CKAN là phần mềm cổng dữ liệu mở được nhiều chính phủ dùn
 \section{Chống tấn công SSRF}\label{sec:ssrf}
 \paragraph{Vấn đề.} Khi người dùng nhập một địa chỉ và \emph{máy chủ} ứng dụng tự mở kết nối tới đó, kẻ xấu có thể nhập địa chỉ trỏ tới những nơi máy chủ truy cập được nhưng họ thì không: dịch vụ nội bộ, cơ sở dữ liệu trong mạng riêng, hoặc điểm cấp thông tin xác thực của nền tảng đám mây (\texttt{169.254.169.254}). Đây là lỗ hổng SSRF~[7]. Vì tính năng này đặt máy chủ vào đúng vị trí đó, nó được thiết kế phòng thủ từ đầu và chỉ mở cho người đã đăng nhập (Mục~\ref{sec:phanquyen}).
 
-\paragraph{Các lớp chặn.} Bảng~\ref{tab:ssrf} liệt kê các lớp và lý do; mỗi lớp có kiểm thử riêng bằng một máy chủ HTTP giả chạy trên máy, không phụ thuộc Internet.
+\paragraph{Các lớp chặn.} Các lớp chặn và lý do của từng lớp nằm ở Bảng~\ref{tab:ssrf}; mỗi lớp có kiểm thử riêng bằng một máy chủ HTTP giả chạy trên máy, không phụ thuộc Internet.
 
 \begin{table}[H]
 \centering
