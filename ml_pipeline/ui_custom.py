@@ -5,6 +5,7 @@ import pathlib
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter, MaxNLocator
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -201,7 +202,12 @@ def _step_results(m):
     names = list(meta["val"]); mae = [meta["val"][n]["MAE"] for n in names]
     f, ax = plt.subplots(figsize=(5.5, 3.8))
     bars = ax.barh(names, mae, color=["#999" if n.startswith("Baseline") else ("#c0504d" if n == meta["best_model"] else "#4f81bd") for n in names])
-    ax.bar_label(bars, fmt="%.0f"); ax.set_xlabel("MAE trên validation (thấp hơn là tốt hơn)"); ax.set_title("So sánh mô hình")
+    # Số trên thanh có dấu phân cách nghìn, chừa chỗ bên phải để không bị cắt; trục x tính theo nghìn AUD, ít vạch để nhãn không dính nhau
+    ax.bar_label(bars, labels=[f"{v:,.0f}" for v in mae], padding=4)
+    ax.set_xlim(0, max(mae) * 1.22)
+    ax.xaxis.set_major_locator(MaxNLocator(4))
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v / 1000:,.0f}"))
+    ax.set_xlabel("MAE trên validation (nghìn AUD, thấp hơn là tốt hơn)"); ax.set_title("So sánh mô hình")
     f.tight_layout(); cols[0].pyplot(f); plt.close(f)
     imp = meta["importance"][::-1]
     f, ax = plt.subplots(figsize=(5.5, 3.8))
