@@ -15,7 +15,7 @@ Tab & Chức năng & Ai dùng được \\
 \midrule
 Dự đoán & Nhập thông tin nhà, xem giá dự đoán, khoảng 80\%, so với trung vị suburb; lưu vào lịch sử & Mọi người (lưu cần đăng nhập) \\
 Phân tích dữ liệu & Tổng quan, nhận xét tự sinh, sáu biểu đồ, bảng thống kê & Mọi người \\
-Dữ liệu của bạn & Tải CSV giá bất kỳ hoặc lấy từ Internet, huấn luyện, dự đoán đơn và hàng loạt (Chương~\ref{ch:morong}) & Mọi người (lấy từ Internet và lưu mô hình cần đăng nhập) \\
+Dữ liệu nạp vào & Tải CSV giá bất kỳ hoặc lấy từ Internet, huấn luyện, dự đoán đơn và hàng loạt (Chương~\ref{ch:morong}) & Mọi người (lấy từ Internet và lưu mô hình cần đăng nhập) \\
 Quản lý nhà & Tìm, lọc, thêm, sửa, xóa dữ liệu nhà trong MySQL & Xem: mọi người; ghi: theo phân quyền \\
 Lịch sử dự đoán & Xem, ghi giá thực tế, xóa các lượt đã lưu & Người đã đăng nhập \\
 Về mô hình & Sai số trên tập test, các lưu ý khi dùng, sơ đồ pipeline & Mọi người \\
@@ -26,7 +26,7 @@ Tài khoản & Xem danh sách, đổi vai trò, đặt lại mật khẩu, xóa 
 
 \anhchup{dang-nhap.png}{Thanh bên: đăng nhập và đăng ký.}{fig:app-dangnhap}
 
-Khi chưa kết nối được MySQL, thanh bên chỉ báo rằng cần kết nối để đăng nhập, các tab Dự đoán, Phân tích dữ liệu, Dữ liệu của bạn và Về mô hình vẫn chạy bình thường, còn tab Quản lý nhà và Lịch sử dự đoán hiện thông báo lỗi kèm nút \emph{Thử kết nối lại}. Việc tách này có chủ đích: người đánh giá hoặc người dùng thử có thể xem phần mô hình mà không phải cài MySQL.
+Khi chưa kết nối được MySQL, thanh bên chỉ báo rằng cần kết nối để đăng nhập, các tab Dự đoán, Phân tích dữ liệu, Dữ liệu nạp vào và Về mô hình vẫn chạy bình thường, còn tab Quản lý nhà và Lịch sử dự đoán hiện thông báo lỗi kèm nút \emph{Thử kết nối lại}. Việc tách này có chủ đích: người đánh giá hoặc người dùng thử có thể xem phần mô hình mà không phải cài MySQL.
 
 \section{Hiển thị phân tích dữ liệu}\label{sec:streamlit}
 Các biểu đồ và bảng thống kê ở Chương~\ref{ch:phantich} cũng được hiển thị trong tab \emph{Phân tích dữ liệu}. Tab này gọi các hàm của \texttt{analysis.py}, nên các bảng và biểu đồ có trong tab khớp với báo cáo; các phép tính chỉ có trong báo cáo (Bảng~\ref{tab:nguonma}) không hiển thị ở đây. Tab xem được mà không cần đăng nhập. Tab gồm bốn khối: thẻ tổng quan (số giao dịch, số suburb, giá trung vị, giai đoạn) kèm tỷ lệ thiếu sau làm sạch; các nhận xét tự sinh từ dữ liệu bằng mã (không gõ tay); lưới sáu biểu đồ; và ba bảng thống kê \texttt{groupby} theo loại nhà, theo vùng và theo khoảng cách.
