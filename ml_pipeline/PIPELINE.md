@@ -19,11 +19,6 @@
 | 15 | Deployment / interface | done | app.py (Streamlit) + models/best_pipeline.joblib + models/app_metadata.json; sơ đồ figures/architecture.png; đã kiểm thử tự động bằng AppTest |
 | 16 | Monitoring plan | done | Xem mục Monitoring bên dưới |
 
-- Gate A: approved 2026-09-29
-- Gate B: approved 2026-09-29
-- Gate C: approved 2026-09-29
-- Gate D: approved 2026-09-29
-
 ## Figures
 - Figure 01_missingness.png: BuildingArea và YearBuilt thiếu gần một nửa; cần chiến lược điền/đánh dấu thiếu, không được xóa dòng.
 - Figure 02_target_distribution.png: giá lệch phải mạnh; log(giá) đối xứng hơn nên phù hợp làm mục tiêu huấn luyện.
