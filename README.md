@@ -21,7 +21,7 @@ Sự cố thường gặp khi chạy Docker:
 Đăng ký hoặc đăng nhập ở thanh bên (cần MySQL). Khách vẫn dự đoán, xem phân tích, tìm kiếm nhà và huấn luyện thử trên CSV của mình. Đăng nhập để lưu lịch sử dự đoán, thêm nhà (và sửa/xóa nhà do mình thêm), lưu mô hình; quản trị viên còn sửa/xóa mọi nhà và quản lý tài khoản. Phân quyền chi tiết: [docs/02_KienTruc.md](docs/02_KienTruc.md). Tạo quản trị viên đầu tiên khi chạy không Docker: `python manage_users.py add TEN --role admin`.
 
 ## Huấn luyện trên dữ liệu người dùng
-Tab **Dữ liệu của bạn**: tải CSV có cột giá (hoặc bấm "Dùng dữ liệu mẫu"), chọn cột giá, bấm Huấn luyện. Sau khi đăng nhập còn có thể lấy dữ liệu từ Internet: dán đường dẫn trực tiếp tới CSV/JSON hoặc tìm bộ dữ liệu trên cổng dữ liệu mở CKAN (mặc định data.gov.au); ứng dụng hiển thị nguồn và giấy phép. Ứng dụng tự làm sạch, chia dữ liệu (theo thời gian nếu có cột ngày), huấn luyện baseline cùng 3 mô hình, báo sai số trên tập test rồi cho dự đoán một dòng hoặc cả tệp CSV.
+Tab **Dữ liệu nạp vào**: tải CSV có cột giá (hoặc bấm "Dùng dữ liệu mẫu"), chọn cột giá, bấm Huấn luyện. Sau khi đăng nhập còn có thể lấy dữ liệu từ Internet: dán đường dẫn trực tiếp tới CSV/JSON hoặc tìm bộ dữ liệu trên cổng dữ liệu mở CKAN (mặc định data.gov.au); ứng dụng hiển thị nguồn và giấy phép. Ứng dụng tự làm sạch, chia dữ liệu (theo thời gian nếu có cột ngày), huấn luyện baseline cùng 3 mô hình, báo sai số trên tập test rồi cho dự đoán một dòng hoặc cả tệp CSV.
 
 ## Chạy ứng dụng
 ```
@@ -31,7 +31,7 @@ streamlit run app.py
 ```
 Lần đầu chạy, ứng dụng tự huấn luyện lại mô hình tại máy (vài chục giây) rồi lưu để các lần sau mở nhanh.
 
-Các tab **Dự đoán**, **Phân tích dữ liệu**, **Dữ liệu của bạn**, **Về mô hình** dùng được ngay. Hai tab **Quản lý nhà** và **Lịch sử dự đoán**, cùng đăng nhập, cần MySQL:
+Các tab **Dự đoán**, **Phân tích dữ liệu**, **Dữ liệu nạp vào**, **Về mô hình** dùng được ngay. Hai tab **Quản lý nhà** và **Lịch sử dự đoán**, cùng đăng nhập, cần MySQL:
 ```
 copy .env.example .env      # (Windows)  hoặc: cp .env.example .env
 # điền MYSQL_USER, MYSQL_PASSWORD... trong .env
