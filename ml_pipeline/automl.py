@@ -14,8 +14,9 @@ import io
 import json
 import pathlib
 import re
-import warnings
+import tempfile
 from dataclasses import dataclass, field
+from zipfile import BadZipFile, ZipFile
 
 import joblib
 import numpy as np
@@ -40,7 +41,7 @@ ID_HINT = re.compile(r"(^|[^a-z])(id|index|stt|uuid)([^a-z]|$)", re.I)
 
 
 # ------------------------------------------------------------------ đọc dữ liệu
-def read_csv_bytes(data: bytes) -> pd.DataFrame:
+def read_csv_bytes(data: bytes, *, min_columns: int = 2) -> pd.DataFrame:
     """Đọc CSV tải lên: tự thử mã hóa và dấu phân cách (, ; tab |)."""
     text = None
     for enc in ("utf-8-sig", "utf-8", "cp1258", "latin-1"):
@@ -57,21 +58,27 @@ def read_csv_bytes(data: bytes) -> pd.DataFrame:
         delim = ","
     df = pd.read_csv(io.StringIO(text), sep=delim)
     df.columns = [str(c).strip() for c in df.columns]
-    if df.shape[1] < 2:
+    if not df.columns.is_unique:
+        raise ValueError("Tệp có tên cột trùng nhau sau khi bỏ khoảng trắng.")
+    if df.shape[1] < min_columns:
         raise ValueError("Tệp cần có ít nhất 2 cột (1 cột giá và ít nhất 1 cột đặc trưng).")
     return df
 
 
-def _to_numeric(s: pd.Series):
-    """Chuỗi như '1,250,000' hoặc '$900k'-không-có-k -> số; trả None nếu dưới 95% giá trị parse được."""
+def _parse_numeric(s: pd.Series) -> pd.Series:
     if pd.api.types.is_numeric_dtype(s):
         return s
-    nn = s.dropna()
-    if nn.empty:
-        return None
     clean = s.astype("string").str.replace(r"[\s,$€£₫%]", "", regex=True)
-    num = pd.to_numeric(clean, errors="coerce")
-    return num if num.notna().sum() >= 0.95 * len(nn) else None
+    return pd.to_numeric(clean, errors="coerce")
+
+
+def _to_numeric(s: pd.Series):
+    """Nhận diện cột số, kể cả chuỗi định dạng tiền, nếu đọc được ít nhất 95%."""
+    if pd.api.types.is_numeric_dtype(s):
+        return s
+    num = _parse_numeric(s)
+    n = s.notna().sum()
+    return num if n and num.notna().sum() >= 0.95 * n else None
 
 
 def _guess_dayfirst(sample: pd.Series) -> bool:
@@ -88,17 +95,24 @@ def _guess_dayfirst(sample: pd.Series) -> bool:
     return True
 
 
+def _date_values(s: pd.Series, dayfirst: bool) -> pd.Series:
+    """Đọc ISO theo năm-tháng-ngày và dùng dayfirst cho các dạng ngày còn lại."""
+    text = s.astype("string").str.strip()
+    iso = text.str.match(r"^\d{4}-\d{2}-\d{2}(?:$|[T ])", na=False)
+    dates = pd.to_datetime(text.where(iso), format="ISO8601", errors="coerce", utc=True)
+    dates.loc[~iso] = pd.to_datetime(text.loc[~iso], format="mixed", errors="coerce", dayfirst=dayfirst, utc=True)
+    return dates.dt.tz_convert(None)
+
+
 def _parse_dates(s: pd.Series):
     """Trả (chuỗi datetime, dayfirst) nếu cột là ngày (≥90% parse được), ngược lại None."""
     if pd.api.types.is_datetime64_any_dtype(s):
-        return s, False
+        return _date_values(s, False), False
     if pd.api.types.is_numeric_dtype(s) or s.dropna().empty:
         return None
     text = s.astype("string")
     dayfirst = _guess_dayfirst(text.dropna().head(5000))
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        parsed = pd.to_datetime(text.where(text.notna()).astype(object), errors="coerce", dayfirst=dayfirst)
+    parsed = _date_values(text, dayfirst)
     if parsed.notna().sum() < 0.9 * text.notna().sum():
         return None
     return parsed, dayfirst
@@ -130,17 +144,13 @@ def _derive(raw: pd.DataFrame, spec: dict) -> pd.DataFrame:
     """Áp dụng đúng các phép biến đổi đã học: ép số, tách ngày thành tháng/thứ, chọn đúng cột đặc trưng."""
     d = pd.DataFrame(index=raw.index)
     for c in spec["numeric_in"]:
-        d[c] = pd.to_numeric(raw[c], errors="coerce") if c in raw else np.nan
-        if c in raw and not pd.api.types.is_numeric_dtype(raw[c]):
-            d[c] = _to_numeric(raw[c]) if _to_numeric(raw[c]) is not None else d[c]
+        d[c] = _parse_numeric(raw[c]) if c in raw else np.nan
     for c in spec["category_in"]:
         d[c] = raw[c].astype("string").str.strip() if c in raw else pd.NA
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        for c, dayfirst in spec["date_in"].items():
-            dt_ = pd.to_datetime(raw[c], errors="coerce", dayfirst=dayfirst) if c in raw else pd.Series(pd.NaT, index=raw.index)
-            d[f"{c}__thang"] = dt_.dt.month
-            d[f"{c}__thu"] = dt_.dt.dayofweek
+    for c, dayfirst in spec["date_in"].items():
+        dates = _date_values(raw[c], dayfirst) if c in raw else pd.Series(pd.NaT, index=raw.index)
+        d[f"{c}__thang"] = dates.dt.month
+        d[f"{c}__thu"] = dates.dt.dayofweek
     return d[spec["features"]]
 
 
@@ -157,6 +167,7 @@ class Prepared:
     X: pd.DataFrame
     y: pd.Series
     dates: object
+    indices: tuple
     spec: dict
     rules: list
     log_target: bool
@@ -169,10 +180,10 @@ def _clean_rows(df: pd.DataFrame, target: str, seed: int, rules: list) -> pd.Dat
     if n0 > MAX_ROWS:
         df = df.sample(MAX_ROWS, random_state=seed)
         rules.append((f"Lấy ngẫu nhiên {MAX_ROWS:,} dòng để huấn luyện nhanh", n0 - MAX_ROWS))
-    y_all = _to_numeric(df[target])
-    if y_all is None:
+    y_all = _parse_numeric(df[target])
+    if not y_all.notna().any():
         raise ValueError(f"Cột '{target}' không phải số, không thể làm cột giá cần dự đoán.")
-    df[target] = pd.to_numeric(y_all, errors="coerce")
+    df[target] = y_all
     bad = df[target].isna() | ~np.isfinite(df[target].astype(float))
     if bad.any():
         rules.append(("Bỏ dòng thiếu hoặc không hợp lệ ở cột giá", int(bad.sum())))
@@ -248,9 +259,12 @@ def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), s
     if len(df) < WARN_ROWS:
         warns.append(f"Dữ liệu nhỏ ({len(df)} dòng): kết quả sai số kém ổn định, chỉ nên xem như tham khảo.")
 
-    numeric_in, category_in, date_in, dropped = _classify_columns(df, {target, *drop_cols})
+    indices = split_indices(len(df), dates, seed)
+    train = df.iloc[indices[0]].copy()
     y = df[target].astype(float)
-    leaky = _find_leaky(df, y, numeric_in)
+    y_train = y.iloc[indices[0]]
+    numeric_in, category_in, date_in, dropped = _classify_columns(train, {target, *drop_cols})
+    leaky = _find_leaky(train, y_train, numeric_in)
     if leaky:
         numeric_in = [c for c in numeric_in if c not in leaky]
         dropped += [(c, "gần như trùng cột giá (nghi rò rỉ đáp án)") for c in leaky]
@@ -262,10 +276,10 @@ def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), s
     spec = {"numeric_in": numeric_in, "category_in": category_in, "date_in": date_in,
             "features": numeric_in + category_in + [f"{c}__{p}" for c in date_in for p in ("thang", "thu")]}
     X = _derive(df, spec)
-    log_target = bool(y.min() > 0 and abs(y.skew()) > 1.0)
+    log_target = bool(y_train.min() > 0 and abs(y_train.skew()) > 1.0)
     if log_target:
         rules.append(("Huấn luyện trên log(giá) vì giá lệch phải mạnh (kết quả vẫn báo bằng đơn vị gốc)", 0))
-    return Prepared(X, y, dates, spec, rules, log_target, warns)
+    return Prepared(X, y, dates, indices, spec, rules, log_target, warns)
 
 
 # ------------------------------------------------------------------ chia dữ liệu
@@ -274,12 +288,15 @@ def split_indices(n: int, dates=None, seed: int = SEED, frac=(0.70, 0.15)) -> tu
     if dates is not None:
         order = np.argsort(dates.values, kind="stable")
         d = dates.values[order]
-        t1, t2 = np.quantile(d.astype("int64"), frac[0]), np.quantile(d.astype("int64"), frac[0] + frac[1])
-        di = d.astype("int64")
-        tr, va, te = order[di <= t1], order[(di > t1) & (di <= t2)], order[di > t2]
-        if min(len(tr), len(va), len(te)) < 5:  # quá nhiều dòng cùng một ngày -> cắt theo thứ tự dòng
-            a, b = int(n * frac[0]), int(n * (frac[0] + frac[1]))
-            tr, va, te = order[:a], order[a:b], order[b:]
+        cuts = np.flatnonzero(d[1:] != d[:-1]) + 1
+        cuts = cuts[(cuts >= 5) & (cuts <= n - 5)]
+        if len(cuts) < 2 or cuts[-1] - cuts[0] < 5:
+            raise ValueError("Không đủ mốc ngày để chia ba tập theo thời gian, mỗi tập cần ít nhất 5 dòng.")
+        first = cuts[cuts <= cuts[-1] - 5]
+        a = first[np.argmin(abs(first - n * frac[0]))]
+        second = cuts[cuts >= a + 5]
+        b = second[np.argmin(abs(second - n * sum(frac)))]
+        tr, va, te = order[:a], order[a:b], order[b:]
     else:
         order = np.random.default_rng(seed).permutation(n)
         a, b = int(n * frac[0]), int(n * (frac[0] + frac[1]))
@@ -357,7 +374,7 @@ def _fit_all(Xtr, ytr, Xva, yva, fwd, inv, seed) -> dict:
 
 def _residual_interval(yva, pva, log_target: bool) -> dict:
     """Khoảng ước lượng 80% từ phần dư trên validation (tỉ lệ nếu huấn luyện trên log, ngược lại cộng trừ)."""
-    if log_target:
+    if log_target and np.all(yva > 0):
         resid, interval = np.log(yva / np.maximum(pva, 1e-9)), {"mode": "ratio"}
     else:
         resid, interval = yva - pva, {"mode": "add"}
@@ -377,24 +394,27 @@ def _result_warnings(test_m: dict, val_mae: float, has_time: bool) -> list:
     return out
 
 
-def _importance(pipe, Xva, yva, fwd, seed: int) -> list:
+def _importance(pipe, Xva, yva, inv, seed: int) -> list:
     """Mức quan trọng đặc trưng (hoán vị trên validation, chỉ để giải thích)."""
     idx = np.random.default_rng(seed).choice(len(Xva), min(len(Xva), 1500), replace=False)
-    imp = permutation_importance(pipe, Xva.iloc[idx], fwd(yva[idx]), n_repeats=3, random_state=seed,
-                                 scoring="neg_mean_absolute_error")
+
+    def score(model, X, y):
+        return -np.abs(y - inv(model.predict(X))).mean()
+
+    imp = permutation_importance(pipe, Xva.iloc[idx], yva[idx], n_repeats=3, random_state=seed, scoring=score)
     ranked = sorted(zip(Xva.columns, imp.importances_mean), key=lambda t: -t[1])[:12]
     return [[a, float(b)] for a, b in ranked]
 
 
-def _input_schema(p: Prepared) -> dict:
+def _input_schema(Xtr: pd.DataFrame, spec: dict) -> dict:
     """Mô tả từng cột đầu vào (khoảng giá trị, danh sách lựa chọn) để giao diện dựng form."""
     schema = {}
-    for c in p.spec["numeric_in"]:
-        s = p.X[c].dropna()
+    for c in spec["numeric_in"]:
+        s = Xtr[c].dropna()
         schema[c] = {"kind": "number", "median": float(s.median()), "min": float(s.min()), "max": float(s.max())}
-    for c in p.spec["category_in"]:
-        schema[c] = {"kind": "category", "choices": [str(v) for v in p.X[c].dropna().value_counts().head(200).index]}
-    for c in p.spec["date_in"]:
+    for c in spec["category_in"]:
+        schema[c] = {"kind": "category", "choices": [str(v) for v in Xtr[c].dropna().value_counts().head(200).index]}
+    for c in spec["date_in"]:
         schema[c] = {"kind": "date"}
     return schema
 
@@ -403,10 +423,10 @@ def train(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), see
     p = prepare(df, target, time_col, drop_cols, seed)
     X, y = _as_object(p.X), p.y
     warns = list(p.warnings)
-    if not time_col and detect_time_columns(df.drop(columns=[target, *drop_cols], errors="ignore")):
+    if not time_col and p.spec["date_in"]:
         warns.append("Dữ liệu có cột ngày nhưng bạn không chọn chia theo thời gian: dữ liệu được chia ngẫu nhiên, "
                      "sai số có thể lạc quan hơn thực tế khi dự đoán tương lai.")
-    tr, va, te = split_indices(len(X), p.dates, seed)
+    tr, va, te = p.indices
     Xtr, Xva, Xte = X.iloc[tr], X.iloc[va], X.iloc[te]
     ytr, yva, yte = y.iloc[tr].values, y.iloc[va].values, y.iloc[te].values
     fwd, inv = (np.log, np.exp) if p.log_target else (_identity, _identity)
@@ -428,10 +448,10 @@ def train(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), see
     meta = {
         "target": target, "time_col": time_col, "log_target": p.log_target, "best_model": best,
         "n_rows": int(len(X)), "n_train": int(len(tr)), "n_val": int(len(va)), "n_test": int(len(te)),
-        "split": "theo thời gian" if time_col else "ngẫu nhiên", "interval": interval, "schema": _input_schema(p),
+        "split": "theo thời gian" if time_col else "ngẫu nhiên", "interval": interval, "schema": _input_schema(Xtr, p.spec),
         "val": {n: r["val"] for n, r in results.items()}, "test": {"model": test_m, "baseline": test_base},
         "rules": [list(r) for r in p.rules], "warnings": warns,
-        "importance": _importance(best_pipe, Xva, yva, fwd, seed),
+        "importance": _importance(best_pipe, Xva, yva, inv, seed),
         "sklearn": sklearn.__version__, "trained_at": pd.Timestamp.now().isoformat(timespec="seconds"),
     }
     ev = {"y_test": yte, "p_test": pte, "y_val": yva, "p_val": pva}
@@ -464,29 +484,42 @@ def _slug(name: str) -> str:
     return s
 
 
-def save(m: TrainedModel, name: str) -> str:
+def _owner_dir(owner_id: int) -> pathlib.Path:
+    if type(owner_id) is not int or owner_id <= 0:
+        raise ValueError("Cần tài khoản hợp lệ để lưu hoặc nạp mô hình.")
+    return MODEL_DIR / str(owner_id)
+
+
+def save(m: TrainedModel, name: str, *, owner_id: int) -> str:
     slug = _slug(name)
-    MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"pipeline": m.pipeline, "spec": m.spec, "meta": m.meta}, MODEL_DIR / f"{slug}.joblib")
-    (MODEL_DIR / f"{slug}.json").write_text(json.dumps(m.meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    directory = _owner_dir(owner_id)
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=directory) as tmp:
+        path = pathlib.Path(tmp) / "model.zip"
+        with ZipFile(path, "w") as bundle:
+            bundle.writestr("meta.json", json.dumps(m.meta, ensure_ascii=False))
+            with bundle.open("model.joblib", "w", force_zip64=True) as artifact:
+                joblib.dump({"pipeline": m.pipeline, "spec": m.spec}, artifact)
+        path.replace(directory / f"{slug}.zip")
     return slug
 
 
-def list_saved() -> list:
+def list_saved(*, owner_id: int) -> list:
     out = []
-    for f in sorted(MODEL_DIR.glob("*.json")) if MODEL_DIR.exists() else []:
+    for path in sorted(_owner_dir(owner_id).glob("*.zip")):
         try:
-            meta = json.loads(f.read_text(encoding="utf-8"))
-            out.append({"name": f.stem, "target": meta["target"], "trained_at": meta["trained_at"], "mae": meta["test"]["model"]["MAE"]})
-        except (OSError, ValueError, KeyError):
+            with ZipFile(path) as bundle:
+                meta = json.loads(bundle.read("meta.json"))
+            out.append({"name": path.stem, "target": meta["target"], "trained_at": meta["trained_at"], "mae": meta["test"]["model"]["MAE"]})
+        except (OSError, ValueError, KeyError, BadZipFile):
             continue
     return out
 
 
-def load(name: str) -> TrainedModel:
+def load(name: str, *, owner_id: int) -> TrainedModel:
     """Nạp mô hình do chính ứng dụng này đã lưu trong models/user (không nhận tệp từ bên ngoài)."""
-    f = MODEL_DIR / f"{_slug(name)}.joblib"
-    if not f.exists():
-        raise FileNotFoundError(f"Không có mô hình '{name}'.")
-    d = joblib.load(f)
-    return TrainedModel(d["pipeline"], d["spec"], d["meta"], {})
+    with ZipFile(_owner_dir(owner_id) / f"{_slug(name)}.zip") as bundle:
+        meta = json.loads(bundle.read("meta.json"))
+        with bundle.open("model.joblib") as artifact:
+            model = joblib.load(artifact)
+    return TrainedModel(model["pipeline"], model["spec"], meta, {})

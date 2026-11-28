@@ -151,10 +151,12 @@ def test_xoa_nha_giu_lai_lich_su_va_bo_lien_ket(clean_db):
 
 # ------------------------------------------------------------ nạp dữ liệu từ CSV
 def test_nap_du_lieu_tu_csv_va_lam_sach(unit_db, raw_df):
-    db.reset_data()
     sample = raw_df.head(400)
     suburbs, houses = init_db.build_rows(sample)
-    db.bulk_insert_suburbs(suburbs); db.bulk_insert_houses(houses)
+    assert db.seed_data(suburbs, houses, reset=True)
+    assert not db.seed_data(suburbs, houses)
+    with pytest.raises(db.DBError):
+        db.seed_data(suburbs, [dict(houses[0], suburb="_suburb_khong_co_")], reset=True)
     assert db.house_stats()["n"] == 400 and len(db.list_suburbs()) == sample["Suburb"].nunique()
     with db.connect() as c, c.cursor() as cur:
         cur.execute("SELECT COUNT(*) n FROM houses WHERE landsize = 0 OR building_area = 0 OR year_built < 1800 OR bathroom = 0")
