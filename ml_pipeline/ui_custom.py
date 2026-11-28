@@ -27,11 +27,20 @@ def _set(k, v):
     st.session_state[f"{S}_{k}"] = v
 
 
+def _set_model(model, owner=None):
+    _set("model", model)
+    _set("model_owner", owner)
+    _set("batch_result", None)
+
+
 def _fmt(v, kind="money"):
     return "—" if v is None or (isinstance(v, float) and np.isnan(v)) else (f"{v:,.0f}" if kind == "money" else f"{v:.3f}")
 
 
 def render(user=None):
+    owner_id = _get("model_owner")
+    if owner_id is not None and (user is None or user["user_id"] != owner_id):
+        _set_model(None)
     st.subheader("Huấn luyện và dự đoán trên dữ liệu giá của bạn")
     st.caption("Tải một tệp CSV bất kỳ có cột giá (nhà, xe, sản phẩm…). Ứng dụng tự làm sạch, chia dữ liệu đúng cách, "
                "huấn luyện nhiều mô hình, báo sai số trung thực rồi cho bạn dự đoán.")
@@ -47,19 +56,34 @@ def render(user=None):
 
 
 # ------------------------------------------------------------------ 1. dữ liệu
+def _set_dataset(df, name, source=None):
+    _set("df", df)
+    _set("name", name)
+    _set("source", source)
+    _set("upload_error", None)
+    _set_model(None)
+
+
+def _on_upload():
+    _set("upload_error", None)
+    up = _get("upload")
+    if up is not None:
+        try:
+            _set_dataset(automl.read_csv_bytes(up.getvalue()), up.name)
+        except ValueError as e:
+            _set("upload_error", str(e))
+
+
 def _step_data(user=None):
     c1, c2 = st.columns([3, 1])
-    up = c1.file_uploader("Tệp CSV", type=["csv", "txt"], key=f"{S}_upload")
-    if up is not None and _get("name") != up.name:
-        try:
-            _set("df", automl.read_csv_bytes(up.getvalue())); _set("name", up.name); _set("model", None); _set("source", None)
-        except ValueError as e:
-            st.error(str(e))
+    c1.file_uploader("Tệp CSV", type=["csv", "txt"], key=f"{S}_upload", on_change=_on_upload)
     c2.write(""); c2.write("")
     if c2.button("Dùng dữ liệu mẫu", key=f"{S}_use_sample", help="3,000 giao dịch nhà Melbourne ngẫu nhiên"):
-        _set("df", pd.read_csv(SAMPLE).sample(3000, random_state=0).reset_index(drop=True))
-        _set("name", "melb_data (mẫu 3,000 dòng)"); _set("model", None); _set("source", None)
+        sample = pd.read_csv(SAMPLE).sample(3000, random_state=0).reset_index(drop=True)
+        _set_dataset(sample, "melb_data (mẫu 3,000 dòng)")
     _online_box(user)
+    if error := _get("upload_error"):
+        st.error(error)
     df = _get("df")
     if df is not None:
         st.success(f"Đã nạp **{_get('name')}**: {len(df):,} dòng × {df.shape[1]} cột.")
@@ -83,8 +107,8 @@ def _cached_search(base, query):
 
 
 def _set_online(df, name, url, license_="", note=""):
-    _set("df", df); _set("name", name); _set("model", None)
-    _set("source", {"url": url, "license": license_, "note": note, "at": dt.datetime.now().strftime("%d/%m/%Y %H:%M")})
+    _set_dataset(df, name, {"url": url, "license": license_, "note": note,
+                            "at": dt.datetime.now().strftime("%d/%m/%Y %H:%M")})
 
 
 def _online_box(user):
@@ -162,9 +186,9 @@ def _step_config(df):
     if st.button("Huấn luyện mô hình", type="primary", key=f"{S}_train"):
         with st.spinner("Đang làm sạch, chia dữ liệu và huấn luyện 3 mô hình + baseline..."):
             try:
-                _set("model", automl.train(df, target, time_col, drop))
+                _set_model(automl.train(df, target, time_col, drop))
             except ValueError as e:
-                _set("model", None)
+                _set_model(None)
                 st.error(str(e))
 
 
@@ -175,8 +199,8 @@ def _step_results(m):
     t, tb = meta["test"]["model"], meta["test"]["baseline"]
     a, b, c, d = st.columns(4)
     a.metric("Mô hình tốt nhất", meta["best_model"])
-    b.metric("Sai số trung bình (MAE, test)", _fmt(t["MAE"]), delta=f"-{(1 - t['MAE'] / tb['MAE']) * 100:.0f}% so với baseline",
-             delta_color="normal")
+    delta = f"{(t['MAE'] / tb['MAE'] - 1) * 100:+.0f}% so với baseline" if tb["MAE"] else None
+    b.metric("Sai số trung bình (MAE, test)", _fmt(t["MAE"]), delta=delta, delta_color="inverse")
     c.metric("Sai số %, (MAPE, test)", f"{t['MAPE']:.1f}%")
     d.metric("R² (test)", _fmt(t["R2"], "r2"))
     st.caption(f"{meta['n_rows']:,} dòng: train {meta['n_train']:,} · validation {meta['n_val']:,} · test {meta['n_test']:,} "
@@ -254,17 +278,25 @@ def _predict_one(m):
 def _predict_batch(m):
     up = st.file_uploader("Tệp CSV cần dự đoán (cùng tên cột; không cần cột giá)", type=["csv", "txt"], key=f"{S}_batch")
     if up is None:
+        _set("batch_result", None)
         return
-    try:
-        raw = automl.read_csv_bytes(up.getvalue())
-    except ValueError as e:
-        st.error(str(e)); return
-    miss = automl.missing_columns(m, raw)
+    cached = _get("batch_result")
+    if cached is None or cached[0] != up.file_id or cached[1] is not m:
+        _set("batch_result", None)
+        try:
+            raw = automl.read_csv_bytes(up.getvalue(), min_columns=1)
+            miss = automl.missing_columns(m, raw)
+            res = pd.concat([raw, automl.predict_df(m, raw).round(0)], axis=1)
+        except ValueError as e:
+            st.error(str(e))
+            return
+        cached = (up.file_id, m, miss, res.head(200).copy(), res.to_csv(index=False).encode("utf-8-sig"))
+        _set("batch_result", cached)
+    _, _, miss, preview, download = cached
     if miss:
         st.warning("Tệp thiếu các cột: " + ", ".join(miss) + ". Các cột này sẽ coi như chưa biết, độ chính xác giảm.")
-    res = pd.concat([raw, automl.predict_df(m, raw).round(0)], axis=1)
-    st.dataframe(res.head(200))
-    st.download_button("Tải kết quả (CSV)", res.to_csv(index=False).encode("utf-8-sig"), "du_doan.csv", "text/csv",
+    st.dataframe(preview)
+    st.download_button("Tải kết quả (CSV)", download, "du_doan.csv", "text/csv",
                        key=f"{S}_download")
 
 
@@ -272,16 +304,20 @@ def _predict_batch(m):
 def _saved_models(user=None):
     with st.expander("Lưu và nạp lại mô hình"):
         m = _get("model")
-        if m is not None and not auth.can(user, "save_model"):
-            st.caption("Đăng nhập (thanh bên trái) để lưu mô hình. Bạn vẫn dự đoán được bằng mô hình vừa huấn luyện.")
-        elif m is not None:
+        if not auth.can(user, "save_model"):
+            st.caption("Đăng nhập (thanh bên trái) để lưu mô hình và nạp lại mô hình của bạn.")
+            return
+        owner_id = user["user_id"]
+        if m is not None:
             name = st.text_input("Đặt tên để lưu mô hình đang có", key=f"{S}_savename", max_chars=40)
             if st.button("Lưu mô hình", key=f"{S}_save"):
                 try:
-                    st.success(f"Đã lưu mô hình '{automl.save(m, name)}'.")
+                    slug = automl.save(m, name, owner_id=owner_id)
+                    _set("model_owner", owner_id)
+                    st.success(f"Đã lưu mô hình '{slug}'.")
                 except (ValueError, OSError) as e:
                     st.error(str(e))
-        saved = automl.list_saved()
+        saved = automl.list_saved(owner_id=owner_id)
         if not saved:
             st.caption("Chưa có mô hình nào được lưu.")
             return
@@ -290,7 +326,7 @@ def _saved_models(user=None):
         pick = st.selectbox("Nạp mô hình", [s["name"] for s in saved], key=f"{S}_pick")
         if st.button("Nạp để dự đoán", key=f"{S}_load"):
             try:
-                _set("model", automl.load(pick))
+                _set_model(automl.load(pick, owner_id=owner_id), owner_id)
                 st.rerun()
             except Exception as e:  # noqa: BLE001
                 st.error(f"Không nạp được mô hình (có thể do khác phiên bản scikit-learn): {e}")

@@ -1,5 +1,6 @@
 """Kiểm thử luồng giao diện Streamlit (AppTest): có MySQL và khi chưa có MySQL."""
 import pathlib
+from unittest.mock import Mock
 
 from streamlit.testing.v1 import AppTest
 
@@ -10,13 +11,14 @@ from conftest import house, make_user
 APP = str(pathlib.Path(__file__).resolve().parents[1] / "app.py")
 
 
-def run():
-    return AppTest.from_file(APP, default_timeout=300).run()
+def run(tab="Dự đoán"):
+    return run_as(tab=tab)
 
 
-def run_as(user=None):
+def run_as(user=None, tab="Dự đoán"):
     """Mở app với phiên đã đăng nhập (đặt sẵn id vào session_state, như sau khi đăng nhập thành công)."""
     at = AppTest.from_file(APP, default_timeout=300)
+    at.session_state["main_tab"] = tab
     if user:
         at.session_state["auth_user_id"] = user["user_id"]
     return at.run()
@@ -26,12 +28,17 @@ def button(at, label):
     return next(b for b in at.button if b.label == label)
 
 
+def open_tab(at, tab):
+    return at.radio(key="main_tab").set_value(tab).run()
+
+
 def test_chay_duoc_khi_chua_co_mysql(monkeypatch):
     monkeypatch.setenv("MYSQL_PORT", "1")
     at = run()
     assert not at.exception
     assert "AUD" in at.metric[0].value                         # vẫn dự đoán được
     assert button(at, "Lưu vào lịch sử dự đoán").disabled     # nhưng không lưu được
+    open_tab(at, "Quản lý nhà")
     assert any("MySQL" in w.value for w in at.warning)         # và có hướng dẫn rõ ràng
 
 
@@ -64,7 +71,7 @@ def test_luong_du_doan_luu_lich_su(app_users):
 def test_luong_them_sua_xoa_nha(app_users):
     admin = make_user("quan_tri", role="admin")
     n0 = db.house_stats()["n"]
-    at = run_as(admin)
+    at = run_as(admin, "Quản lý nhà")
     at.radio(key="house_mode").set_value("Thêm").run()
     price = next(n for n in at.number_input if n.label == "Giá bán (AUD)")
     price.set_value(777_000)
@@ -95,7 +102,7 @@ def test_luong_them_sua_xoa_nha(app_users):
 
 
 def test_loc_va_phan_trang_tren_giao_dien(app_users):
-    at = run()
+    at = run("Quản lý nhà")
     at.multiselect[0].set_value(["Hawthorn"]).run()
     expected = db.search_houses({"suburbs": ["Hawthorn"]})[1]
     assert not at.exception and any(f"{expected:,} nhà khớp bộ lọc" in c.value for c in at.caption)
@@ -105,16 +112,67 @@ def test_loc_va_phan_trang_tren_giao_dien(app_users):
 
 
 def test_tab_phan_tich_hien_nhan_xet_va_bieu_do(monkeypatch):
-    monkeypatch.setenv("MYSQL_PORT", "1")
+    from matplotlib import pyplot as plt
+
+    check = Mock(return_value=(False, "Không kết nối MySQL"))
+    monkeypatch.setattr(db, "check", check)
     at = run()
+    assert not any("Loại nhà" in m.value for m in at.markdown)
+    check.assert_called_once()
+    figures = plt.get_fignums()
+    open_tab(at, "Phân tích dữ liệu")
     assert any("Loại nhà" in m.value for m in at.markdown)
+    assert plt.get_fignums() == figures
+
+
+def test_chuyen_muc_giu_gia_tri_du_doan(monkeypatch):
+    monkeypatch.setattr(db, "check", lambda: (False, "MySQL chưa sẵn sàng"))
+    at = run()
+    at.selectbox(key="pred_suburb").set_value("Hawthorn").run()
+    open_tab(at, "Quản lý nhà")
+    assert not at.selectbox
+    open_tab(at, "Dự đoán")
+    assert not at.exception and at.selectbox(key="pred_suburb").value == "Hawthorn"
 
 
 # ---------------------------------------------------------------- tab "Dữ liệu của bạn"
+def test_tai_csv_trung_ten_va_giu_nguon_mau(monkeypatch):
+    monkeypatch.setattr(db, "check", lambda: (False, "MySQL chưa sẵn sàng"))
+    at = run("Dữ liệu của bạn")
+    for price in (100, 200):
+        csv = f"rooms,price\n1,{price}\n".encode()
+        at.file_uploader(key="custom_upload").set_value(("data.csv", csv, "text/csv")).run()
+        assert at.session_state["custom_df"]["price"].iloc[0] == price
+    button(at, "Dùng dữ liệu mẫu").click().run()
+    at.run()
+    assert not at.exception and len(at.session_state["custom_df"]) == 3000
+
+
+def test_du_doan_csv_mot_cot_chi_chay_lai_khi_doi_tep_hoac_mo_hinh(monkeypatch):
+    import automl
+    import pandas as pd
+
+    predict = Mock(return_value=pd.DataFrame({"du_doan": [100.0]}))
+    monkeypatch.setattr(automl, "predict_df", predict)
+    monkeypatch.setattr(automl, "missing_columns", lambda model, raw: [])
+    at = AppTest.from_string("import streamlit as st\nfrom ui_custom import _predict_batch\n_predict_batch(st.session_state.model)")
+    at.session_state["model"] = object()
+    at.run()
+    at.file_uploader[0].set_value(("data.csv", b"rooms\n2\n", "text/csv")).run()
+    assert not at.exception and len(at.get("download_button")) == 1
+    at.run()
+    assert predict.call_count == 1
+    at.file_uploader[0].set_value(("data.csv", b"rooms\n3\n", "text/csv")).run()
+    assert predict.call_count == 2
+    at.session_state["model"] = object()
+    at.run()
+    assert not at.exception and predict.call_count == 3
+
+
 def test_luong_du_lieu_cua_ban_huan_luyen_va_du_doan(app_users, monkeypatch, tmp_path):
     import automl
     monkeypatch.setattr(automl, "MODEL_DIR", tmp_path)
-    at = run()                                                  # khách vẫn huấn luyện và dự đoán được
+    at = run("Dữ liệu của bạn")                                  # khách vẫn huấn luyện và dự đoán được
     button(at, "Dùng dữ liệu mẫu").click().run()
     assert not at.exception and any("Đã nạp" in s.value for s in at.success)
     assert at.selectbox(key="custom_target").value == "Price"       # tự gợi ý đúng cột giá
@@ -126,25 +184,46 @@ def test_luong_du_lieu_cua_ban_huan_luyen_va_du_doan(app_users, monkeypatch, tmp
     assert any("Giá dự đoán (Price)" == m.label for m in at.metric)   # dự đoán một dòng
     assert not [t for t in at.text_input if t.key == "custom_savename"]   # nhưng khách chưa lưu được mô hình
     assert any("để lưu mô hình" in c.value for c in at.caption)
-    assert automl.list_saved() == []
+    assert list(tmp_path.iterdir()) == []
 
 
-def test_luu_mo_hinh_can_dang_nhap(app_users, monkeypatch, tmp_path):
+def test_luu_mo_hinh_can_dang_nhap(monkeypatch, tmp_path):
     import automl
     monkeypatch.setattr(automl, "MODEL_DIR", tmp_path)
-    at = run_as(make_user())
+    user = {"user_id": 1, "username": "nguoi_dung", "role": "user"}
+    monkeypatch.setattr(db, "check", lambda: (True, ""))
+    monkeypatch.setattr(db, "get_user", lambda uid: user if uid == user["user_id"] else None)
+    at = run_as(user, "Dữ liệu của bạn")
     button(at, "Dùng dữ liệu mẫu").click().run()
     button(at, "Huấn luyện mô hình").click().run()
     assert not at.exception
     at.text_input(key="custom_savename").set_value("thu nghiem").run()
     button(at, "Lưu mô hình").click().run()
     assert not at.exception and any("Đã lưu mô hình" in s.value for s in at.success)
-    assert [s["name"] for s in automl.list_saved()] == ["thu_nghiem"]
+    assert [s["name"] for s in automl.list_saved(owner_id=user["user_id"])] == ["thu_nghiem"]
+    button(at, "Nạp để dự đoán").click().run()
+    assert not at.exception and at.session_state["custom_model_owner"] == user["user_id"]
+    button(at, "Đăng xuất").click().run()
+    assert not at.exception and at.session_state["custom_model"] is None
+
+
+def test_khach_khong_xem_mo_hinh_da_luu(monkeypatch):
+    import automl
+
+    listing = Mock()
+    monkeypatch.setattr(automl, "list_saved", listing)
+    monkeypatch.setattr(db, "check", lambda: (True, ""))
+    at = run("Dữ liệu của bạn")
+    at.session_state["custom_model"] = object()
+    at.session_state["custom_model_owner"] = 1
+    at.run()
+    assert not at.exception and at.session_state["custom_model"] is None
+    listing.assert_not_called()
 
 
 def test_du_lieu_cua_ban_chon_cot_khong_phai_so_bao_loi_de_hieu(monkeypatch):
     monkeypatch.setenv("MYSQL_PORT", "1")
-    at = run()
+    at = run("Dữ liệu của bạn")
     button(at, "Dùng dữ liệu mẫu").click().run()
     at.multiselect(key="custom_drop").set_value(["Rooms", "Distance", "Bathroom", "Car", "Landsize", "BuildingArea", "YearBuilt",
                                                  "Lattitude", "Longtitude", "Propertycount", "Postcode", "Bedroom2", "Type",
@@ -155,7 +234,7 @@ def test_du_lieu_cua_ban_chon_cot_khong_phai_so_bao_loi_de_hieu(monkeypatch):
 
 # ---------------------------------------------------------------- tài khoản trên giao diện
 def tab_labels(at):
-    return [t.label for t in at.tabs]
+    return at.radio(key="main_tab").options + [t.label for t in at.tabs]
 
 
 def login(at, name, pw):
@@ -166,10 +245,11 @@ def login(at, name, pw):
 
 
 def test_khach_chi_xem_duoc_nha_va_khong_thay_tab_tai_khoan(app_users):
-    at = run()
+    at = run("Quản lý nhà")
     assert not at.exception and "Tài khoản" not in tab_labels(at)
     assert "house_mode" not in [r.key for r in at.radio]             # không có Thêm / Sửa / Xóa
     assert any("Đăng nhập" in i.value and "thêm nhà" in i.value for i in at.info)
+    open_tab(at, "Lịch sử dự đoán")
     assert any("Đăng nhập" in i.value and "lịch sử" in i.value for i in at.info)
 
 
@@ -213,9 +293,10 @@ def test_nguoi_dung_thuong_chi_them_duoc_nha_va_chi_thay_lich_su_cua_minh(app_us
     for u in (a, b):                                             # mỗi người lưu một lượt qua giao diện
         at = run_as(u)
         button(at, "Lưu vào lịch sử dự đoán").click().run()
-    at = run_as(a)
+    at = run_as(a, "Quản lý nhà")
     assert "Tài khoản" not in tab_labels(at)
     assert at.radio(key="house_mode").options == ["Danh sách / tìm kiếm", "Thêm", "Sửa / Xóa"]   # Sửa / Xóa chỉ với nhà của mình
+    open_tab(at, "Lịch sử dự đoán")
     assert any("1 lượt dự đoán của bạn" in c.value for c in at.caption)
     other = db.list_predictions(user_id=b["user_id"])[0][0]["prediction_id"]
     at.number_input(key="hist_id").set_value(other).run()
@@ -227,10 +308,11 @@ def test_nguoi_dung_thuong_chi_them_duoc_nha_va_chi_thay_lich_su_cua_minh(app_us
 
 def test_quan_tri_thay_tat_ca_va_quan_ly_tai_khoan(app_users):
     admin, user = make_user("quan_tri", role="admin"), make_user("nguoi_dung")
-    at = run_as(admin)
+    at = run_as(admin, "Quản lý nhà")
     assert not at.exception and "Tài khoản" in tab_labels(at)
     assert at.radio(key="house_mode").options == ["Danh sách / tìm kiếm", "Thêm", "Sửa / Xóa"]
     # đổi vai trò người dùng
+    open_tab(at, "Tài khoản")
     at.selectbox(key="acc_pick").set_value(user["user_id"]).run()
     at.selectbox(key="acc_role").set_value("admin")
     button(at, "Đổi vai trò").click().run()
@@ -248,7 +330,7 @@ def test_quan_tri_thay_tat_ca_va_quan_ly_tai_khoan(app_users):
 
 def test_quan_tri_cuoi_cung_khong_tu_xoa_duoc(app_users):
     admin = make_user("quan_tri", role="admin")
-    at = run_as(admin)
+    at = run_as(admin, "Tài khoản")
     at.checkbox(key=f"acc_confirm_{admin['user_id']}").check().run()
     button(at, "Xóa tài khoản").click().run()
     assert any("cuối cùng" in e.value for e in at.error) and db.get_user(admin["user_id"]) is not None
@@ -257,11 +339,11 @@ def test_quan_tri_cuoi_cung_khong_tu_xoa_duoc(app_users):
 def test_tai_khoan_bi_xoa_hoac_ha_quyen_co_hieu_luc_ngay(app_users):
     admin = make_user("quan_tri", role="admin")
     make_user("quan_tri_2", role="admin")          # còn quản trị khác nên hạ quyền được
-    at = run_as(admin)
+    at = run_as(admin, "Tài khoản")
     assert "Tài khoản" in tab_labels(at)
     db.set_role(admin["user_id"], "user")                          # bị hạ quyền trong lúc phiên còn mở
     at.run()
-    assert "Tài khoản" not in tab_labels(at) and at.radio(key="house_mode").options == ["Danh sách / tìm kiếm", "Thêm", "Sửa / Xóa"]
+    assert "Tài khoản" not in tab_labels(at) and at.radio(key="main_tab").value == "Dự đoán"
     db.delete_user(admin["user_id"])                               # bị xóa tài khoản: tự thành khách
     at.run()
     assert not at.exception and "auth_user_id" not in at.session_state and button(at, "Lưu vào lịch sử dự đoán").disabled
@@ -271,7 +353,7 @@ def test_nguoi_dung_them_roi_sua_xoa_nha_cua_minh_va_khong_dong_vao_nha_khac(app
     a, b = make_user("nguoi_a"), make_user("nguoi_b")
     original = db.search_houses({}, "Mới nhập nhất", 1, 1)[0][0]["house_id"]        # dữ liệu gốc, không có người thêm
     theirs = db.add_house(house(note="của B"), created_by=b["user_id"])
-    at = run_as(a)
+    at = run_as(a, "Quản lý nhà")
     at.radio(key="house_mode").set_value("Thêm").run()
     next(n for n in at.number_input if n.label == "Giá bán (AUD)").set_value(777_000)
     button(at, "Thêm nhà").click().run()
@@ -300,10 +382,10 @@ def test_nguoi_dung_them_roi_sua_xoa_nha_cua_minh_va_khong_dong_vao_nha_khac(app
 def test_loc_chi_nha_do_toi_them(app_users):
     a = make_user("nguoi_a")
     db.add_house(house(note="nha-rieng-cua-a"), created_by=a["user_id"])
-    at = run_as(a)
+    at = run_as(a, "Quản lý nhà")
     at.checkbox(key="house_mine").check().run()
     assert not at.exception and any("1 nhà khớp bộ lọc" in c.value for c in at.caption)
-    assert "house_mine" not in [c.key for c in run().checkbox]                   # khách không có ô này
+    assert "house_mine" not in [c.key for c in run("Quản lý nhà").checkbox]       # khách không có ô này
 
 
 # ---------------------------------------------------------------- lấy dữ liệu trực tuyến
@@ -315,7 +397,7 @@ def _csv_df():
 
 
 def test_khach_khong_lay_duoc_du_lieu_truc_tuyen(app_users):
-    at = run()
+    at = run("Dữ liệu của bạn")
     assert not at.exception and any("lấy dữ liệu từ Internet" in i.value for i in at.info)
     assert "custom_url" not in [t.key for t in at.text_input]
 
@@ -332,7 +414,7 @@ def test_nap_du_lieu_tu_duong_dan_va_bao_loi(app_users, monkeypatch):
             raise online.OnlineError("Máy chủ trả về lỗi 404 Not Found.")
         return _csv_df()
     monkeypatch.setattr(online, "load_url", fake)
-    at = run_as(make_user())
+    at = run_as(make_user(), "Dữ liệu của bạn")
     at.text_input(key="custom_url").set_value("https://vi-du.org/hong.csv")
     button(at, "Tải dữ liệu").click().run()
     assert not at.exception and any("404" in e.value for e in at.error)
@@ -353,7 +435,7 @@ def test_tim_va_nap_tu_cong_du_lieu_mo(app_users, monkeypatch):
            "resources": [{"id": "r1", "name": "sales", "format": "CSV", "url": "https://x/y.csv", "datastore": False}]}
     monkeypatch.setattr(online, "ckan_search", lambda base, q: [pkg] if q == "house" else [])
     monkeypatch.setattr(online, "ckan_load_resource", lambda base, r: (_csv_df(), "Đã lấy 60/60 dòng."))
-    at = run_as(make_user())
+    at = run_as(make_user(), "Dữ liệu của bạn")
     at.text_input(key="custom_ckan_q").set_value("khong-co")
     button(at, "Tìm").click().run()
     assert not at.exception and any("Không có bộ dữ liệu nào" in i.value for i in at.info)
