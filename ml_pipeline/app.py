@@ -21,10 +21,9 @@ st.set_page_config(page_title="Dự đoán giá nhà Melbourne", page_icon="🏠
 
 
 @st.cache_resource(show_spinner="Đang nạp mô hình (nếu phải huấn luyện lại sẽ mất vài chục giây)...")
-def load():
-    test_file = BASE / "test_results.json"
-    test = json.loads(test_file.read_text(encoding="utf-8")) if test_file.exists() else None
-    return predictor.load_model(), predictor.load_meta(), test
+def load_prediction():
+    meta = predictor.load_meta()
+    return predictor.load_model(), meta, predictor.suburb_table(meta)
 
 
 @st.cache_data(show_spinner="Đang đọc dữ liệu...")
@@ -32,10 +31,8 @@ def load_data():
     return analysis.load_clean()
 
 
-pipe, meta, test = load()
-sub = predictor.suburb_table(meta)
-defaults = meta["defaults"]
-db_ok, db_msg = db.check()
+db_status = db.check()
+db_ok, db_msg = db_status
 user = ui_auth.current_user() if db_ok else None
 ui_auth.render_sidebar(db_ok, user)
 
@@ -45,36 +42,44 @@ st.caption("Mô hình HistGradientBoosting huấn luyện trên giao dịch 01/2
 tab_names = ["Dự đoán", "Phân tích dữ liệu", "Dữ liệu của bạn", "Quản lý nhà", "Lịch sử dự đoán", "Về mô hình"]
 if auth.can(user, "manage_users"):
     tab_names.append("Tài khoản")
-tabs = st.tabs(tab_names)
-tab_pred, tab_an, tab_custom, tab_house, tab_hist, tab_info = tabs[:6]
+if st.session_state.get("main_tab") not in tab_names:
+    st.session_state["main_tab"] = tab_names[0]
+tab = st.radio("Mục", tab_names, horizontal=True, key="main_tab", label_visibility="collapsed")
+
+if tab != "Dự đoán":
+    for key in st.session_state:
+        if key.startswith("pred_"):
+            st.session_state[key] = st.session_state[key]
 
 # ------------------------------------------------------------------ dự đoán
-with tab_pred:
+if tab == "Dự đoán":
+    pipe, meta, sub = load_prediction()
+    defaults = meta["defaults"]
     left, right = st.columns([1, 1], gap="large")
     with left:
         st.subheader("Thông tin căn nhà")
         names = sub.index.tolist()
-        suburb = st.selectbox("Suburb", names, index=names.index("Richmond") if "Richmond" in names else 0)
+        suburb = st.selectbox("Suburb", names, index=names.index("Richmond") if "Richmond" in names else 0, key="pred_suburb")
         info = sub.loc[suburb]
         c1, c2 = st.columns(2)
-        ptype = c1.selectbox("Loại nhà", list(PROPERTY_TYPES), format_func=PROPERTY_TYPES.get)
-        rooms = c2.number_input("Số phòng", 1, 10, 3)
+        ptype = c1.selectbox("Loại nhà", list(PROPERTY_TYPES), format_func=PROPERTY_TYPES.get, key="pred_type")
+        rooms = c2.number_input("Số phòng", 1, 10, 3, key="pred_rooms")
         c3, c4 = st.columns(2)
-        bath = c3.number_input("Phòng tắm", 1, 8, 1)
-        car = c4.number_input("Chỗ đậu xe", 0, 10, 1)
+        bath = c3.number_input("Phòng tắm", 1, 8, 1, key="pred_bath")
+        car = c4.number_input("Chỗ đậu xe", 0, 10, 1, key="pred_car")
         st.markdown("**Diện tích và năm xây** (bỏ chọn nếu không biết)")
         c5, c6, c7 = st.columns(3)
-        k_land = c5.checkbox("Có diện tích đất", True)
-        k_bld = c6.checkbox("Có diện tích xây dựng", True)
-        k_yr = c7.checkbox("Có năm xây", True)
-        land = c5.number_input("Đất (m²)", 1, 100_000, int(defaults["Landsize"]), disabled=not k_land)
-        bld = c6.number_input("Xây dựng (m²)", 1, 10_000, int(defaults["BuildingArea"]), disabled=not k_bld)
-        yr = c7.number_input("Năm xây", 1800, 2018, int(defaults["YearBuilt"]), disabled=not k_yr)
+        k_land = c5.checkbox("Có diện tích đất", True, key="pred_has_land")
+        k_bld = c6.checkbox("Có diện tích xây dựng", True, key="pred_has_area")
+        k_yr = c7.checkbox("Có năm xây", True, key="pred_has_year")
+        land = c5.number_input("Đất (m²)", 1, 100_000, int(defaults["Landsize"]), disabled=not k_land, key="pred_land")
+        bld = c6.number_input("Xây dựng (m²)", 1, 10_000, int(defaults["BuildingArea"]), disabled=not k_bld, key="pred_area")
+        yr = c7.number_input("Năm xây", 1800, 2018, int(defaults["YearBuilt"]), disabled=not k_yr, key="pred_year_built")
         c8, c9 = st.columns(2)
-        month = c8.selectbox("Tháng bán", list(range(1, 13)), index=8)
-        year = c9.number_input("Năm bán", 2016, 2030, 2017)
+        month = c8.selectbox("Tháng bán", list(range(1, 13)), index=8, key="pred_sale_month")
+        year = c9.number_input("Năm bán", 2016, 2030, 2017, key="pred_sale_year")
         with st.expander(f"Thông tin vị trí tự điền theo {suburb} (có thể chỉnh)"):
-            dist = st.number_input("Khoảng cách đến trung tâm (km)", 0.0, 60.0, float(info.Distance), step=0.5)
+            dist = st.number_input("Khoảng cách đến trung tâm (km)", 0.0, 60.0, float(info.Distance), step=0.5, key=f"pred_distance_{suburb}")
             st.write(f"Vùng: **{info.Regionname}** · Hội đồng: **{info.CouncilArea}** · Tọa độ: {info.Lattitude:.4f}, {info.Longtitude:.4f}")
 
     row = predictor.build_row(meta, suburb=suburb, ptype=ptype, rooms=rooms, bathroom=bath, car=car,
@@ -117,7 +122,9 @@ with tab_pred:
             st.dataframe(row.T.rename(columns={0: "Giá trị"}).astype(str))
 
 # ------------------------------------------------------------------ phân tích
-with tab_an:
+elif tab == "Phân tích dữ liệu":
+    from matplotlib import pyplot as plt
+
     df = load_data()
     ov = analysis.overview(df)
     st.subheader("Tổng quan dữ liệu")
@@ -132,7 +139,10 @@ with tab_an:
     cols = st.columns(2)
     for i, (_, fn) in enumerate(analysis.FIGURES):
         fig = fn(df)
-        cols[i % 2].pyplot(fig)
+        try:
+            cols[i % 2].pyplot(fig)
+        finally:
+            plt.close(fig)
     st.subheader("Bảng thống kê (groupby)")
     t1, t2, t3 = st.tabs(["Theo loại nhà", "Theo vùng", "Theo khoảng cách"])
     t1.dataframe(analysis.stats_by(df, "Type"))
@@ -140,22 +150,23 @@ with tab_an:
     t3.dataframe(analysis.stats_by_distance(df))
 
 # ------------------------------------------------------------------ dữ liệu giá bất kỳ do người dùng tải lên
-with tab_custom:
+elif tab == "Dữ liệu của bạn":
     ui_custom.render(user)
 
 # ------------------------------------------------------------------ cơ sở dữ liệu
-with tab_house:
-    ui_manage.render_houses(user)
-with tab_hist:
-    ui_manage.render_history(user)
+elif tab == "Quản lý nhà":
+    ui_manage.render_houses(user, db_status)
+elif tab == "Lịch sử dự đoán":
+    ui_manage.render_history(user, db_status)
 
 # ------------------------------------------------------------------ tài khoản (chỉ quản trị)
-if len(tabs) > 6:
-    with tabs[6]:
-        ui_auth.render_accounts(user)
+elif tab == "Tài khoản":
+    ui_auth.render_accounts(user)
 
 # ------------------------------------------------------------------ thông tin mô hình
-with tab_info:
+elif tab == "Về mô hình":
+    test_file = BASE / "test_results.json"
+    test = json.loads(test_file.read_text(encoding="utf-8")) if test_file.exists() else None
     st.subheader("Độ chính xác")
     if test:
         m = test["model"]

@@ -12,7 +12,7 @@ from contextlib import contextmanager
 import pymysql
 from pymysql.constants import CLIENT
 
-from validation import normalize_house, validate_house
+from validation import checked_house
 
 BASE = pathlib.Path(__file__).parent
 SCHEMA_FILE = BASE / "sql" / "schema.sql"
@@ -126,28 +126,57 @@ def _migrate(cur):
 def reset_data():
     """Xóa dữ liệu nhà, suburb và lịch sử dự đoán (giữ cấu trúc bảng). KHÔNG xóa tài khoản người dùng."""
     with connect() as c, c.cursor() as cur:
-        cur.execute("SET FOREIGN_KEY_CHECKS = 0")
-        for t in ("predictions", "houses", "suburbs"):
-            cur.execute(f"TRUNCATE TABLE {t}")
-        cur.execute("SET FOREIGN_KEY_CHECKS = 1")
+        _delete_seed_data(cur)
 
 
-def bulk_insert_suburbs(rows: list):
+def _delete_seed_data(cur):
+    for table in ("predictions", "houses", "suburbs"):
+        cur.execute(f"DELETE FROM {table}")
+
+
+def _insert_suburbs(cur, rows: list):
     sql = ("INSERT INTO suburbs (suburb, council_area, region_name, distance, latitude, longitude, property_count) "
            "VALUES (%(suburb)s, %(council_area)s, %(region_name)s, %(distance)s, %(latitude)s, %(longitude)s, %(property_count)s) "
            "ON DUPLICATE KEY UPDATE council_area=VALUES(council_area), region_name=VALUES(region_name), distance=VALUES(distance), "
            "latitude=VALUES(latitude), longitude=VALUES(longitude), property_count=VALUES(property_count)")
-    with connect() as c, c.cursor() as cur:
-        cur.executemany(sql, rows)
+    cur.executemany(sql, rows)
 
 
-def bulk_insert_houses(rows: list, batch: int = 2000):
+def _insert_houses(cur, rows: list, batch: int):
     sql = ("INSERT INTO houses (suburb, property_type, rooms, bathroom, car, landsize, building_area, year_built, sale_date, price, address) "
            "VALUES (%(suburb)s, %(property_type)s, %(rooms)s, %(bathroom)s, %(car)s, %(landsize)s, %(building_area)s, "
            "%(year_built)s, %(sale_date)s, %(price)s, %(address)s)")
+    for i in range(0, len(rows), batch):
+        cur.executemany(sql, rows[i:i + batch])
+
+
+def bulk_insert_suburbs(rows: list):
     with connect() as c, c.cursor() as cur:
-        for i in range(0, len(rows), batch):
-            cur.executemany(sql, rows[i:i + batch])
+        _insert_suburbs(cur, rows)
+
+
+def bulk_insert_houses(rows: list, batch: int = 2000):
+    with connect() as c, c.cursor() as cur:
+        _insert_houses(cur, rows, batch)
+
+
+def seed_data(suburbs: list, houses: list, *, reset: bool = False) -> bool:
+    """Nạp dữ liệu trong một giao dịch. Kết nối giữ khóa đến khi commit và đóng."""
+    if not houses:
+        raise ValueError("Tệp không có dữ liệu nhà hợp lệ để nạp.")
+    with connect() as c, c.cursor() as cur:
+        cur.execute("SELECT GET_LOCK(SHA2(CONCAT('seed:', DATABASE()), 256), 10) AS acquired")
+        if cur.fetchone()["acquired"] != 1:
+            raise RuntimeError("Không lấy được khóa nạp dữ liệu nhà.")
+        if reset:
+            _delete_seed_data(cur)
+        else:
+            cur.execute("SELECT 1 FROM houses LIMIT 1")
+            if cur.fetchone():
+                return False
+        _insert_suburbs(cur, suburbs)
+        _insert_houses(cur, houses, batch=2000)
+    return True
 
 
 # ---------------------------------------------------------------- suburbs
@@ -158,21 +187,13 @@ def list_suburbs() -> list:
 
 
 # ---------------------------------------------------------------- houses
-def _validated(data: dict) -> dict:
-    d = normalize_house(data)
-    errs = validate_house(d)
-    if errs:
-        raise ValueError(" ".join(errs))
-    return d
-
-
 _HOUSE_COLS = ("suburb", "property_type", "rooms", "bathroom", "car", "landsize", "building_area",
                "year_built", "sale_date", "price", "address", "note")
 
 
 def add_house(data: dict, created_by: int = None) -> int:
     """Thêm nhà. `created_by` là người thêm (None cho dữ liệu gốc nạp từ tệp, chỉ quản trị sửa/xóa được)."""
-    d = _validated(data)
+    d = checked_house(data)
     cols = _HOUSE_COLS + ("created_by",)
     with connect() as c, c.cursor() as cur:
         cur.execute(f"INSERT INTO houses ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))})",
@@ -188,7 +209,7 @@ def get_house(house_id: int):
 
 def update_house(house_id: int, data: dict, owner_id: int = None) -> bool:
     """`owner_id`: chỉ sửa được nhà do người này thêm (None = không giới hạn, dành cho quản trị). Không bao giờ đổi người thêm."""
-    d = _validated(data)
+    d = checked_house(data)
     sql, args = f"UPDATE houses SET {', '.join(k + ' = %s' for k in _HOUSE_COLS)} WHERE house_id = %s", \
         [d.get(k) for k in _HOUSE_COLS] + [house_id]
     if owner_id is not None:
@@ -229,15 +250,26 @@ def _where(f: dict) -> tuple:
     return (" WHERE " + " AND ".join(cond)) if cond else "", args
 
 
-def search_houses(filters: dict = None, order: str = "Mới nhập nhất", page: int = 1, page_size: int = 20) -> tuple:
-    """Trả về (danh sách dòng của trang, tổng số dòng khớp)."""
+def _count_rows(cur, table: str, where: str, args: list) -> int:
+    cur.execute(f"SELECT COUNT(*) AS n FROM {table}{where}", args)
+    return cur.fetchone()["n"]
+
+
+def count_houses(filters: dict = None) -> int:
+    with connect() as c, c.cursor() as cur:
+        return _count_rows(cur, "houses h", *_where(filters or {}))
+
+
+def search_houses(filters: dict = None, order: str = "Mới nhập nhất", page: int = 1, page_size: int = 20,
+                  *, total: int = None) -> tuple:
+    """Trả (các dòng của trang, tổng số dòng), dùng lại tổng nếu đã đếm."""
     filters = filters or {}
     order_sql = ORDERS.get(order, ORDERS["Mới nhập nhất"])
     page, page_size = max(int(page), 1), min(max(int(page_size), 1), 500)
     where, args = _where(filters)
     with connect() as c, c.cursor() as cur:
-        cur.execute(f"SELECT COUNT(*) AS n FROM houses h{where}", args)
-        total = cur.fetchone()["n"]
+        if total is None:
+            total = _count_rows(cur, "houses h", where, args)
         cur.execute(f"SELECT h.*, u.username AS creator FROM houses h LEFT JOIN users u ON u.user_id = h.created_by{where} "
                     f"ORDER BY {order_sql} LIMIT %s OFFSET %s",
                     args + [page_size, (page - 1) * page_size])
@@ -268,18 +300,28 @@ def add_prediction(data: dict) -> int:
         return cur.lastrowid
 
 
-def list_predictions(suburb: str = None, page: int = 1, page_size: int = 20, user_id: int = None) -> tuple:
-    """Lịch sử dự đoán, mới nhất trước. `user_id` giới hạn trong lượt của một người dùng (None = tất cả)."""
-    page, page_size = max(int(page), 1), min(max(int(page_size), 1), 500)
+def _prediction_filter(suburb, user_id) -> tuple:
     cond, args = [], []
     if suburb:
         cond.append("p.suburb = %s"); args.append(suburb)
     if user_id is not None:
         cond.append("p.user_id = %s"); args.append(int(user_id))
-    where = (" WHERE " + " AND ".join(cond)) if cond else ""
+    return (" WHERE " + " AND ".join(cond)) if cond else "", args
+
+
+def count_predictions(suburb: str = None, user_id: int = None) -> int:
     with connect() as c, c.cursor() as cur:
-        cur.execute(f"SELECT COUNT(*) AS n FROM predictions p{where}", args)
-        total = cur.fetchone()["n"]
+        return _count_rows(cur, "predictions p", *_prediction_filter(suburb, user_id))
+
+
+def list_predictions(suburb: str = None, page: int = 1, page_size: int = 20, user_id: int = None,
+                     *, total: int = None) -> tuple:
+    """Lịch sử mới nhất trước, giới hạn theo `user_id` nếu có."""
+    page, page_size = max(int(page), 1), min(max(int(page_size), 1), 500)
+    where, args = _prediction_filter(suburb, user_id)
+    with connect() as c, c.cursor() as cur:
+        if total is None:
+            total = _count_rows(cur, "predictions p", where, args)
         cur.execute(f"SELECT p.*, u.username FROM predictions p LEFT JOIN users u ON u.user_id = p.user_id{where} "
                     "ORDER BY p.prediction_id DESC LIMIT %s OFFSET %s", args + [page_size, (page - 1) * page_size])
         return cur.fetchall(), total

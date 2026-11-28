@@ -18,9 +18,9 @@ PRED_COLUMNS = {"prediction_id": "Mã", "created_at": "Thời điểm", "suburb"
 UNKNOWN = "Không rõ"
 
 
-def db_gate(key: str = "retry") -> bool:
+def db_gate(status: tuple, key: str) -> bool:
     """Hiện hướng dẫn nếu chưa dùng được MySQL; trả True khi sẵn sàng. `key` khác nhau cho mỗi nơi gọi."""
-    ok, msg = db.check()
+    ok, msg = status
     if not ok:
         st.warning(msg + " Xem hướng dẫn trong docs/03_CoSoDuLieu.md.")
         if st.button("Thử kết nối lại", key=key):
@@ -54,8 +54,9 @@ def _opt_choice(label, d, key, upto, container):
     return None if v == UNKNOWN else int(v)
 
 
-def _opt_number(label, d, key, container, **kw):
-    v = container.number_input(label + " (0 = không rõ)", min_value=0, value=int(d.get(key) or 0), **kw)
+def _opt_number(label, d, key, container, *, max_value, step):
+    number = type(step)
+    v = container.number_input(label + " (0 = không rõ)", number(0), max_value, number(d.get(key) or 0), step=step)
     return None if v == 0 else v
 
 
@@ -72,8 +73,8 @@ def house_fields(suburbs: list, d: dict) -> dict:
     car = _opt_choice("Chỗ đậu xe", d, "car", 20, c5)
     year = _opt_number("Năm xây", d, "year_built", c6, max_value=2030, step=1)
     c7, c8 = st.columns(2)
-    land = _opt_number("Đất (m²)", d, "landsize", c7, max_value=100_000, step=10)
-    bld = _opt_number("Xây dựng (m²)", d, "building_area", c8, max_value=10_000, step=5)
+    land = _opt_number("Đất (m²)", d, "landsize", c7, max_value=100_000.0, step=10.0)
+    bld = _opt_number("Xây dựng (m²)", d, "building_area", c8, max_value=10_000.0, step=5.0)
     c9, c10 = st.columns(2)
     sale_date = c9.date_input("Ngày bán", d.get("sale_date") or dt.date.today())
     price = c10.number_input("Giá bán (AUD)", 0, 100_000_000, int(d.get("price") or 0), step=10_000)
@@ -85,10 +86,10 @@ def house_fields(suburbs: list, d: dict) -> dict:
 
 
 # ------------------------------------------------------------------ quản lý nhà
-def render_houses(user=None):
+def render_houses(user, db_status):
     """Khách: chỉ xem/tìm kiếm. Người dùng đăng nhập: thêm nhà, sửa/xóa nhà do mình thêm. Quản trị: sửa/xóa mọi nhà."""
     st.subheader("Quản lý dữ liệu nhà")
-    if not db_gate("retry_houses"):
+    if not db_gate(db_status, "retry_houses"):
         return
     suburbs = [s["suburb"] for s in db.list_suburbs()]
     modes = ["Danh sách / tìm kiếm"]
@@ -108,7 +109,6 @@ def render_houses(user=None):
 
 
 def _house_list(suburbs, user=None):
-    stats = db.house_stats()
     with st.expander("Bộ lọc", expanded=True):
         c1, c2 = st.columns(2)
         sel_sub = c1.multiselect("Suburb", suburbs)
@@ -126,13 +126,14 @@ def _house_list(suburbs, user=None):
         size = c8.selectbox("Số dòng mỗi trang", [10, 20, 50, 100], index=1)
     filters = {"suburbs": sel_sub, "types": sel_type, "price_min": pmin or None, "price_max": pmax or None,
                "rooms_min": rooms[0] if rooms[0] > 1 else None, "rooms_max": rooms[1] if rooms[1] < 20 else None,
-               "keyword": kw, "created_by": user["user_id"] if mine else None}
+               "keyword": kw.strip(), "created_by": user["user_id"] if mine else None}
     if isinstance(dr, (tuple, list)) and len(dr) == 2:
         filters["date_from"], filters["date_to"] = dr
-    _, total = db.search_houses(filters, order, 1, 1)
+    total = db.count_houses(filters)
+    overall = db.count_houses() if any(filters.values()) else total
     page, pages = _page_picker(total, size)
-    rows, total = db.search_houses(filters, order, page, size)
-    st.caption(f"{total:,} nhà khớp bộ lọc (tổng {stats['n']:,}). Trang {page}/{pages}.")
+    rows, _ = db.search_houses(filters, order, page, size, total=total)
+    st.caption(f"{total:,} nhà khớp bộ lọc (tổng {overall:,}). Trang {page}/{pages}.")
     if rows:
         st.dataframe(_frame(rows, HOUSE_COLUMNS), hide_index=True)
     else:
@@ -219,10 +220,10 @@ def _history_actions(rows: list, owner) -> None:
         _notify(db.delete_prediction(pid, owner), "Đã xóa.", f"Không có lượt mã {pid} của bạn.")
 
 
-def render_history(user=None):
+def render_history(user, db_status):
     """Mỗi người dùng chỉ thấy và sửa được lượt dự đoán của mình; quản trị thấy và sửa được tất cả."""
     st.subheader("Lịch sử dự đoán")
-    if not db_gate("retry_history"):
+    if not db_gate(db_status, "retry_history"):
         return
     if user is None:
         ui_auth.need_login("lưu và xem lịch sử dự đoán của bạn")
@@ -233,9 +234,9 @@ def render_history(user=None):
     c1, c2 = st.columns(2)
     flt = c1.selectbox("Lọc theo suburb", [""] + suburbs, format_func=lambda s: s or "Tất cả")
     size = c2.selectbox("Số dòng mỗi trang", [10, 20, 50], index=1, key="hist_size")
-    _, total = db.list_predictions(flt or None, 1, 1, owner)
+    total = db.count_predictions(flt or None, owner)
     page, pages = _page_picker(total, size, "hist_page")
-    rows, total = db.list_predictions(flt or None, page, size, owner)
+    rows, _ = db.list_predictions(flt or None, page, size, owner, total=total)
     st.caption(f"{total:,} lượt dự đoán{'' if is_admin else ' của bạn'}. Trang {page}/{pages}.")
     if not rows:
         st.info("Chưa có lượt dự đoán nào. Hãy dự đoán ở tab Dự đoán rồi bấm Lưu.")

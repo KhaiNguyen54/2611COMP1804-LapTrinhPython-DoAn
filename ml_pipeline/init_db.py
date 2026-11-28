@@ -76,16 +76,16 @@ def main():
     _ensure_admin_from_env()
     if a.no_seed:
         return
-    if a.reset:
-        db.reset_data()
-    if db.house_stats()["n"] > 0:
-        print("Bảng houses đã có dữ liệu, bỏ qua nạp (dùng --reset để nạp lại).")
+    skip_msg = "Bảng houses đã có dữ liệu, bỏ qua nạp (dùng --reset để nạp lại)."
+    if not a.reset and db.house_stats()["n"] > 0:
+        print(skip_msg)
         return
     raw = pd.read_csv(DATA)
     raw["Date"] = pd.to_datetime(raw["Date"], format="%d/%m/%Y")
     suburbs, houses = build_rows(raw)
-    db.bulk_insert_suburbs(suburbs)
-    db.bulk_insert_houses(houses)
+    if not db.seed_data(suburbs, houses, reset=a.reset):
+        print(skip_msg)
+        return
     s = db.house_stats()
     print(f"Đã nạp {len(suburbs)} suburb và {s['n']} nhà ({s['dmin']} → {s['dmax']}).")
 
