@@ -1,7 +1,7 @@
 import datetime as dt
 import math
 
-from validation import normalize_house, validate_house
+from validation import checked_house, normalize_house, validate_house
 from conftest import house
 
 
@@ -29,6 +29,10 @@ def test_ngoai_khoang():
 
 def test_sai_kieu_khong_gay_ngoai_le():
     assert validate_house(house(rooms="abc", price="xyz", landsize="lớn"))
+    errors = validate_house(house(suburb=123, rooms=float("inf"), car=2.5, address=False, property_type=[]))
+    assert len(errors) == 5
+    assert validate_house(house(rooms=True))
+    assert checked_house(house(rooms="3.0", landsize="125.75"))["landsize"] == 125.75
 
 
 def test_trường_tuy_chon_cho_phep_none():

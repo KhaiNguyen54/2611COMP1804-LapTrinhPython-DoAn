@@ -48,6 +48,9 @@ def test_doc_csv_loi_ro_rang():
         A.read_csv_bytes(b"")
     with pytest.raises(ValueError):
         A.read_csv_bytes(b"chi_mot_cot\n1\n2\n")
+    assert list(A.read_csv_bytes(b"rooms\n1\n2\n", min_columns=1)) == ["rooms"]
+    with pytest.raises(ValueError, match="tên cột trùng"):
+        A.read_csv_bytes(b"price, price ,rooms\n1,2,3\n")
 
 
 def test_goi_y_cot_gia_va_cot_ngay(df):
@@ -59,6 +62,12 @@ def test_nhan_dien_ngay_dd_mm_yyyy():
     s = pd.Series(["25/12/2016", "13/01/2017", "02/03/2017", "30/04/2017"] * 5)
     parsed, dayfirst = A._parse_dates(s)
     assert dayfirst is True and parsed.iloc[0].month == 12 and parsed.iloc[0].day == 25
+
+
+def test_ngay_iso_va_ngay_truoc_thang_cho_cung_dac_trung():
+    spec = {"date_in": {"sold": True}, "numeric_in": [], "category_in": [], "features": ["sold__thang", "sold__thu"]}
+    for values in (["2017-04-05", "05/04/2017"], ["05/04/2017", "2017-04-05"]):
+        assert A._derive(pd.DataFrame({"sold": values}), spec).values.tolist() == [[4, 2], [4, 2]]
 
 
 def test_ep_so_tu_chuoi_co_dau_phay():
@@ -119,9 +128,11 @@ def test_chia_theo_thoi_gian_khong_nhin_thay_tuong_lai(df):
     p = A.prepare(df, "price", "sold")
     tr, va, te = A.split_indices(len(p.X), p.dates)
     d = p.dates.reset_index(drop=True)
-    assert d.iloc[tr].max() <= d.iloc[va].min() and d.iloc[va].max() <= d.iloc[te].min()
+    assert d.iloc[tr].max() < d.iloc[va].min() and d.iloc[va].max() < d.iloc[te].min()
     assert len(tr) + len(va) + len(te) == len(p.X)
     assert 0.6 < len(tr) / len(p.X) < 0.8
+    with pytest.raises(ValueError, match="Không đủ mốc ngày"):
+        A.split_indices(len(d), pd.Series(d.iloc[0], index=d.index))
 
 
 def test_chia_ngau_nhien_roi_nhau_va_lap_lai_duoc():
@@ -167,6 +178,18 @@ def test_chi_so_dung_cong_thuc():
 
 
 # ---------------------------------------------------------------- chống rò rỉ
+def test_thay_nhan_test_khong_doi_dac_trung_hay_bien_doi_gia():
+    d = make_df()
+    d["price"] = np.exp(d["price"] / 150_000)
+    d["gia_copy"] = d["price"]
+    p = A.prepare(d, "price", "sold")
+    changed = d.copy()
+    changed.loc[p.indices[2], "price"] = 0
+    q = A.prepare(changed, "price", "sold")
+    assert p.spec == q.spec and "gia_copy" not in q.spec["features"]
+    assert p.log_target and q.log_target
+
+
 def test_canary_du_lieu_nhieu_thuan_tuy_khong_duoc_du_doan_duoc():
     """Giá độc lập hoàn toàn với mọi cột (kể cả cột mã). Nếu pipeline rò rỉ thì R² test sẽ cao bất thường."""
     r = np.random.default_rng(7)
@@ -219,18 +242,34 @@ def test_du_doan_khong_can_cot_gia(model, df):
 # ---------------------------------------------------------------- lưu / nạp
 def test_luu_nap_cho_ket_qua_giong_het(model, df, tmp_path, monkeypatch):
     monkeypatch.setattr(A, "MODEL_DIR", tmp_path)
-    slug = A.save(model, "Mô Hình Thử 1")
+    slug = A.save(model, "Mô Hình Thử 1", owner_id=1)
     assert slug == "m_h_nh_th_1" or slug.startswith("m")
-    assert A.list_saved()[0]["name"] == slug
-    back = A.load(slug)
+    assert A.list_saved(owner_id=1)[0]["name"] == slug
+    back = A.load(slug, owner_id=1)
     pd.testing.assert_frame_equal(A.predict_df(model, df.head(20)), A.predict_df(back, df.head(20)))
+    assert A.list_saved(owner_id=2) == []
+    with pytest.raises(FileNotFoundError):
+        A.load(slug, owner_id=2)
+    other = A.TrainedModel(model.pipeline, model.spec, dict(model.meta, target="other"), {})
+    A.save(other, slug, owner_id=2)
+    assert A.load(slug, owner_id=2).meta["target"] == "other"
+    assert A.load(slug, owner_id=1).meta["target"] == model.meta["target"]
+
+    def fail_dump(_, artifact):
+        artifact.write(b"partial")
+        raise OSError("Lỗi ghi tệp")
+
+    monkeypatch.setattr(A.joblib, "dump", fail_dump)
+    with pytest.raises(OSError, match="Lỗi ghi tệp"):
+        A.save(other, slug, owner_id=1)
+    assert A.load(slug, owner_id=1).meta["target"] == model.meta["target"]
 
 
 def test_ten_mo_hinh_khong_thoat_thu_muc(model, tmp_path, monkeypatch):
     monkeypatch.setattr(A, "MODEL_DIR", tmp_path / "user")
-    slug = A.save(model, "../../etc/passwd")
-    assert "/" not in slug and "." not in slug and (tmp_path / "user" / f"{slug}.joblib").exists()
+    slug = A.save(model, "../../etc/passwd", owner_id=1)
+    assert "/" not in slug and "." not in slug and (tmp_path / "user" / "1" / f"{slug}.zip").exists()
     with pytest.raises(ValueError):
-        A.save(model, "!!!")
+        A.save(model, "!!!", owner_id=1)
     with pytest.raises(FileNotFoundError):
-        A.load("khong_ton_tai")
+        A.load("khong_ton_tai", owner_id=1)

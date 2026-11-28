@@ -26,15 +26,20 @@ def normalize_house(d: dict) -> dict:
         out[k] = v.strip() if isinstance(v, str) else v
     for k in ("rooms", "price") + OPTIONAL_INT:
         v = _none(out.get(k))
+        out[k] = v
+        if v is None or isinstance(v, int):
+            continue
         try:
-            out[k] = None if v is None else int(round(float(v)))
-        except (TypeError, ValueError):
-            out[k] = v
+            number = float(v)
+            if number.is_integer():
+                out[k] = int(number)
+        except (TypeError, ValueError, OverflowError):
+            pass
     for k in OPTIONAL_FLOAT:
         v = _none(out.get(k))
         try:
-            out[k] = None if v is None else float(v)
-        except (TypeError, ValueError):
+            out[k] = v if v is None or isinstance(v, bool) else float(v)
+        except (TypeError, ValueError, OverflowError):
             out[k] = v
     v = _none(out.get("sale_date"))
     if isinstance(v, dt.datetime):
@@ -50,13 +55,28 @@ def normalize_house(d: dict) -> dict:
 
 def validate_house(d: dict) -> list:
     """Trả về danh sách lỗi (rỗng nếu hợp lệ). Ngưỡng khớp với ràng buộc CHECK trong sql/schema.sql."""
+    return _house_errors(normalize_house(d))
+
+
+def checked_house(d: dict) -> dict:
     d = normalize_house(d)
+    errors = _house_errors(d)
+    if errors:
+        raise ValueError(" ".join(errors))
+    return d
+
+
+def _house_errors(d: dict) -> list:
     errs = []
-    if not d.get("suburb"):
+    suburb = d.get("suburb")
+    if suburb is None:
         errs.append("Chưa chọn suburb.")
-    elif len(d["suburb"]) > 60:
+    elif not isinstance(suburb, str):
+        errs.append("Tên suburb phải là chuỗi.")
+    elif len(suburb) > 60:
         errs.append("Tên suburb quá dài (tối đa 60 ký tự).")
-    if d.get("property_type") not in PROPERTY_TYPES:
+    property_type = d.get("property_type")
+    if not isinstance(property_type, str) or property_type not in PROPERTY_TYPES:
         errs.append("Loại nhà phải là h, t hoặc u.")
 
     def in_range(name, label, lo, hi, optional=False):
@@ -65,8 +85,8 @@ def validate_house(d: dict) -> list:
             if not optional:
                 errs.append(f"Thiếu {label}.")
             return
-        if not isinstance(v, (int, float)) or isinstance(v, bool):
-            errs.append(f"{label} phải là số.")
+        if not isinstance(v, int) or isinstance(v, bool):
+            errs.append(f"{label} phải là số nguyên hữu hạn.")
         elif not (lo <= v <= hi):
             errs.append(f"{label} phải trong khoảng {lo}–{hi}.")
 
@@ -85,6 +105,9 @@ def validate_house(d: dict) -> list:
     if not isinstance(d.get("sale_date"), dt.date):
         errs.append("Ngày bán không hợp lệ (định dạng YYYY-MM-DD).")
     for name, n in (("address", 120), ("note", 255)):
-        if d.get(name) and len(d[name]) > n:
+        value = d.get(name)
+        if value is not None and not isinstance(value, str):
+            errs.append(f"{name} phải là chuỗi.")
+        elif value is not None and len(value) > n:
             errs.append(f"{name} quá dài (tối đa {n} ký tự).")
     return errs
