@@ -18,12 +18,18 @@ PRED_COLUMNS = {"prediction_id": "Mã", "created_at": "Thời điểm", "suburb"
 UNKNOWN = "Không rõ"
 
 
+@st.cache_data(ttl=5, show_spinner=False)
+def check_database():
+    return db.check()
+
+
 def db_gate(status: tuple, key: str) -> bool:
     """Hiện hướng dẫn nếu chưa dùng được MySQL; trả True khi sẵn sàng. `key` khác nhau cho mỗi nơi gọi."""
     ok, msg = status
     if not ok:
         st.warning(msg + " Xem hướng dẫn trong docs/03_CoSoDuLieu.md.")
         if st.button("Thử kết nối lại", key=key):
+            check_database.clear()
             st.rerun()
     return ok
 
@@ -157,22 +163,19 @@ def _house_add(suburbs, user=None):
 
 
 def _house_access(house: dict, user) -> tuple:
-    """(được sửa, được xóa, ràng buộc chủ sở hữu khi ghi). Quản trị đủ cả hai quyền thì không bị giới hạn (None)."""
     mine = user is not None and house["created_by"] == user["user_id"]
     can_edit = auth.can(user, "edit_house") or (mine and auth.can(user, "edit_own_house"))
     can_delete = auth.can(user, "delete_house") or (mine and auth.can(user, "delete_own_house"))
-    if auth.can(user, "edit_house") and auth.can(user, "delete_house"):
-        owner = None
-    else:
-        owner = user["user_id"] if user else 0   # 0: không khớp tài khoản nào
-    return can_edit, can_delete, owner
+    return can_edit, can_delete
 
 
-def _house_delete(hid: int, owner, can_delete: bool) -> None:
+def _house_delete(hid: int, user, can_delete: bool) -> None:
     confirm = st.checkbox(f"Tôi xác nhận xóa nhà mã {hid}", key=f"confirm_del_{hid}")
     if st.button("Xóa nhà", disabled=not (confirm and can_delete), key=f"del_{hid}"):
         try:
-            _notify(db.delete_house(hid, owner), "Đã xóa.", "Nhà này không còn tồn tại.")
+            done = (db.admin_delete_house(hid) if auth.can(user, "delete_house") else
+                    db.delete_house(hid, owner_id=user["user_id"]))
+            _notify(done, "Đã xóa.", "Nhà này không còn tồn tại.")
         except db.DBError as e:
             st.error(f"Lỗi CSDL: {e}")
 
@@ -184,7 +187,7 @@ def _house_edit(suburbs, user=None):
     if not house:
         st.info(f"Không có nhà mã {hid} (tổng {stats['n']:,} nhà). Xem mã ở tab Danh sách.")
         return
-    can_edit, can_delete, owner = _house_access(house, user)
+    can_edit, can_delete = _house_access(house, user)
     if not (can_edit or can_delete):
         st.info("Bạn chỉ sửa hoặc xóa được nhà do chính bạn thêm. Nhà này là dữ liệu gốc hoặc do người khác thêm.")
         return
@@ -192,18 +195,19 @@ def _house_edit(suburbs, user=None):
         data = house_fields(suburbs, house)
         if st.form_submit_button("Cập nhật", disabled=not can_edit):
             try:
-                _notify(db.update_house(hid, data, owner), "Đã cập nhật.", "Không có bản ghi nào thay đổi.")
+                done = (db.admin_update_house(hid, data) if auth.can(user, "edit_house") else
+                        db.update_house(hid, data, owner_id=user["user_id"]))
+                _notify(done, "Đã cập nhật.", "Không có bản ghi nào thay đổi.")
             except ValueError as e:
                 st.error(str(e))
             except db.DBError as e:
                 st.error(f"Lỗi CSDL: {e}")
     st.divider()
-    _house_delete(hid, owner, can_delete)
+    _house_delete(hid, user, can_delete)
 
 
 # ------------------------------------------------------------------ lịch sử dự đoán
-def _history_actions(rows: list, owner) -> None:
-    """Cập nhật giá thực tế hoặc xóa một lượt dự đoán (`owner` None = quản trị, không giới hạn)."""
+def _history_actions(rows: list, owner: int, is_admin: bool) -> None:
     st.markdown("**Cập nhật giá thực tế hoặc xóa một lượt**")
     pid = int(st.number_input("Mã lượt dự đoán", 1, 2_000_000_000, int(rows[0]["prediction_id"]), step=1, key="hist_id"))
     a, b = st.columns(2)
@@ -211,13 +215,17 @@ def _history_actions(rows: list, owner) -> None:
         actual = st.number_input("Giá thực tế (AUD, 0 = xóa giá)", 0, 100_000_000, 0, step=10_000)
         if st.form_submit_button("Lưu giá thực tế"):
             try:
-                ok = db.set_actual_price(pid, actual or None, owner)
+                ok = db.admin_set_actual_price(pid, actual or None) if is_admin else db.set_actual_price(pid, actual or None, owner_id=owner)
                 _notify(ok, "Đã cập nhật.", f"Không có lượt mã {pid} của bạn.")
             except (ValueError, db.DBError) as e:
                 st.error(str(e))
     confirm = b.checkbox(f"Tôi xác nhận xóa lượt mã {pid}", key=f"confirm_delp_{pid}")
     if b.button("Xóa lượt dự đoán", disabled=not confirm, key=f"delp_{pid}"):
-        _notify(db.delete_prediction(pid, owner), "Đã xóa.", f"Không có lượt mã {pid} của bạn.")
+        try:
+            done = db.admin_delete_prediction(pid) if is_admin else db.delete_prediction(pid, owner_id=owner)
+            _notify(done, "Đã xóa.", f"Không có lượt mã {pid} của bạn.")
+        except db.DBError as e:
+            st.error(str(e))
 
 
 def render_history(user, db_status):
@@ -229,18 +237,19 @@ def render_history(user, db_status):
         ui_auth.need_login("lưu và xem lịch sử dự đoán của bạn")
         return
     is_admin = auth.can(user, "view_all_predictions")
-    owner = None if is_admin else user["user_id"]
+    owner = user["user_id"]
     suburbs = [s["suburb"] for s in db.list_suburbs()]
     c1, c2 = st.columns(2)
     flt = c1.selectbox("Lọc theo suburb", [""] + suburbs, format_func=lambda s: s or "Tất cả")
     size = c2.selectbox("Số dòng mỗi trang", [10, 20, 50], index=1, key="hist_size")
-    total = db.count_predictions(flt or None, owner)
+    total = db.admin_count_predictions(flt or None) if is_admin else db.count_predictions(flt or None, user_id=owner)
     page, pages = _page_picker(total, size, "hist_page")
-    rows, _ = db.list_predictions(flt or None, page, size, owner, total=total)
+    rows, _ = (db.admin_list_predictions(flt or None, page, size, total=total) if is_admin else
+               db.list_predictions(flt or None, page, size, user_id=owner, total=total))
     st.caption(f"{total:,} lượt dự đoán{'' if is_admin else ' của bạn'}. Trang {page}/{pages}.")
     if not rows:
         st.info("Chưa có lượt dự đoán nào. Hãy dự đoán ở tab Dự đoán rồi bấm Lưu.")
         return
     cols = dict(PRED_COLUMNS, username="Người dùng") if is_admin else PRED_COLUMNS
     st.dataframe(_frame(rows, cols), hide_index=True)
-    _history_actions(rows, owner)
+    _history_actions(rows, owner, is_admin)

@@ -1,5 +1,5 @@
 # Gói tối thiểu để chạy ứng dụng (dùng trong Docker). Đầy đủ để phát triển: requirements.txt
-streamlit>=1.35
+streamlit>=1.37
 pandas>=2.0
 numpy
 scikit-learn>=1.4

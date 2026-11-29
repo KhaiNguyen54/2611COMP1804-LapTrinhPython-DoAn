@@ -5,12 +5,12 @@ import pathlib
 import numpy as np
 import pandas as pd
 import joblib
-import sklearn
+import warnings
+from sklearn.exceptions import InconsistentVersionWarning
 
 import features as F
 
 BASE = pathlib.Path(__file__).parent
-MODEL_VERSION = f"HistGB-sklearn{sklearn.__version__}"[:40]
 
 
 def load_meta() -> dict:
@@ -18,12 +18,15 @@ def load_meta() -> dict:
 
 
 def load_model():
-    """Nạp mô hình đã lưu; nếu file không đọc được (khác phiên bản scikit-learn) thì huấn luyện lại tại máy."""
+    path = BASE / "models" / "best_pipeline.joblib"
     try:
-        return joblib.load(BASE / "models" / "best_pipeline.joblib")
-    except Exception:  # noqa: BLE001
+        artifact = path.open("rb")
+    except FileNotFoundError:
         from train_model import train_and_save
         return train_and_save()
+    with artifact, warnings.catch_warnings():
+        warnings.simplefilter("error", InconsistentVersionWarning)
+        return joblib.load(artifact)
 
 
 def suburb_table(meta: dict) -> pd.DataFrame:
