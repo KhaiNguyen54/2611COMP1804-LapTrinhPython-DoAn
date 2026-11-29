@@ -23,7 +23,7 @@ Trên Linux hoặc macOS, dùng `cp .env.example .env`. Mở `.env` và điền 
 | `MYSQL_ROOT_PASSWORD` | Mật khẩu quản trị của MySQL. |
 | `MYSQL_PASSWORD` | Mật khẩu tài khoản MySQL mà ứng dụng sử dụng. |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Tài khoản quản trị của ứng dụng được tạo khi khởi tạo. Tên mặc định là `admin`. |
-| `ALLOW_REGISTRATION` | Đặt `1` để cho phép tự đăng ký hoặc `0` để tắt. |
+| `ALLOW_REGISTRATION` | Mặc định `0` cho demo public. Chỉ đặt `1` khi cần mở tự đăng ký. |
 | `APP_PORT` | Cổng mở trên máy chủ, mặc định là `8501`. |
 
 ```bash

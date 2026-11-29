@@ -101,6 +101,8 @@ def _(F, final, joblib, json, np, p_hgb, p_rf, permutation_importance, plt, pred
     _f, _ax = plt.subplots(figsize=(7, 5)); _ax.barh([a for a, _ in _imp], [b for _, b in _imp], color="#4f81bd")
     _ax.set_title("Mức quan trọng đặc trưng (validation)"); _ax.set_xlabel("Tăng sai số log-giá khi xáo trộn"); save(_f, "12_feature_importance.png")
 
+    from sklearn import __version__ as _sklearn_version
+    _pipe.model_version = f"{_best_name.split()[0]}-sklearn{_sklearn_version}"[:40]
     joblib.dump(_pipe, "models/best_pipeline.joblib")
     out = {"best": _best_name, "val_results": final, "importance_top": [a for a, _ in _imp[::-1][:6]],
            "resid_median_AUD": float(np.median(_res)), "mape_by_price_band": {}}

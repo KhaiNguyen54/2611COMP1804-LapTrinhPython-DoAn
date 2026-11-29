@@ -207,7 +207,21 @@ def get_house(house_id: int):
         return cur.fetchone()
 
 
-def update_house(house_id: int, data: dict, owner_id: int = None) -> bool:
+def _require_owner(owner_id):
+    if type(owner_id) is not int or owner_id <= 0:
+        raise ValueError("Cần mã tài khoản hợp lệ.")
+    return owner_id
+
+
+def update_house(house_id, data, *, owner_id: int):
+    return _update_house(house_id, data, _require_owner(owner_id))
+
+
+def admin_update_house(house_id, data):
+    return _update_house(house_id, data, None)
+
+
+def _update_house(house_id: int, data: dict, owner_id: int = None) -> bool:
     """`owner_id`: chỉ sửa được nhà do người này thêm (None = không giới hạn, dành cho quản trị). Không bao giờ đổi người thêm."""
     d = checked_house(data)
     sql, args = f"UPDATE houses SET {', '.join(k + ' = %s' for k in _HOUSE_COLS)} WHERE house_id = %s", \
@@ -219,7 +233,15 @@ def update_house(house_id: int, data: dict, owner_id: int = None) -> bool:
         return cur.rowcount > 0
 
 
-def delete_house(house_id: int, owner_id: int = None) -> bool:
+def delete_house(house_id, *, owner_id: int):
+    return _delete_house(house_id, _require_owner(owner_id))
+
+
+def admin_delete_house(house_id):
+    return _delete_house(house_id, None)
+
+
+def _delete_house(house_id: int, owner_id: int = None) -> bool:
     sql, args = "DELETE FROM houses WHERE house_id = %s", [house_id]
     if owner_id is not None:
         sql += " AND created_by = %s"; args.append(int(owner_id))
@@ -309,12 +331,28 @@ def _prediction_filter(suburb, user_id) -> tuple:
     return (" WHERE " + " AND ".join(cond)) if cond else "", args
 
 
-def count_predictions(suburb: str = None, user_id: int = None) -> int:
+def count_predictions(suburb=None, *, user_id: int):
+    return _count_predictions(suburb, _require_owner(user_id))
+
+
+def admin_count_predictions(suburb=None):
+    return _count_predictions(suburb, None)
+
+
+def _count_predictions(suburb: str = None, user_id: int = None) -> int:
     with connect() as c, c.cursor() as cur:
         return _count_rows(cur, "predictions p", *_prediction_filter(suburb, user_id))
 
 
-def list_predictions(suburb: str = None, page: int = 1, page_size: int = 20, user_id: int = None,
+def list_predictions(suburb=None, page=1, page_size=20, *, user_id: int, total=None):
+    return _list_predictions(suburb, page, page_size, _require_owner(user_id), total=total)
+
+
+def admin_list_predictions(suburb=None, page=1, page_size=20, *, total=None):
+    return _list_predictions(suburb, page, page_size, None, total=total)
+
+
+def _list_predictions(suburb: str = None, page: int = 1, page_size: int = 20, user_id: int = None,
                      *, total: int = None) -> tuple:
     """Lịch sử mới nhất trước, giới hạn theo `user_id` nếu có."""
     page, page_size = max(int(page), 1), min(max(int(page_size), 1), 500)
@@ -327,7 +365,15 @@ def list_predictions(suburb: str = None, page: int = 1, page_size: int = 20, use
         return cur.fetchall(), total
 
 
-def set_actual_price(prediction_id: int, actual_price, owner_id: int = None) -> bool:
+def set_actual_price(prediction_id, actual_price, *, owner_id: int):
+    return _set_actual_price(prediction_id, actual_price, _require_owner(owner_id))
+
+
+def admin_set_actual_price(prediction_id, actual_price):
+    return _set_actual_price(prediction_id, actual_price, None)
+
+
+def _set_actual_price(prediction_id: int, actual_price, owner_id: int = None) -> bool:
     """`owner_id`: chỉ sửa được lượt của người này (None = không giới hạn, dành cho quản trị)."""
     if actual_price is not None and int(actual_price) <= 0:
         raise ValueError("Giá thực tế phải lớn hơn 0.")
@@ -340,7 +386,15 @@ def set_actual_price(prediction_id: int, actual_price, owner_id: int = None) -> 
         return cur.rowcount > 0
 
 
-def delete_prediction(prediction_id: int, owner_id: int = None) -> bool:
+def delete_prediction(prediction_id, *, owner_id: int):
+    return _delete_prediction(prediction_id, _require_owner(owner_id))
+
+
+def admin_delete_prediction(prediction_id):
+    return _delete_prediction(prediction_id, None)
+
+
+def _delete_prediction(prediction_id: int, owner_id: int = None) -> bool:
     sql, args = "DELETE FROM predictions WHERE prediction_id = %s", [prediction_id]
     if owner_id is not None:
         sql += " AND user_id = %s"; args.append(int(owner_id))
@@ -391,14 +445,15 @@ def list_users() -> list:
         return cur.fetchall()
 
 
-def record_login_failure(user_id: int, max_attempts: int, lock_minutes: int):
-    """Tăng bộ đếm đăng nhập sai; đủ `max_attempts` thì khóa `lock_minutes` phút và đếm lại từ 0.
-    (MySQL tính các phép gán từ trái sang phải, nên cột locked_until phải đứng trước failed_logins.)"""
+def record_login_failure(user_id: int, max_attempts: int, max_wait_seconds: int):
+    """Từ lần sai thứ max_attempts, tăng thời gian chờ thêm 2 giây mỗi lần đến mức trần."""
     with connect() as c, c.cursor() as cur:
         cur.execute("UPDATE users SET "
-                    "locked_until = IF(failed_logins + 1 >= %s, NOW() + INTERVAL %s MINUTE, locked_until), "
-                    "failed_logins = IF(failed_logins + 1 >= %s, 0, failed_logins + 1) WHERE user_id = %s",
-                    (max_attempts, lock_minutes, max_attempts, user_id))
+                    "locked_until = IF(failed_logins + 1 >= %s, "
+                    "TIMESTAMPADD(SECOND, LEAST(%s, 2 * (failed_logins + 2 - %s)), NOW()), NULL), "
+                    "failed_logins = LEAST(failed_logins + 1, %s) "
+                    "WHERE user_id = %s AND (locked_until IS NULL OR locked_until <= NOW())",
+                    (max_attempts, max_wait_seconds, max_attempts, max_attempts + max_wait_seconds, user_id))
 
 
 def record_login_success(user_id: int):
@@ -427,7 +482,7 @@ def set_role(user_id: int, role: str) -> bool:
     with connect() as c, c.cursor() as cur:
         if role != "admin" and _lock_admins(cur) == [user_id]:
             raise ValueError("Không thể hạ quyền quản trị viên cuối cùng.")
-        cur.execute("UPDATE users SET role = %s WHERE user_id = %s", (role, user_id))
+        cur.execute("UPDATE users SET role = %s WHERE user_id = %s AND role <> %s", (role, user_id, role))
         return cur.rowcount > 0
 
 

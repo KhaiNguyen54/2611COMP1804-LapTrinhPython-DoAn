@@ -53,16 +53,16 @@ def test_mat_khau_khong_duoc_trung_ten_dang_nhap():
 
 def test_bang_phan_quyen():
     guest, user, admin = None, {"role": "user"}, {"role": "admin"}
-    for act in ("save_prediction", "save_model", "fetch_online", "add_house", "edit_own_house", "delete_own_house"):
+    for act in ("save_prediction", "save_model", "add_house", "edit_own_house", "delete_own_house"):
         assert not auth.can(guest, act) and auth.can(user, act) and auth.can(admin, act)
-    for act in ("edit_house", "delete_house", "view_all_predictions", "manage_users"):
+    for act in ("edit_house", "delete_house", "view_all_predictions", "manage_users", "fetch_online"):
         assert not auth.can(guest, act) and not auth.can(user, act) and auth.can(admin, act)
     assert not auth.can(admin, "hanh_dong_la") and not auth.can({"role": "root"}, "add_house") and not auth.can({}, "add_house")
 
 
 def test_cho_phep_dang_ky_theo_bien_moi_truong(monkeypatch):
     monkeypatch.delenv("ALLOW_REGISTRATION", raising=False)
-    assert auth.registration_open()
+    assert not auth.registration_open()
     for v in ("0", "false", "No", "off"):
         monkeypatch.setenv("ALLOW_REGISTRATION", v)
         assert not auth.registration_open()
@@ -241,21 +241,21 @@ def test_lich_su_duoc_tach_theo_nguoi_dung(clean_db):
     pa = db.add_prediction(dict(PRED, user_id=a["user_id"]))
     pb = db.add_prediction(dict(PRED, user_id=b["user_id"]))
     assert [r["prediction_id"] for r in db.list_predictions(user_id=a["user_id"])[0]] == [pa]
-    rows, total = db.list_predictions()
+    rows, total = db.admin_list_predictions()
     assert total == 2 and {r["username"] for r in rows} == {"nguoi_a", "nguoi_b"}
     # người này không sửa/xóa được lượt của người kia, kể cả khi biết mã
     assert db.delete_prediction(pb, owner_id=a["user_id"]) is False
     assert db.set_actual_price(pb, 5, owner_id=a["user_id"]) is False
     assert db.set_actual_price(pb, 1_000_000, owner_id=b["user_id"]) is True
     assert db.delete_prediction(pa, owner_id=a["user_id"]) is True
-    assert db.delete_prediction(pb) is True                      # owner_id=None (quản trị) xóa được mọi lượt
+    assert db.admin_delete_prediction(pb) is True                      # owner_id=None (quản trị) xóa được mọi lượt
 
 
 def test_xoa_tai_khoan_giu_lai_lich_su_khong_gan_nguoi_dung(clean_db):
     a, _ = make_user("nguoi_a"), make_user("quan_tri", role="admin")
     pid = db.add_prediction(dict(PRED, user_id=a["user_id"]))
     assert db.delete_user(a["user_id"]) is True
-    rows, total = db.list_predictions()
+    rows, total = db.admin_list_predictions()
     assert total == 1 and rows[0]["prediction_id"] == pid and rows[0]["user_id"] is None and rows[0]["username"] is None
 
 
@@ -272,8 +272,8 @@ def test_chu_nha_sua_xoa_duoc_nha_cua_minh_nhung_khong_dong_vao_nha_nguoi_khac(c
         assert db.delete_house(hid, owner_id=a["user_id"]) is False
         assert db.get_house(hid)["price"] == 900_000
     assert db.delete_house(mine, owner_id=a["user_id"]) is True
-    assert db.update_house(original, house(price=910_000)) is True        # owner_id=None (quản trị) sửa được mọi nhà
-    assert db.delete_house(theirs) is True
+    assert db.admin_update_house(original, house(price=910_000)) is True        # owner_id=None (quản trị) sửa được mọi nhà
+    assert db.admin_delete_house(theirs) is True
 
 
 def test_loc_nha_cua_toi_va_cot_nguoi_them(clean_db):
@@ -320,3 +320,42 @@ def test_cli_them_doi_mat_khau_va_liet_ke(clean_db, monkeypatch, capsys):
     assert manage_users.main(["list"]) == 0
     assert "quan_tri" in capsys.readouterr().out
     wipe_users()
+
+
+def test_bootstrap_rejects_regular_account(monkeypatch):
+    monkeypatch.setattr(db, "get_user_by_name", lambda name: {"role": "user"})
+    with pytest.raises(ValueError, match="ADMIN_USERNAME"):
+        auth.ensure_admin("someone", "mat-khau-tot-1")
+
+
+def test_history_requires_owner():
+    with pytest.raises(TypeError):
+        db.list_predictions()
+    with pytest.raises(ValueError):
+        db.delete_prediction(1, owner_id=None)
+
+
+def test_gioi_han_dang_nhap_theo_nguon(monkeypatch):
+    from collections import OrderedDict
+    monkeypatch.setattr(auth, "_source_windows", OrderedDict())
+    monkeypatch.setattr(auth, "SOURCE_ATTEMPTS", 2)
+    monkeypatch.setattr(auth, "monotonic", lambda: 0)
+    assert auth.allow_source_attempt("192.0.2.1")
+    assert auth.allow_source_attempt("192.0.2.1")
+    assert not auth.allow_source_attempt("192.0.2.1")
+    assert auth.allow_source_attempt("192.0.2.2")
+    monkeypatch.setattr(auth, "monotonic", lambda: 60)
+    assert auth.allow_source_attempt("192.0.2.1")
+
+
+def test_thoi_gian_cho_tang_va_co_tran(clean_db):
+    uid = make_user()["user_id"]
+    for failures, maximum in ((4, 2), (5, 4), (80, 30)):
+        with db.connect() as conn, conn.cursor() as cur:
+            cur.execute("UPDATE users SET failed_logins = %s, locked_until = NULL WHERE user_id = %s",
+                        (failures, uid))
+        db.record_login_failure(uid, auth.MAX_ATTEMPTS, auth.MAX_WAIT_SECONDS)
+        with db.connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT TIMESTAMPDIFF(SECOND, NOW(), locked_until) AS seconds FROM users WHERE user_id = %s",
+                        (uid,))
+            assert maximum - 1 <= cur.fetchone()["seconds"] <= maximum

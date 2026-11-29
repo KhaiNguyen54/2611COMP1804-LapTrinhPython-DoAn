@@ -13,7 +13,7 @@ import streamlit as st
 import auth
 import automl
 import online
-import ui_auth
+import training_job
 
 SAMPLE = pathlib.Path(__file__).parent.parent / "data" / "melb_data.csv"
 S = "custom"  # tiền tố khóa session_state
@@ -44,10 +44,15 @@ def render(user=None):
     st.subheader("Huấn luyện và dự đoán trên dữ liệu giá của bạn")
     st.caption("Tải một tệp CSV bất kỳ có cột giá (nhà, xe, sản phẩm…). Ứng dụng tự làm sạch, chia dữ liệu đúng cách, "
                "huấn luyện nhiều mô hình, báo sai số trung thực rồi cho bạn dự đoán.")
-    _step_data(user)
-    df = _get("df")
-    if df is not None:
-        _step_config(df)
+    try:
+        _step_data(user)
+        df = _get("df")
+        if df is not None:
+            _step_config(df, user)
+    except ValueError as exc:
+        st.error(str(exc))
+    if error := st.session_state.pop(f"{S}_training_error", None):
+        st.error(error)
     m = _get("model")          # đọc lại sau khi có thể vừa huấn luyện xong hoặc vừa nạp mô hình đã lưu
     if m is not None:
         _step_results(m)
@@ -57,6 +62,7 @@ def render(user=None):
 
 # ------------------------------------------------------------------ 1. dữ liệu
 def _set_dataset(df, name, source=None):
+    _set("job", None)
     _set("df", df)
     _set("name", name)
     _set("source", source)
@@ -114,7 +120,7 @@ def _set_online(df, name, url, license_="", note=""):
 def _online_box(user):
     with st.expander("Lấy dữ liệu từ Internet (đường dẫn CSV/JSON hoặc cổng dữ liệu mở)"):
         if not auth.can(user, "fetch_online"):
-            ui_auth.need_login("lấy dữ liệu từ Internet")
+            st.caption("Chỉ quản trị viên có thể tải dữ liệu từ Internet. Bạn có thể tải lên tệp CSV từ máy.")
             return
         by_url, by_portal = st.tabs(["Từ đường dẫn", "Tìm trên cổng dữ liệu mở (CKAN)"])
         with by_url:
@@ -166,7 +172,7 @@ def _portal_search():
 
 
 # ------------------------------------------------------------------ 2. cấu hình và huấn luyện
-def _step_config(df):
+def _step_config(df, user):
     st.markdown("### 1. Chọn cột cần dự đoán")
     targets = automl.suggest_target(df)
     if not targets:
@@ -183,13 +189,34 @@ def _step_config(df):
     others = [c for c in df.columns if c != target]
     drop = st.multiselect("Cột muốn bỏ (tùy chọn). Ứng dụng đã tự loại cột mã, địa chỉ, hằng số, cột trùng giá.", others,
                           key=f"{S}_drop")
-    if st.button("Huấn luyện mô hình", type="primary", key=f"{S}_train"):
-        with st.spinner("Đang làm sạch, chia dữ liệu và huấn luyện 3 mô hình + baseline..."):
-            try:
-                _set_model(automl.train(df, target, time_col, drop))
-            except ValueError as e:
-                _set_model(None)
-                st.error(str(e))
+    owner = user["user_id"] if user else None
+    job = _get("job")
+    if job and job[1] != owner:
+        _set("job", None)
+        job = None
+    if st.button("Huấn luyện mô hình", type="primary", disabled=bool(job), key=f"{S}_train"):
+        job = (training_job.submit(df, target, time_col, drop), owner)
+        _set("job", job)
+        _set_model(None)
+    if job:
+        _training_status()
+
+
+@st.fragment(run_every=2)
+def _training_status():
+    job = _get("job")
+    if not job:
+        return
+    future, owner = job
+    if not future.done():
+        st.info("Đang huấn luyện mô hình. Bạn có thể chuyển tab.")
+        return
+    _set("job", None)
+    try:
+        _set_model(future.result(), owner)
+    except (ValueError, OSError) as exc:
+        _set("training_error", str(exc))
+    st.rerun()
 
 
 # ------------------------------------------------------------------ 3. kết quả
@@ -284,7 +311,7 @@ def _predict_batch(m):
     if cached is None or cached[0] != up.file_id or cached[1] is not m:
         _set("batch_result", None)
         try:
-            raw = automl.read_csv_bytes(up.getvalue(), min_columns=1)
+            raw = automl.read_csv_bytes(up.getvalue(), min_columns=1, text_columns=m.spec["numeric_in"])
             miss = automl.missing_columns(m, raw)
             res = pd.concat([raw, automl.predict_df(m, raw).round(0)], axis=1)
         except ValueError as e:
@@ -327,6 +354,14 @@ def _saved_models(user=None):
         if st.button("Nạp để dự đoán", key=f"{S}_load"):
             try:
                 _set_model(automl.load(pick, owner_id=owner_id), owner_id)
+                _set("job", None)
                 st.rerun()
             except Exception as e:  # noqa: BLE001
                 st.error(f"Không nạp được mô hình (có thể do khác phiên bản scikit-learn): {e}")
+        if st.checkbox(f"Xác nhận xóa mô hình {pick}", key=f"delete_model_{owner_id}_{pick}"):
+            if st.button("Xóa mô hình đã lưu"):
+                try:
+                    automl.delete_saved(pick, owner_id=owner_id)
+                    st.rerun()
+                except OSError as exc:
+                    st.error(str(exc))
