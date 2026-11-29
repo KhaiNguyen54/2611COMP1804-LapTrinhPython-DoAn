@@ -1,5 +1,7 @@
 """Kiểm thử luồng giao diện Streamlit (AppTest): có MySQL và khi chưa có MySQL."""
 import pathlib
+from concurrent.futures import wait
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 from streamlit.testing.v1 import AppTest
@@ -17,6 +19,8 @@ def run(tab="Dự đoán"):
 
 def run_as(user=None, tab="Dự đoán"):
     """Mở app với phiên đã đăng nhập (đặt sẵn id vào session_state, như sau khi đăng nhập thành công)."""
+    from ui_manage import check_database
+    check_database.clear()
     at = AppTest.from_file(APP, default_timeout=300)
     at.session_state["main_tab"] = tab
     if user:
@@ -26,6 +30,15 @@ def run_as(user=None, tab="Dự đoán"):
 
 def button(at, label):
     return next(b for b in at.button if b.label == label)
+
+
+def finish_training(at):
+    button(at, "Huấn luyện mô hình").click().run()
+    job = at.session_state["custom_job"]
+    if job:
+        finished, _ = wait([job[0]], timeout=300)
+        assert finished
+        at.run()
 
 
 def open_tab(at, tab):
@@ -63,7 +76,7 @@ def test_luong_du_doan_luu_lich_su(app_users):
     assert not at.exception and not button(at, "Lưu vào lịch sử dự đoán").disabled
     button(at, "Lưu vào lịch sử dự đoán").click().run()
     assert not at.exception and any("Đã lưu lượt dự đoán" in s.value for s in at.success)
-    rows, total = db.list_predictions()
+    rows, total = db.admin_list_predictions()
     assert total == 1 and rows[0]["suburb"] == "Richmond" and rows[0]["price_low"] < rows[0]["predicted_price"] < rows[0]["price_high"]
     assert rows[0]["user_id"] == u["user_id"]                   # lượt dự đoán gắn đúng người dùng
 
@@ -156,7 +169,7 @@ def test_du_doan_csv_mot_cot_chi_chay_lai_khi_doi_tep_hoac_mo_hinh(monkeypatch):
     monkeypatch.setattr(automl, "predict_df", predict)
     monkeypatch.setattr(automl, "missing_columns", lambda model, raw: [])
     at = AppTest.from_string("import streamlit as st\nfrom ui_custom import _predict_batch\n_predict_batch(st.session_state.model)")
-    at.session_state["model"] = object()
+    at.session_state["model"] = SimpleNamespace(spec={"numeric_in": ["rooms"]})
     at.run()
     at.file_uploader[0].set_value(("data.csv", b"rooms\n2\n", "text/csv")).run()
     assert not at.exception and len(at.get("download_button")) == 1
@@ -164,7 +177,7 @@ def test_du_doan_csv_mot_cot_chi_chay_lai_khi_doi_tep_hoac_mo_hinh(monkeypatch):
     assert predict.call_count == 1
     at.file_uploader[0].set_value(("data.csv", b"rooms\n3\n", "text/csv")).run()
     assert predict.call_count == 2
-    at.session_state["model"] = object()
+    at.session_state["model"] = SimpleNamespace(spec={"numeric_in": ["rooms"]})
     at.run()
     assert not at.exception and predict.call_count == 3
 
@@ -177,7 +190,7 @@ def test_luong_du_lieu_cua_ban_huan_luyen_va_du_doan(app_users, monkeypatch, tmp
     assert not at.exception and any("Đã nạp" in s.value for s in at.success)
     assert at.selectbox(key="custom_target").value == "Price"       # tự gợi ý đúng cột giá
     assert at.selectbox(key="custom_time").value == "Date"          # và cột ngày
-    button(at, "Huấn luyện mô hình").click().run()
+    finish_training(at)
     assert not at.exception
     assert any("Mô hình tốt nhất" == m.label for m in at.metric)
     assert any("MAE" in m.label for m in at.metric)
@@ -195,7 +208,7 @@ def test_luu_mo_hinh_can_dang_nhap(monkeypatch, tmp_path):
     monkeypatch.setattr(db, "get_user", lambda uid: user if uid == user["user_id"] else None)
     at = run_as(user, "Dữ liệu của bạn")
     button(at, "Dùng dữ liệu mẫu").click().run()
-    button(at, "Huấn luyện mô hình").click().run()
+    finish_training(at)
     assert not at.exception
     at.text_input(key="custom_savename").set_value("thu nghiem").run()
     button(at, "Lưu mô hình").click().run()
@@ -228,7 +241,7 @@ def test_du_lieu_cua_ban_chon_cot_khong_phai_so_bao_loi_de_hieu(monkeypatch):
     at.multiselect(key="custom_drop").set_value(["Rooms", "Distance", "Bathroom", "Car", "Landsize", "BuildingArea", "YearBuilt",
                                                  "Lattitude", "Longtitude", "Propertycount", "Postcode", "Bedroom2", "Type",
                                                  "Suburb", "Method", "SellerG", "Regionname", "CouncilArea", "Address", "Date"]).run()
-    button(at, "Huấn luyện mô hình").click().run()
+    finish_training(at)
     assert not at.exception and at.error and any("đặc trưng" in e.value for e in at.error)
 
 
@@ -265,7 +278,8 @@ def test_dang_nhap_dung_sai_tren_giao_dien(app_users):
     assert not at.exception and "auth_user_id" not in at.session_state
 
 
-def test_dang_ky_tren_giao_dien_tu_dang_nhap_va_bao_loi_de_hieu(app_users):
+def test_dang_ky_tren_giao_dien_tu_dang_nhap_va_bao_loi_de_hieu(app_users, monkeypatch):
+    monkeypatch.setenv("ALLOW_REGISTRATION", "1")
     at = run()
     at.text_input(key="reg_user").set_value("Nguoi_Moi")
     at.text_input(key="reg_pass").set_value("mat-khau-tot-1"); at.text_input(key="reg_pass2").set_value("khac-hoan-toan-2")
@@ -303,7 +317,7 @@ def test_nguoi_dung_thuong_chi_them_duoc_nha_va_chi_thay_lich_su_cua_minh(app_us
     at.checkbox(key=f"confirm_delp_{other}").check().run()
     button(at, "Xóa lượt dự đoán").click().run()                   # cố xóa lượt của người khác
     assert any("của bạn" in w.value for w in at.warning)
-    assert db.list_predictions()[1] == 2                          # vẫn còn nguyên
+    assert db.admin_list_predictions()[1] == 2                          # vẫn còn nguyên
 
 
 def test_quan_tri_thay_tat_ca_va_quan_ly_tai_khoan(app_users):
@@ -446,3 +460,13 @@ def test_tim_va_nap_tu_cong_du_lieu_mo(app_users, monkeypatch):
     assert not at.exception and any("Đã nạp **House Sales**" in s.value for s in at.success)
     cap = " ".join(c.value for c in at.caption)
     assert "giấy phép: CC-BY 4.0" in cap and "data.gov.au/data/dataset/house-sales" in cap and "Đã lấy 60/60 dòng" in cap
+
+
+def test_public_sidebar_va_tai_url(monkeypatch):
+    monkeypatch.delenv("ALLOW_REGISTRATION", raising=False)
+    monkeypatch.setattr(db, "check", lambda: (True, ""))
+    at = run("Dữ liệu của bạn")
+    assert not at.exception and "Đăng ký" not in tab_labels(at)
+    assert any("Chỉ quản trị viên" in c.value for c in at.caption)
+    assert at.file_uploader[0].label == "Tệp CSV"
+    assert not any(t.key == "custom_url" for t in at.text_input)

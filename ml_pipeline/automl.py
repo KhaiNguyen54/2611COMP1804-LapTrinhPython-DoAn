@@ -15,6 +15,7 @@ import json
 import pathlib
 import re
 import tempfile
+from threading import Lock
 from dataclasses import dataclass, field
 from zipfile import BadZipFile, ZipFile
 
@@ -34,6 +35,9 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
 BASE = pathlib.Path(__file__).parent
 MODEL_DIR = BASE / "models" / "user"
 MIN_ROWS, WARN_ROWS, MAX_ROWS = 50, 300, 200_000
+MODEL_LIMIT = 5
+MODEL_BYTES = 100 * 1024**2
+_storage_lock = Lock()
 LOW_CARD = 15          # ít hơn ngần này giá trị khác nhau -> one-hot, ngược lại target-encoding
 SEED = 0
 TARGET_HINT = re.compile(r"price|gia|giá|cost|value|amount|salary|rent|fare|revenue|sale|target|total", re.I)
@@ -41,7 +45,7 @@ ID_HINT = re.compile(r"(^|[^a-z])(id|index|stt|uuid)([^a-z]|$)", re.I)
 
 
 # ------------------------------------------------------------------ đọc dữ liệu
-def read_csv_bytes(data: bytes, *, min_columns: int = 2) -> pd.DataFrame:
+def read_csv_bytes(data: bytes, *, min_columns: int = 2, text_columns=()) -> pd.DataFrame:
     """Đọc CSV tải lên: tự thử mã hóa và dấu phân cách (, ; tab |)."""
     text = None
     for enc in ("utf-8-sig", "utf-8", "cp1258", "latin-1"):
@@ -56,7 +60,7 @@ def read_csv_bytes(data: bytes, *, min_columns: int = 2) -> pd.DataFrame:
         delim = csv.Sniffer().sniff(text[:5000], delimiters=",;\t|").delimiter
     except csv.Error:
         delim = ","
-    df = pd.read_csv(io.StringIO(text), sep=delim)
+    df = pd.read_csv(io.StringIO(text), sep=delim, dtype={c: "string" for c in text_columns})
     df.columns = [str(c).strip() for c in df.columns]
     if not df.columns.is_unique:
         raise ValueError("Tệp có tên cột trùng nhau sau khi bỏ khoảng trắng.")
@@ -65,11 +69,31 @@ def read_csv_bytes(data: bytes, *, min_columns: int = 2) -> pd.DataFrame:
     return df
 
 
-def _parse_numeric(s: pd.Series) -> pd.Series:
+_NUMBER = {
+    ".": r"[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?(?:[eE][+-]?\d+)?",
+    ",": r"[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?(?:[eE][+-]?\d+)?",
+}
+
+
+def _parse_numeric(s: pd.Series, decimal=None) -> pd.Series:
     if pd.api.types.is_numeric_dtype(s):
         return s
-    clean = s.astype("string").str.replace(r"[\s,$€£₫%]", "", regex=True)
-    return pd.to_numeric(clean, errors="coerce")
+    clean = s.astype("string").str.replace(r"[\s$€£₫%]", "", regex=True)
+    if decimal is None:
+        dot = clean.str.fullmatch(_NUMBER["."], na=False)
+        comma = clean.str.fullmatch(_NUMBER[","], na=False)
+        uses_dot, uses_comma = (dot & ~comma).any(), (comma & ~dot).any()
+        ambiguous = (dot & comma & clean.str.contains(",", regex=False)).any()
+        if (uses_dot and uses_comma) or (ambiguous and not (uses_dot or uses_comma)):
+            raise ValueError(f"Cột '{s.name}' có dấu phân cách số chưa rõ. Hãy chuẩn hóa cột trước khi tải lên.")
+        decimal = "," if uses_comma else "."
+    group = "." if decimal == "," else ","
+    # Giữ cả dạng .5 và ký pháp khoa học mà pandas hỗ trợ.
+    grouped = clean.str.contains(group, regex=False, na=False)
+    clean = clean.where(~grouped | clean.str.fullmatch(_NUMBER[decimal], na=False))
+    values = pd.to_numeric(clean.str.replace(group, "", regex=False).str.replace(decimal, ".", regex=False), errors="coerce")
+    values.attrs["decimal"] = decimal
+    return values
 
 
 def _to_numeric(s: pd.Series):
@@ -144,7 +168,7 @@ def _derive(raw: pd.DataFrame, spec: dict) -> pd.DataFrame:
     """Áp dụng đúng các phép biến đổi đã học: ép số, tách ngày thành tháng/thứ, chọn đúng cột đặc trưng."""
     d = pd.DataFrame(index=raw.index)
     for c in spec["numeric_in"]:
-        d[c] = _parse_numeric(raw[c]) if c in raw else np.nan
+        d[c] = _parse_numeric(raw[c], spec.get("decimals", {}).get(c, ".")) if c in raw else np.nan
     for c in spec["category_in"]:
         d[c] = raw[c].astype("string").str.strip() if c in raw else pd.NA
     for c, dayfirst in spec["date_in"].items():
@@ -216,6 +240,7 @@ def _classify_columns(df: pd.DataFrame, skip: set):
     """Phân từng cột thành số / chữ / ngày hoặc loại bỏ kèm lý do. Cột số được ép kiểu ngay trong `df`
     (df là bản sao của hàm gọi). Trả (numeric_in, category_in, date_in, dropped)."""
     numeric_in, category_in, date_in, dropped = [], [], {}, []
+    decimals = {}
     for c in df.columns:
         if c in skip:
             continue
@@ -231,11 +256,12 @@ def _classify_columns(df: pd.DataFrame, skip: set):
         if num is not None:
             if _is_id_like(c, num, len(df)):
                 dropped.append((c, "giống cột mã định danh")); continue
+            decimals[c] = num.attrs.get("decimal", ".")
             numeric_in.append(c); df[c] = num; continue
         if _is_id_like(c, s, len(df)):
             dropped.append((c, "gần như duy nhất mỗi dòng (địa chỉ/mã/mô tả)")); continue
         category_in.append(c)
-    return numeric_in, category_in, date_in, dropped
+    return numeric_in, category_in, date_in, dropped, decimals
 
 
 def _find_leaky(df: pd.DataFrame, y: pd.Series, numeric_in: list) -> list:
@@ -263,7 +289,7 @@ def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), s
     train = df.iloc[indices[0]].copy()
     y = df[target].astype(float)
     y_train = y.iloc[indices[0]]
-    numeric_in, category_in, date_in, dropped = _classify_columns(train, {target, *drop_cols})
+    numeric_in, category_in, date_in, dropped, decimals = _classify_columns(train, {target, *drop_cols})
     leaky = _find_leaky(train, y_train, numeric_in)
     if leaky:
         numeric_in = [c for c in numeric_in if c not in leaky]
@@ -273,7 +299,7 @@ def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), s
     if not (numeric_in or category_in or date_in):
         raise ValueError("Không còn cột đặc trưng nào dùng được sau khi làm sạch.")
 
-    spec = {"numeric_in": numeric_in, "category_in": category_in, "date_in": date_in,
+    spec = {"decimals": decimals, "numeric_in": numeric_in, "category_in": category_in, "date_in": date_in,
             "features": numeric_in + category_in + [f"{c}__{p}" for c in date_in for p in ("thang", "thu")]}
     X = _derive(df, spec)
     log_target = bool(y_train.min() > 0 and abs(y_train.skew()) > 1.0)
@@ -351,7 +377,7 @@ class TrainedModel:
 
 def _candidates(seed):
     return {"Ridge (đơn giản)": Ridge(alpha=1.0),
-            "Random Forest": RandomForestRegressor(n_estimators=150, min_samples_leaf=2, n_jobs=-1, random_state=seed),
+            "Random Forest": RandomForestRegressor(n_estimators=150, min_samples_leaf=2, n_jobs=1, random_state=seed),
             "Gradient Boosting": HistGradientBoostingRegressor(random_state=seed)}
 
 
@@ -494,14 +520,25 @@ def save(m: TrainedModel, name: str, *, owner_id: int) -> str:
     slug = _slug(name)
     directory = _owner_dir(owner_id)
     directory.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=directory) as tmp:
+    destination = directory / f"{slug}.zip"
+    with _storage_lock, tempfile.TemporaryDirectory(dir=directory) as tmp:
+        others = [p for p in directory.glob("*.zip") if p != destination]
+        if len(others) >= MODEL_LIMIT:
+            raise ValueError(f"Mỗi tài khoản được lưu tối đa {MODEL_LIMIT} mô hình.")
         path = pathlib.Path(tmp) / "model.zip"
         with ZipFile(path, "w") as bundle:
             bundle.writestr("meta.json", json.dumps(m.meta, ensure_ascii=False))
             with bundle.open("model.joblib", "w", force_zip64=True) as artifact:
                 joblib.dump({"pipeline": m.pipeline, "spec": m.spec}, artifact)
-        path.replace(directory / f"{slug}.zip")
+        if path.stat().st_size + sum(p.stat().st_size for p in others) > MODEL_BYTES:
+            raise ValueError("Tổng dung lượng mô hình vượt 100 MB.")
+        path.replace(destination)
     return slug
+
+
+def delete_saved(name, *, owner_id: int):
+    with _storage_lock:
+        (_owner_dir(owner_id) / f"{_slug(name)}.zip").unlink(missing_ok=True)
 
 
 def list_saved(*, owner_id: int) -> list:

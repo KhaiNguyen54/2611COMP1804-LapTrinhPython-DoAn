@@ -273,3 +273,44 @@ def test_ten_mo_hinh_khong_thoat_thu_muc(model, tmp_path, monkeypatch):
         A.save(model, "!!!", owner_id=1)
     with pytest.raises(FileNotFoundError):
         A.load("khong_ton_tai", owner_id=1)
+
+
+def test_decimal_comma_csv_and_inference():
+    df = A.read_csv_bytes(b'value;cat\n1,5;x\n2,25;y\n3,75;z')
+    values = A._parse_numeric(df["value"])
+    assert values.tolist() == [1.5, 2.25, 3.75]
+    spec = dict(numeric_in=["value"], decimals={"value": values.attrs["decimal"]},
+                category_in=[], date_in={}, features=["value"])
+    assert A._derive(pd.DataFrame({"value": ["1,234"]}), spec).iloc[0, 0] == 1.234
+    for token in ["1.234,56", "1,234.56"]:
+        assert A._parse_numeric(pd.Series([token])).iloc[0] == 1234.56
+    with pytest.raises(ValueError, match="chuẩn hóa"):
+        A._parse_numeric(pd.Series(["1,234"]))
+
+
+def test_model_quota(model, tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "MODEL_DIR", tmp_path)
+    monkeypatch.setattr(A, "MODEL_LIMIT", 1)
+    A.save(model, "one", owner_id=1)
+    A.save(model, "one", owner_id=1)
+    with pytest.raises(ValueError):
+        A.save(model, "two", owner_id=1)
+    monkeypatch.setattr(A, "MODEL_BYTES", 1)
+    with pytest.raises(ValueError):
+        A.save(model, "one", owner_id=1)
+    assert A.load("one", owner_id=1).meta == model.meta
+    A.delete_saved("one", owner_id=1)
+    assert A.list_saved(owner_id=1) == []
+
+
+def test_training_busy_timeout_and_retry(monkeypatch):
+    import training_job
+    monkeypatch.setattr(training_job, "TIME_LIMIT", 0.01)
+    df = make_df(100)
+    job = training_job.submit(df, "price", None, [])
+    with pytest.raises(ValueError, match="đang huấn luyện"):
+        training_job.submit(df, "price", None, [])
+    with pytest.raises(ValueError, match="vượt giới hạn"):
+        job.result(timeout=30)
+    monkeypatch.setattr(training_job, "TIME_LIMIT", 60)
+    assert training_job.submit(make_df(100), "price", None, []).result(timeout=90).meta["target"] == "price"

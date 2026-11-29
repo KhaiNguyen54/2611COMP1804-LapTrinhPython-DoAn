@@ -31,7 +31,7 @@ def load_data():
     return analysis.load_clean()
 
 
-db_status = db.check()
+db_status = ui_manage.check_database()
 db_ok, db_msg = db_status
 user = ui_auth.current_user() if db_ok else None
 ui_auth.render_sidebar(db_ok, user)
@@ -53,7 +53,11 @@ if tab != "Dự đoán":
 
 # ------------------------------------------------------------------ dự đoán
 if tab == "Dự đoán":
-    pipe, meta, sub = load_prediction()
+    try:
+        pipe, meta, sub = load_prediction()
+    except Exception as exc:
+        st.error(f"Không nạp được mô hình Melbourne ({type(exc).__name__}: {exc}). Kiểm tra tệp và chạy python train_model.py để tạo lại.")
+        st.stop()
     defaults = meta["defaults"]
     left, right = st.columns([1, 1], gap="large")
     with left:
@@ -110,7 +114,7 @@ if tab == "Dự đoán":
                     "distance": float(dist), "landsize": int(land) if k_land else None,
                     "building_area": int(bld) if k_bld else None, "year_built": int(yr) if k_yr else None,
                     "sale_month": int(month), "sale_year": int(year), "predicted_price": pred, "price_low": lo,
-                    "price_high": hi, "model_version": predictor.MODEL_VERSION})
+                    "price_high": hi, "model_version": getattr(pipe, "model_version", "unknown")})
                 st.success(f"Đã lưu lượt dự đoán mã {pid}.")
             except db.DBError as e:
                 st.error(f"Lỗi CSDL: {e}")
@@ -177,8 +181,10 @@ elif tab == "Về mô hình":
     st.markdown("""
 - Khoảng ước lượng 80% lấy từ sai số trên tập validation, thực tế có thể rộng hơn (sai số test cao hơn validation).
 - Mô hình chỉ nhận thông tin có sẵn khi định giá, không dùng địa chỉ hay hình thức bán.
-- Nhà dưới 600 nghìn AUD có sai số tương đối cao nhất (MAPE khoảng 22% trên test).
 """)
+    if test and test.get("by_band"):
+        band, (_, mape) = max(test["by_band"].items(), key=lambda item: item[1][1])
+        st.write(f"Nhóm giá {band} AUD có MAPE cao nhất trên tập test ({mape:.1f}%).")
     arch = BASE / "figures" / "architecture.png"
     if arch.exists():
         st.subheader("Kiến trúc pipeline")
