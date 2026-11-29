@@ -18,7 +18,6 @@
 \usepackage{titlesec}
 \usepackage{tocloft}
 \usepackage{fancyhdr}
-\usepackage{listings}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric}
 \usepackage[unicode,hidelinks,pdftitle={Báo cáo đồ án: Ứng dụng dự đoán giá nhà bằng Machine Learning}]{hyperref}
@@ -84,9 +83,11 @@
 % ---------- hình, bảng, mã ----------
 \captionsetup{font=small,labelfont=bf,labelsep=period,justification=centering,singlelinecheck=false,width=0.92\linewidth}
 \captionsetup[table]{skip=6pt}
-% Lưu ý: khối mã (lstlisting) chỉ dùng ký tự ASCII, vì gói listings làm đảo chữ có dấu tiếng Việt khi dịch bằng XeLaTeX; chú thích tiếng Việt viết ở phần văn bản.
-\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,language=Python,columns=fullflexible,
-        keywordstyle=\bfseries,commentstyle=\itshape\color{gray},showstringspaces=false,xleftmargin=4pt,xrightmargin=4pt,framesep=4pt,aboveskip=6pt,belowskip=6pt}
+% Ảnh mã trong figures/code/, tạo bằng make_code_images.py.
+\newcommand{\codeimage}[1]{%
+  \par\noindent\makebox[\linewidth][c]{%
+    \includegraphics[width=0.96\linewidth]{figures/code/#1.png}}%
+  \par}
 
 % Chỗ cần người nộp bài điền: hiện chữ đỏ đậm trong ngoặc vuông để không bị bỏ sót.
 \newcommand{\dien}[1]{\textcolor{red}{\textbf{[Cần điền: #1]}}}
