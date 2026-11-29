@@ -18,17 +18,17 @@ def test_them_xem_sua_xoa(clean_db):
     hid = db.add_house(house())
     got = db.get_house(hid)
     assert got["suburb"] == "Richmond" and got["price"] == 900_000 and got["sale_date"] == dt.date(2017, 5, 20)
-    assert db.update_house(hid, house(price=950_000, note="đã sửa")) is True
+    assert db.admin_update_house(hid, house(price=950_000, note="đã sửa")) is True
     assert db.get_house(hid)["price"] == 950_000 and db.get_house(hid)["note"] == "đã sửa"
-    assert db.delete_house(hid) is True
-    assert db.get_house(hid) is None and db.delete_house(hid) is False
+    assert db.admin_delete_house(hid) is True
+    assert db.get_house(hid) is None and db.admin_delete_house(hid) is False
 
 
 def test_sua_khong_doi_gia_tri_van_tinh_la_thanh_cong(clean_db):
     """Lỗi từng gặp: MySQL báo 0 dòng khi giá trị không đổi nên giao diện báo nhầm 'không có bản ghi'."""
     hid = db.add_house(house())
-    assert db.update_house(hid, house()) is True
-    assert db.update_house(999_999, house()) is False
+    assert db.admin_update_house(hid, house()) is True
+    assert db.admin_update_house(999_999, house()) is False
 
 
 def test_truong_tuy_chon_luu_null(clean_db):
@@ -126,14 +126,14 @@ def _pred(**over):
 
 def test_lich_su_du_doan_them_xem_sua_xoa(clean_db):
     pid = db.add_prediction(_pred())
-    rows, total = db.list_predictions()
+    rows, total = db.admin_list_predictions()
     assert total == 1 and rows[0]["predicted_price"] == 1_000_000 and rows[0]["actual_price"] is None
-    assert db.set_actual_price(pid, 1_100_000) is True and db.list_predictions()[0][0]["actual_price"] == 1_100_000
-    assert db.set_actual_price(pid, None) is True and db.list_predictions()[0][0]["actual_price"] is None
+    assert db.admin_set_actual_price(pid, 1_100_000) is True and db.admin_list_predictions()[0][0]["actual_price"] == 1_100_000
+    assert db.admin_set_actual_price(pid, None) is True and db.admin_list_predictions()[0][0]["actual_price"] is None
     with pytest.raises(ValueError):
-        db.set_actual_price(pid, 0)
-    assert db.list_predictions("Hawthorn")[1] == 0 and db.list_predictions("Richmond")[1] == 1
-    assert db.delete_prediction(pid) is True and db.list_predictions()[1] == 0
+        db.admin_set_actual_price(pid, 0)
+    assert db.admin_list_predictions("Hawthorn")[1] == 0 and db.admin_list_predictions("Richmond")[1] == 1
+    assert db.admin_delete_prediction(pid) is True and db.admin_list_predictions()[1] == 0
 
 
 def test_khoang_du_doan_sai_thu_tu_bi_chan(clean_db):
@@ -144,8 +144,8 @@ def test_khoang_du_doan_sai_thu_tu_bi_chan(clean_db):
 def test_xoa_nha_giu_lai_lich_su_va_bo_lien_ket(clean_db):
     hid = db.add_house(house())
     db.add_prediction(_pred(house_id=hid))
-    db.delete_house(hid)
-    rows, total = db.list_predictions()
+    db.admin_delete_house(hid)
+    rows, total = db.admin_list_predictions()
     assert total == 1 and rows[0]["house_id"] is None
 
 

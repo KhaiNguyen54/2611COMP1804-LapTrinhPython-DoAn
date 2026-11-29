@@ -2,6 +2,9 @@
 
 Phiên đăng nhập chỉ nằm trong st.session_state của trình duyệt đang mở: tải lại trang (F5) là phải đăng nhập lại.
 Mỗi lần giao diện chạy lại, thông tin người dùng được đọc lại từ MySQL nên đổi vai trò/xóa tài khoản có hiệu lực ngay."""
+import os
+from ipaddress import ip_address
+
 import pandas as pd
 import streamlit as st
 
@@ -52,11 +55,25 @@ def render_sidebar(db_ok: bool, user) -> None:
                 _register_form()
 
 
+def _login_source():
+    if os.environ.get("TRUST_PROXY_IP") == "1":
+        values = st.context.headers.get_all("X-Real-IP")
+        if len(values) == 1:
+            try:
+                return str(ip_address(values[0]))
+            except ValueError:
+                pass
+    return None
+
+
 def _login_form():
     with st.form("form_login"):
         u = st.text_input("Tên đăng nhập", key="login_user", max_chars=30)
         p = st.text_input("Mật khẩu", type="password", key="login_pass", max_chars=auth.PASSWORD_MAX)
         if st.form_submit_button("Đăng nhập"):
+            if not auth.allow_source_attempt(_login_source()):
+                st.error(auth.BAD_LOGIN)
+                return
             try:
                 user = auth.login(u, p)
             except db.DBError as e:
@@ -132,8 +149,10 @@ def render_accounts(user) -> None:
                             format_func=ROLE_LABEL.get, key="acc_role")
         if st.form_submit_button("Đổi vai trò"):
             try:
-                db.set_role(uid, role)
-                st.success("Đã đổi vai trò.")
+                if db.set_role(uid, role):
+                    st.success("Đã đổi vai trò.")
+                else:
+                    st.info("Không có tài khoản nào thay đổi vai trò.")
             except ValueError as e:
                 st.error(str(e))
     with c2.form("form_acc_pw", clear_on_submit=True):

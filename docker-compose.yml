@@ -31,7 +31,8 @@ services:
       MYSQL_DATABASE: nha_dat
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Cần đặt ADMIN_PASSWORD trong file .env (mật khẩu quản trị, ít nhất 8 ký tự)}
-      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-1}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-0}
+      TRUST_PROXY_IP: ${TRUST_PROXY_IP:-0}
     ports:
       - "${APP_PORT:-8501}:8501"
     volumes:

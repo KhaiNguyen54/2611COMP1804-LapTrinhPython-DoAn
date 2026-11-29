@@ -3,7 +3,7 @@
 Quy ước bảo mật:
 - Mật khẩu không bao giờ được lưu hay ghi log dạng thô; chỉ lưu băm PBKDF2-HMAC-SHA256 kèm muối ngẫu nhiên riêng cho từng tài khoản.
 - Đăng nhập thất bại luôn trả cùng một thông điệp (không lộ tên đăng nhập nào tồn tại) và tốn thời gian băm như nhau.
-- Sai MAX_ATTEMPTS lần liên tiếp thì khóa tài khoản LOCK_MINUTES phút.
+- Sau nhiều lần sai liên tiếp, thời gian chờ tăng dần đến một mức trần.
 - Việc kiểm tra quyền dùng `can()`; giao diện phải gọi trước mỗi thao tác ghi.
 """
 import functools
@@ -12,6 +12,9 @@ import hmac
 import os
 import re
 import secrets
+from collections import OrderedDict
+from threading import Lock
+from time import monotonic
 
 import db
 
@@ -19,9 +22,13 @@ ALGORITHM = "pbkdf2_sha256"
 DEFAULT_ITERATIONS = 600_000      # khuyến nghị OWASP cho PBKDF2-HMAC-SHA256; kiểm thử hạ xuống cho nhanh
 ITERATIONS = DEFAULT_ITERATIONS
 MAX_ATTEMPTS = 5
-LOCK_MINUTES = 5
+MAX_WAIT_SECONDS = 30
+SOURCE_WINDOW_SECONDS = 60
+SOURCE_ATTEMPTS = 30
+_source_windows = OrderedDict()
+_source_lock = Lock()
 PASSWORD_MIN, PASSWORD_MAX = 8, 128
-BAD_LOGIN = "Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đang bị khóa tạm thời. Thử lại sau vài phút."
+BAD_LOGIN = "Thông tin đăng nhập không hợp lệ hoặc đã vượt giới hạn thử. Vui lòng thử lại sau."
 _USERNAME_RE = re.compile(r"[a-z0-9_.-]{3,30}")
 _COMMON = {"12345678", "123456789", "1234567890", "password", "password1", "qwertyui", "11111111", "matkhau123",
            "iloveyou", "abc12345", "admin123", "admin1234"}
@@ -30,7 +37,7 @@ _COMMON = {"12345678", "123456789", "1234567890", "password", "password1", "qwer
 PERMISSIONS = {
     "save_prediction": ("user", "admin"),
     "save_model": ("user", "admin"),
-    "fetch_online": ("user", "admin"),         # máy chủ tự tải địa chỉ do người dùng nhập, nên cần đăng nhập
+    "fetch_online": ("admin",),
     "add_house": ("user", "admin"),
     "edit_own_house": ("user", "admin"),       # nhà do chính mình thêm
     "delete_own_house": ("user", "admin"),
@@ -47,7 +54,7 @@ def can(user, action: str) -> bool:
 
 
 def registration_open() -> bool:
-    return os.environ.get("ALLOW_REGISTRATION", "1").strip().lower() not in ("0", "false", "no", "off")
+    return os.environ.get("ALLOW_REGISTRATION", "0").strip() == "1"
 
 
 # ---------------------------------------------------------------- băm mật khẩu
@@ -107,6 +114,23 @@ def _public(row: dict) -> dict:
     return {"user_id": row["user_id"], "username": row["username"], "role": row["role"]}
 
 
+def allow_source_attempt(source: str | None) -> bool:
+    """Giới hạn lượt gửi form theo IP tin cậy hoặc theo nhóm dùng chung."""
+    with _source_lock:
+        now = monotonic()
+        while _source_windows and next(iter(_source_windows.values()))[0] <= now:
+            _source_windows.popitem(last=False)
+        if source not in _source_windows:
+            if len(_source_windows) >= 4096:
+                return False
+            _source_windows[source] = (now + SOURCE_WINDOW_SECONDS, 0)
+        expiry, used = _source_windows[source]
+        if used >= SOURCE_ATTEMPTS:
+            return False
+        _source_windows[source] = (expiry, used + 1)
+        return True
+
+
 def login(username: str, password: str):
     """Trả về dict {user_id, username, role} nếu đúng, ngược lại None (không phân biệt lý do)."""
     u = normalize_username(username)
@@ -118,7 +142,7 @@ def login(username: str, password: str):
     if row["locked"]:
         return None                                   # đang khóa: từ chối kể cả khi đúng mật khẩu, không đổi bộ đếm
     if not ok:
-        db.record_login_failure(row["user_id"], MAX_ATTEMPTS, LOCK_MINUTES)
+        db.record_login_failure(row["user_id"], MAX_ATTEMPTS, MAX_WAIT_SECONDS)
         return None
     db.record_login_success(row["user_id"])
     return _public(row)
@@ -150,7 +174,10 @@ def ensure_admin(username: str, password: str) -> str:
     Trả về 'created' hoặc 'exists'. Dữ liệu sai -> ValueError."""
     u = validate_username(username)
     validate_password(password, u)
-    if db.get_user_by_name(u):
+    existing = db.get_user_by_name(u)
+    if existing:
+        if existing["role"] != "admin":
+            raise ValueError("ADMIN_USERNAME trùng tài khoản thường. Hãy chọn tên quản trị khác.")
         return "exists"
     db.create_user(u, hash_password(password), "admin")
     return "created"
