@@ -30,11 +30,11 @@ Phép & Mã tính & Trong ứng dụng \\
 \subsection{Phép 1. Phân phối của giá và các thuộc tính số}\label{sec:p1}
 \paragraph{Mục đích.} Biết giá nhà tập trung ở đâu, trải rộng đến mức nào và có lệch hay không, để chọn cách biểu diễn giá phù hợp ở bước mô hình hóa.
 \paragraph{Phương pháp.} Dùng \texttt{describe()} của Pandas cho cột \texttt{Price} và các thuộc tính số, kèm các phân vị 10\%, 90\%, 99\%, độ lệch (\texttt{skew}) và hệ số biến thiên (độ lệch chuẩn chia trung bình). Cột \texttt{Landsize}, \texttt{BuildingArea}, \texttt{HouseAge} được tính sau làm sạch nên số dòng có giá trị ít hơn 13,580.
-\begin{lstlisting}
-df["Price"].describe()
-df["Price"].quantile([.1, .9, .99])
-df["Price"].skew(), np.log(df["Price"]).skew()
-\end{lstlisting}
+% codesnap mo-ta-gia python
+%| df["Price"].describe()
+%| df["Price"].quantile([.1, .9, .99])
+%| df["Price"].skew(), np.log(df["Price"]).skew()
+\codeimage{mo-ta-gia}
 \paragraph{Kết quả.} Kết quả nằm ở Bảng~\ref{tab:mota-gia} (giá) và Bảng~\ref{tab:mota-so} (các thuộc tính số).
 
 \begin{table}[H]
@@ -79,12 +79,12 @@ Thuộc tính & Số dòng có giá trị & Trung bình & Trung vị & Lớn nh�
 
 \section{Nhóm theo loại nhà, vùng, suburb và thời gian}\label{sec:groupby}
 Các phép trong mục này đều dùng \texttt{groupby} kết hợp lọc và sắp xếp, được gói trong hàm \texttt{stats\_by()} của \texttt{analysis.py}:
-\begin{lstlisting}
-def stats_by(df, col, sort_desc=True):
-    t = df.groupby(col, observed=True)["Price"].agg(
-        so_giao_dich="count", gia_trung_vi="median", gia_trung_binh="mean").round(0)
-    return t.sort_values("gia_trung_vi", ascending=not sort_desc)
-\end{lstlisting}
+% codesnap thong-ke-nhom python
+%| def stats_by(df, col, sort_desc=True):
+%|     t = df.groupby(col, observed=True)["Price"].agg(
+%|         so_giao_dich="count", gia_trung_vi="median", gia_trung_binh="mean").round(0)
+%|     return t.sort_values("gia_trung_vi", ascending=not sort_desc)
+\codeimage{thong-ke-nhom}
 
 \subsection{Phép 2. Giá theo loại nhà}\label{sec:p2}
 \paragraph{Mục đích.} Đo mức chênh giá giữa nhà riêng, nhà liền kề và căn hộ, và xem loại nhà có phải yếu tố lớn của giá không.
@@ -156,10 +156,10 @@ Brighton & 186 & 1,773,500 & Craigieburn & 47 & 548,000 \\
 \subsection{Phép 4. Giá theo năm và theo quý}\label{sec:p4}
 \paragraph{Mục đích.} Có cái nhìn đầu tiên về việc giá thay đổi thế nào theo thời gian bán.
 \paragraph{Phương pháp.} Nhóm theo năm và theo quý của cột \texttt{Date} (đoạn mã bên dưới), tính số giao dịch và trung vị.
-\begin{lstlisting}
-df.groupby(df["Date"].dt.year)["Price"].agg(["count", "median", "mean"])
-df.groupby(df["Date"].dt.to_period("Q"))["Price"].median()
-\end{lstlisting}
+% codesnap gia-theo-nam python
+%| df.groupby(df["Date"].dt.year)["Price"].agg(["count", "median", "mean"])
+%| df.groupby(df["Date"].dt.to_period("Q"))["Price"].median()
+\codeimage{gia-theo-nam}
 \paragraph{Kết quả.} Theo năm: 2016 có 6,336 giao dịch, trung vị 900,000 và trung bình 1,072,954; 2017 (đến ngày 23/9) có 7,244 giao dịch, trung vị 910,000 và trung bình 1,078,072, tức tăng 1.1\% theo trung vị và 0.5\% theo trung bình. Theo quý xem Bảng~\ref{tab:quy}.
 
 \begin{table}[H]
@@ -188,11 +188,11 @@ Quý & Số giao dịch & Trung vị (AUD) & Chỉ số điều chỉnh \\
 \subsection{Phép 5. Hệ số tương quan Pearson và Spearman}
 \paragraph{Mục đích.} Xác định thuộc tính số nào liên hệ mạnh nhất với giá và liệu quan hệ có tuyến tính hay chỉ đơn điệu.
 \paragraph{Phương pháp.} Tính Pearson (đo quan hệ tuyến tính) và Spearman (đo quan hệ đơn điệu, dựa trên thứ hạng, ít bị ngoại lai ảnh hưởng) giữa \texttt{Price} và từng thuộc tính số, bằng \texttt{df[cols].corr()} và \texttt{corr(method="spearman")}. Pandas bỏ qua các cặp có ô thiếu, nên số cặp ở \texttt{BuildingArea} (7,112) và \texttt{HouseAge} (8,198) ít hơn ở các cột còn lại.
-\begin{lstlisting}
-cols = ["Price", "Rooms", "Bathroom", "Car", "Distance", "Landsize", "BuildingArea", "HouseAge"]
-df[cols].corr()                       # Pearson
-df[cols].corr(method="spearman")      # Spearman
-\end{lstlisting}
+% codesnap tuong-quan python
+%| cols = ["Price", "Rooms", "Bathroom", "Car", "Distance", "Landsize", "BuildingArea", "HouseAge"]
+%| df[cols].corr()                       # Pearson
+%| df[cols].corr(method="spearman")      # Spearman
+\codeimage{tuong-quan}
 \paragraph{Kết quả.} Bảng~\ref{tab:tuongquan} và Hình~\ref{fig:corr}.
 
 \begin{table}[H]
@@ -224,11 +224,11 @@ Thuộc tính & Pearson & Spearman \\
 \subsection{Phép 6. Xu hướng giá và kiểm tra ảnh hưởng của thành phần giao dịch}
 \paragraph{Mục đích.} Trả lời câu hỏi giá có tăng hay giảm trong giai đoạn dữ liệu, và kiểm tra xem điểm thấp bất thường của trung vị tháng 7/2017 (755,000) là biến động giá thật hay do cơ cấu giao dịch.
 \paragraph{Phương pháp.} Trung vị thô theo tháng và quý chịu ảnh hưởng của việc tháng đó bán nhiều nhà đắt hay rẻ. Để tách yếu tố này, mỗi giao dịch được chia cho trung vị của mọi giao dịch cùng suburb và cùng loại nhà, rồi lấy trung vị của tỷ lệ đó theo tháng hoặc quý. Giá trị này gọi là \emph{chỉ số điều chỉnh}: bằng 1 nghĩa là giá ngang mức thông thường của đúng suburb và loại nhà đó; 1.05 là cao hơn 5\%. Chỉ số chỉ dùng để mô tả (mốc tham chiếu lấy trên toàn bộ dữ liệu, không đưa vào mô hình nên không gây rò rỉ), và với các ô suburb--loại nhà ít giao dịch thì nhiễu hơn.
-\begin{lstlisting}
-ref = df.groupby(["Suburb", "Type"])["Price"].transform("median")
-df["ratio"] = df["Price"] / ref
-df.groupby(df["Date"].dt.to_period("Q"))["ratio"].median()
-\end{lstlisting}
+% codesnap gia-tham-chieu python
+%| ref = df.groupby(["Suburb", "Type"])["Price"].transform("median")
+%| df["ratio"] = df["Price"] / ref
+%| df.groupby(df["Date"].dt.to_period("Q"))["ratio"].median()
+\codeimage{gia-tham-chieu}
 \paragraph{Kết quả.} Chỉ số điều chỉnh theo quý nằm ở cột cuối Bảng~\ref{tab:quy}: tăng từ 0.931 (2016Q2) lên 0.993 (2016Q4) rồi đạt 1.028, 1.022 và 1.021 trong ba quý của 2017. Với kiểm tra tháng 7/2017, Bảng~\ref{tab:thang7} so sánh ba tháng liền kề.
 
 \begin{table}[H]
@@ -319,12 +319,12 @@ Số phòng & Số giao dịch & Trung vị & Trung bình & Tăng so với mức
 \subsection{Phép 9. Phân khúc theo khoảng giá}
 \paragraph{Mục đích.} Mô tả đặc điểm của các nhóm nhà rẻ và đắt: nhà nào nằm ở đâu, bao nhiêu phòng, diện tích bao nhiêu. Đây là nhóm đầu vào để xác định phân khúc khó dự đoán (mục~\ref{sec:hamy}).
 \paragraph{Phương pháp.} Chia \texttt{Price} thành bốn phân khúc bằng \texttt{pd.cut} (mỗi khoảng đóng ở cận dưới: dưới 600,000; 600,000 đến dưới 1,000,000; 1,000,000 đến dưới 1,500,000; từ 1,500,000), sau đó tính trung vị của các thuộc tính và tỷ lệ nhà riêng, căn hộ, nhà ở Southern Metropolitan trong từng phân khúc.
-\begin{lstlisting}
-band = pd.cut(df["Price"], [0, 6e5, 1e6, 1.5e6, 1e8], right=False,
-              labels=["<600k", "600k-1M", "1M-1.5M", ">1.5M"])
-df.groupby(band, observed=True).agg(n=("Price", "size"), dist=("Distance", "median"),
-                                    rooms=("Rooms", "median"), area=("BuildingArea", "median"))
-\end{lstlisting}
+% codesnap phan-khuc python
+%| band = pd.cut(df["Price"], [0, 6e5, 1e6, 1.5e6, 1e8], right=False,
+%|               labels=["<600k", "600k-1M", "1M-1.5M", ">1.5M"])
+%| df.groupby(band, observed=True).agg(n=("Price", "size"), dist=("Distance", "median"),
+%|                                     rooms=("Rooms", "median"), area=("BuildingArea", "median"))
+\codeimage{phan-khuc}
 \paragraph{Kết quả.} Bảng~\ref{tab:phankhuc}.
 
 \begin{table}[H]

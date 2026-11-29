@@ -25,19 +25,19 @@
 \end{tabular}
 \end{table}
 
-\begin{lstlisting}
-def clean(df):
-    d = df.copy()
-    d["Date"] = pd.to_datetime(d["Date"], format="%d/%m/%Y", errors="coerce")
-    d.loc[d["YearBuilt"] < 1800, "YearBuilt"] = np.nan  # 1
-    d.loc[d["Landsize"] == 0, "Landsize"] = np.nan  # 2
-    d.loc[d["Landsize"] > 100_000, "Landsize"] = np.nan  # 3
-    d.loc[d["BuildingArea"] == 0, "BuildingArea"] = np.nan  # 4
-    d.loc[d["BuildingArea"] > 10_000, "BuildingArea"] = np.nan  # 5
-    d.loc[d["Bathroom"] == 0, "Bathroom"] = np.nan  # 6
-    d["CouncilArea"] = d["CouncilArea"].fillna("Unknown")  # 7
-    return d
-\end{lstlisting}
+% codesnap lam-sach python
+%| def clean(df):
+%|     d = df.copy()
+%|     d["Date"] = pd.to_datetime(d["Date"], format="%d/%m/%Y", errors="coerce")
+%|     d.loc[d["YearBuilt"] < 1800, "YearBuilt"] = np.nan  # 1
+%|     d.loc[d["Landsize"] == 0, "Landsize"] = np.nan  # 2
+%|     d.loc[d["Landsize"] > 100_000, "Landsize"] = np.nan  # 3
+%|     d.loc[d["BuildingArea"] == 0, "BuildingArea"] = np.nan  # 4
+%|     d.loc[d["BuildingArea"] > 10_000, "BuildingArea"] = np.nan  # 5
+%|     d.loc[d["Bathroom"] == 0, "Bathroom"] = np.nan  # 6
+%|     d["CouncilArea"] = d["CouncilArea"].fillna("Unknown")  # 7
+%|     return d
+\codeimage{lam-sach}
 Số ở cuối mỗi dòng chú thích khớp với cột \# của Bảng~\ref{tab:quytac-day-du}. Dòng đầu tiên chỉ đổi cột \texttt{Date} từ chuỗi sang kiểu ngày khi cột này còn là chuỗi.
 
 \section*{A.2. Số ô thiếu trước và sau làm sạch}
@@ -116,7 +116,7 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 4.4 & Sai số bằng đơn vị gốc (MAE, MAPE, RMSE, R\textsuperscript{2}), nêu phân khúc yếu & Mục~\ref{sec:ketquatest}, \ref{sec:phantichloi} & Đạt \\
 4.5 & Không phụ thuộc tệp nhị phân gắn phiên bản: có \texttt{train\_model.py} & Mục~\ref{sec:kientruc}, \ref{sec:docker} & Đạt \\
 4.6 & Nhật ký các bước và quyết định trong \texttt{PIPELINE.md} & Mục~\ref{sec:quytrinh} & Đạt \\
-4.7 & Huấn luyện và dự đoán trên dữ liệu giá bất kỳ, có kiểm thử khóa lỗi quan trọng & Mục~\ref{sec:automl-chung} & Đạt (28 ca, gồm canary chống rò rỉ) \\
+4.7 & Huấn luyện và dự đoán trên dữ liệu giá bất kỳ, có kiểm thử khóa lỗi quan trọng & Mục~\ref{sec:automl-chung} & Đạt (33 ca, gồm canary chống rò rỉ) \\
 \midrule
 \multicolumn{4}{@{}l}{\textbf{Mục 5. Giao diện}} \\
 5.1 & Form nhập, kết quả rõ, khoảng sai số, cảnh báo khi kém chắc chắn & Mục~\ref{sec:giaodien-dudoan} & Đạt \\
@@ -134,10 +134,10 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 \multicolumn{4}{@{}l}{\textbf{Mục 6b. Tài khoản và phân quyền}} \\
 6b.1 & Đăng ký, đăng nhập, đăng xuất, đổi mật khẩu; quản trị quản lý tài khoản & Mục~\ref{sec:phanquyen}, \ref{sec:giaodien-lichsu} & Đạt \\
 6b.2 & Băm PBKDF2-HMAC-SHA256 từ 600,000 vòng, muối riêng; không lưu mật khẩu thô & Mục~\ref{sec:phanquyen} & Đạt \\
-6b.3 & Thông điệp đăng nhập sai chung; khóa 5 lần sai trong 5 phút & Mục~\ref{sec:phanquyen} & Đạt \\
+6b.3 & Thông điệp đăng nhập sai chung, thời gian chờ tăng dần và hạn mức theo nguồn & Mục~\ref{sec:phanquyen} & Đạt \\
 6b.4 & Ba mức quyền; kiểm tra lại mỗi lần chạy giao diện & Bảng~\ref{tab:quyen} & Đạt \\
 6b.5 & Không bao giờ hết quản trị viên; không có tài khoản mặc định cố định & Mục~\ref{sec:phanquyen} & Đạt \\
-6b.6 & Kiểm thử khóa các lỗi quan trọng & Phụ lục~\ref{pl:kiemthu} & Đạt (45 ca \texttt{test\_auth.py}) \\
+6b.6 & Kiểm thử khóa các lỗi quan trọng & Phụ lục~\ref{pl:kiemthu} & Đạt (49 ca \texttt{test\_auth.py}) \\
 \midrule
 \multicolumn{4}{@{}l}{\textbf{Mục 7. Tích hợp}} \\
 7.1 & Luồng xuyên suốt nhập $\to$ xử lý $\to$ dự đoán $\to$ lưu $\to$ xem/lọc/sửa/xóa & Mục~\ref{sec:tichhop} & Đạt (có kiểm thử giao diện) \\
@@ -166,77 +166,77 @@ Mục & Tiêu chí (rút gọn) & Vị trí trong báo cáo & Trạng thái \\
 Các lệnh bắt đầu từ thư mục gốc của kho mã và ghi rõ khi cần chuyển thư mục. Dữ liệu thô nằm ở \texttt{data/melb\_data.csv}; không cần tải thêm gì. Cần Python 3.12 (phiên bản dùng trong Docker và CI).
 
 \section*{C.1. Cài đặt}
-\begin{lstlisting}[language=bash]
-cd ml_pipeline
-pip install -r requirements.txt
-\end{lstlisting}
+% codesnap tao-moi-truong bash
+%| cd ml_pipeline
+%| pip install -r requirements.txt
+\codeimage{tao-moi-truong}
 
 \section*{C.2. Chạy notebook phân tích}
 Notebook là \texttt{ml\_pipeline/Housing\_Price\_Analysis.ipynb}. Gói Jupyter không nằm trong \texttt{requirements.txt} nên cài thêm; notebook đọc dữ liệu bằng đường dẫn tương đối \texttt{../data/melb\_data.csv}, nên phải mở từ thư mục \texttt{ml\_pipeline}:
-\begin{lstlisting}[language=bash]
-pip install notebook
-cd ml_pipeline
-jupyter notebook Housing_Price_Analysis.ipynb
-\end{lstlisting}
+% codesnap mo-notebook bash
+%| pip install notebook
+%| cd ml_pipeline
+%| jupyter notebook Housing_Price_Analysis.ipynb
+\codeimage{mo-notebook}
 Bốn bước đầu của pipeline học máy (\texttt{01\_eda.py} đến \texttt{04\_error\_analysis.py}) là notebook marimo; \texttt{05\_final\_test.py} là tập lệnh chỉ chạy một lần. Nhật ký kết quả ở \texttt{ml\_pipeline/PIPELINE.md}.
 
 \section*{C.3. Huấn luyện lại mô hình}
-\begin{lstlisting}[language=bash]
-cd ml_pipeline
-python train_model.py
-\end{lstlisting}
+% codesnap chay-marimo bash
+%| cd ml_pipeline
+%| python train_model.py
+\codeimage{chay-marimo}
 Lệnh này huấn luyện mô hình cuối chỉ trên tập train và lưu vào \texttt{ml\_pipeline/models/}. Ứng dụng tự chạy lệnh này ở lần khởi động đầu nếu chưa có mô hình.
 
 \section*{C.4. Chạy ứng dụng không cần MySQL}
 Các tab Dự đoán, Phân tích dữ liệu, Dữ liệu nạp vào và Về mô hình dùng được ngay, không cần đăng nhập:
-\begin{lstlisting}[language=bash]
-cd ml_pipeline
-streamlit run app.py
-\end{lstlisting}
+% codesnap chay-streamlit bash
+%| cd ml_pipeline
+%| streamlit run app.py
+\codeimage{chay-streamlit}
 
 \section*{C.5. Chạy đầy đủ với MySQL}
 Cần MySQL 8.0 trở lên và một tài khoản có quyền tạo CSDL (dùng \texttt{root} khi học tập).
-\begin{lstlisting}[language=bash]
-cd ml_pipeline
-cp .env.example .env
-# mo .env, dien MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE
-# (co the tao quan tri vien dau tien bang ADMIN_USERNAME, ADMIN_PASSWORD)
-python init_db.py
-streamlit run app.py
-\end{lstlisting}
+% codesnap khoi-tao-mysql bash
+%| cp .env.example .env
+%| # mo .env, dien MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE
+%| # (co the tao quan tri vien dau tien bang ADMIN_USERNAME, ADMIN_PASSWORD)
+%| cd ml_pipeline
+%| python init_db.py
+%| streamlit run app.py
+\codeimage{khoi-tao-mysql}
 \texttt{init\_db.py} tạo CSDL, bốn bảng và nạp 13,580 giao dịch; chạy lặp lại an toàn. Các tùy chọn: \texttt{-{}-reset} nạp lại dữ liệu nhà và lịch sử mà không xóa tài khoản, \texttt{-{}-no-seed} chỉ tạo bảng. Quản lý tài khoản bằng dòng lệnh:
-\begin{lstlisting}[language=bash]
-python manage_users.py add TEN --role admin
-python manage_users.py passwd TEN
-python manage_users.py list
-\end{lstlisting}
+% codesnap quan-ly-tai-khoan bash
+%| python manage_users.py add TEN --role admin
+%| python manage_users.py passwd TEN
+%| python manage_users.py list
+\codeimage{quan-ly-tai-khoan}
 Tên lệnh con \texttt{list} và các tùy chọn khác xem \texttt{python manage\_users.py -{}-help}.
 
 \section*{C.6. Chạy bằng Docker Compose}
 Cần Docker có \texttt{docker compose}, truy cập được Docker Hub.
-\begin{lstlisting}[language=bash]
-cp .env.example .env
-# mo .env, dat MYSQL_ROOT_PASSWORD, MYSQL_PASSWORD, ADMIN_PASSWORD
-docker compose up -d --build
-\end{lstlisting}
+% codesnap docker-compose bash
+%| cp .env.example .env
+%| # mo .env, dat MYSQL_ROOT_PASSWORD, MYSQL_PASSWORD, ADMIN_PASSWORD
+%| docker compose up -d --build
+\codeimage{docker-compose}
 Mở \texttt{http://localhost:8501}. Lần đầu mất khoảng 1 đến 2 phút để MySQL sẵn sàng và nạp dữ liệu. Dừng nhưng giữ dữ liệu: \texttt{docker compose down}; xóa cả dữ liệu: \texttt{docker compose down -v}. Các thao tác vận hành khác (nhật ký, sao lưu, nạp lại) và xử lý sự cố ở \texttt{docs/05\_TrienKhai.md}.
 
 \section*{C.7. Chạy kiểm thử}
-\begin{lstlisting}[language=bash]
-cd ml_pipeline
-python -m pytest -q
-\end{lstlisting}
+% codesnap chay-pytest bash
+%| cd ml_pipeline
+%| python -m pytest -q
+\codeimage{chay-pytest}
 Các ca CSDL chạy trên MySQL thật bằng CSDL tạm; không có MySQL thì các ca này được bỏ qua.
 
 \section*{C.8. Biên dịch báo cáo}
 Cần bản TeX có \texttt{xelatex}, gói \texttt{polyglossia} (tiếng Việt) và phông TeX Gyre; trên Overleaf chọn trình biên dịch XeLaTeX. Biên dịch hai lần để mục lục, danh mục hình và bảng đúng (đôi khi cần lần ba). Báo cáo nằm ở \texttt{report/}:
-\begin{lstlisting}[language=bash]
-cd report
-python make_figures.py          # ve lai hinh phan tich tu du lieu that
-xelatex main.tex
-xelatex main.tex
-\end{lstlisting}
-Sơ đồ kiến trúc và ER vẽ từ Mermaid bằng \texttt{report/figures/ve-so-do.sh} (cần \texttt{mmdc}). Ảnh chụp màn hình ứng dụng lưu trong \texttt{report/screenshots/}; thông tin bìa sửa ở đầu \texttt{main.tex}.
+% codesnap bien-dich-bao-cao bash
+%| cd report
+%| python make_figures.py          # ve lai hinh phan tich tu du lieu that
+%| xelatex main.tex
+%| xelatex main.tex
+\codeimage{bien-dich-bao-cao}
+Sơ đồ kiến trúc và ER vẽ từ Mermaid bằng \texttt{report/figures/ve-so-do.sh} (cần \texttt{mmdc}). Ảnh mã nguồn nằm trong \texttt{report/figures/code/}. Khi sửa đoạn mã trong chú thích của tệp \texttt{.tex}, cập nhật ảnh bằng \texttt{make\_code\_images.py} với Pillow, Pygments và đường dẫn đến một phông chữ đơn cách. Ảnh chụp màn hình ứng dụng lưu trong \texttt{report/screenshots/}; thông tin bìa sửa ở đầu \texttt{main.tex}.
 
 
 \chapter{Mô tả các bảng cơ sở dữ liệu}\label{pl:csdl}
@@ -351,7 +351,7 @@ Cột & Kiểu & NULL & Ý nghĩa và ràng buộc \\
 
 \chapter{Danh sách kiểm thử tự động}\label{pl:kiemthu}
 
-Bộ kiểm thử có 182 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}. Danh sách bên dưới gồm tên các hàm kiểm thử, lấy trực tiếp từ kết quả thu thập của \texttt{pytest}; dấu $\times n$ nghĩa là hàm được tham số hóa và chạy $n$ lần với các đầu vào khác nhau. Tên ca viết không dấu để dùng làm định danh Python.
+Bộ kiểm thử có 199 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}. Danh sách bên dưới gồm tên các hàm kiểm thử, lấy trực tiếp từ kết quả thu thập của \texttt{pytest}; dấu $\times n$ nghĩa là hàm được tham số hóa và chạy $n$ lần với các đầu vào khác nhau. Tên ca giữ nguyên định danh trong mã nguồn.
 
 \section*{\texttt{test\_features.py} (7 ca)}
 \begin{enumerate}[nosep,leftmargin=2.2em]
@@ -389,12 +389,13 @@ Bộ kiểm thử có 182 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}.
   \item {\footnotesize\texttt{test\_\allowbreak sau\_\allowbreak bieu\_\allowbreak do\_\allowbreak ba\_\allowbreak dang\_\allowbreak khac\_\allowbreak nhau}}
 \end{enumerate}
 
-\section*{\texttt{test\_automl.py} (28 ca)}
+\section*{\texttt{test\_automl.py} (33 ca)}
 \begin{enumerate}[nosep,leftmargin=2.2em]
   \item {\footnotesize\texttt{test\_\allowbreak doc\_\allowbreak csv\_\allowbreak nhieu\_\allowbreak dau\_\allowbreak phan\_\allowbreak cach}} ($\times$4)
   \item {\footnotesize\texttt{test\_\allowbreak doc\_\allowbreak csv\_\allowbreak loi\_\allowbreak ro\_\allowbreak rang}}
   \item {\footnotesize\texttt{test\_\allowbreak goi\_\allowbreak y\_\allowbreak cot\_\allowbreak gia\_\allowbreak va\_\allowbreak cot\_\allowbreak ngay}}
   \item {\footnotesize\texttt{test\_\allowbreak nhan\_\allowbreak dien\_\allowbreak ngay\_\allowbreak dd\_\allowbreak mm\_\allowbreak yyyy}}
+  \item {\footnotesize\texttt{test\_\allowbreak ngay\_\allowbreak iso\_\allowbreak va\_\allowbreak ngay\_\allowbreak truoc\_\allowbreak thang\_\allowbreak cho\_\allowbreak cung\_\allowbreak dac\_\allowbreak trung}}
   \item {\footnotesize\texttt{test\_\allowbreak ep\_\allowbreak so\_\allowbreak tu\_\allowbreak chuoi\_\allowbreak co\_\allowbreak dau\_\allowbreak phay}}
   \item {\footnotesize\texttt{test\_\allowbreak prepare\_\allowbreak loai\_\allowbreak cot\_\allowbreak khong\_\allowbreak dung\_\allowbreak duoc\_\allowbreak va\_\allowbreak bao\_\allowbreak cao}}
   \item {\footnotesize\texttt{test\_\allowbreak prepare\_\allowbreak dong\_\allowbreak loi\_\allowbreak bi\_\allowbreak bo\_\allowbreak va\_\allowbreak dem\_\allowbreak dung}}
@@ -408,6 +409,7 @@ Bộ kiểm thử có 182 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}.
   \item {\footnotesize\texttt{test\_\allowbreak khoang\_\allowbreak sai\_\allowbreak so\_\allowbreak hop\_\allowbreak ly}}
   \item {\footnotesize\texttt{test\_\allowbreak tai\_\allowbreak lap\_\allowbreak cung\_\allowbreak seed}}
   \item {\footnotesize\texttt{test\_\allowbreak chi\_\allowbreak so\_\allowbreak dung\_\allowbreak cong\_\allowbreak thuc}}
+  \item {\footnotesize\texttt{test\_\allowbreak thay\_\allowbreak nhan\_\allowbreak test\_\allowbreak khong\_\allowbreak doi\_\allowbreak dac\_\allowbreak trung\_\allowbreak hay\_\allowbreak bien\_\allowbreak doi\_\allowbreak gia}}
   \item {\footnotesize\texttt{test\_\allowbreak canary\_\allowbreak du\_\allowbreak lieu\_\allowbreak nhieu\_\allowbreak thuan\_\allowbreak tuy\_\allowbreak khong\_\allowbreak duoc\_\allowbreak du\_\allowbreak doan\_\allowbreak duoc}}
   \item {\footnotesize\texttt{test\_\allowbreak canary\_\allowbreak theo\_\allowbreak thoi\_\allowbreak gian\_\allowbreak cung\_\allowbreak khong\_\allowbreak ro\_\allowbreak ri}}
   \item {\footnotesize\texttt{test\_\allowbreak nho\_\allowbreak hon\_\allowbreak nguong\_\allowbreak canh\_\allowbreak bao\_\allowbreak du\_\allowbreak lieu\_\allowbreak nho}}
@@ -416,6 +418,9 @@ Bộ kiểm thử có 182 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}.
   \item {\footnotesize\texttt{test\_\allowbreak du\_\allowbreak doan\_\allowbreak khong\_\allowbreak can\_\allowbreak cot\_\allowbreak gia}}
   \item {\footnotesize\texttt{test\_\allowbreak luu\_\allowbreak nap\_\allowbreak cho\_\allowbreak ket\_\allowbreak qua\_\allowbreak giong\_\allowbreak het}}
   \item {\footnotesize\texttt{test\_\allowbreak ten\_\allowbreak mo\_\allowbreak hinh\_\allowbreak khong\_\allowbreak thoat\_\allowbreak thu\_\allowbreak muc}}
+  \item {\footnotesize\texttt{test\_\allowbreak decimal\_\allowbreak comma\_\allowbreak csv\_\allowbreak and\_\allowbreak inference}}
+  \item {\footnotesize\texttt{test\_\allowbreak model\_\allowbreak quota}}
+  \item {\footnotesize\texttt{test\_\allowbreak training\_\allowbreak busy\_\allowbreak timeout\_\allowbreak and\_\allowbreak retry}}
 \end{enumerate}
 
 \section*{\texttt{test\_online.py} (43 ca)}
@@ -457,13 +462,15 @@ Bộ kiểm thử có 182 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}.
   \item {\footnotesize\texttt{test\_\allowbreak nap\_\allowbreak du\_\allowbreak lieu\_\allowbreak tu\_\allowbreak csv\_\allowbreak va\_\allowbreak lam\_\allowbreak sach}}
 \end{enumerate}
 
-\section*{\texttt{test\_db\_offline.py} (2 ca)}
+\section*{\texttt{test\_db\_offline.py} (4 ca)}
 \begin{enumerate}[nosep,leftmargin=2.2em]
   \item {\footnotesize\texttt{test\_\allowbreak check\_\allowbreak bao\_\allowbreak loi\_\allowbreak ro\_\allowbreak rang\_\allowbreak khi\_\allowbreak khong\_\allowbreak ket\_\allowbreak noi}}
   \item {\footnotesize\texttt{test\_\allowbreak ten\_\allowbreak csdl\_\allowbreak khong\_\allowbreak an\_\allowbreak toan\_\allowbreak bi\_\allowbreak tu\_\allowbreak choi}}
+  \item {\footnotesize\texttt{test\_\allowbreak reset\_\allowbreak khong\_\allowbreak dong\_\allowbreak vao\_\allowbreak du\_\allowbreak lieu\_\allowbreak khi\_\allowbreak thieu\_\allowbreak csv}}
+  \item {\footnotesize\texttt{test\_\allowbreak nap\_\allowbreak lai\_\allowbreak hoan\_\allowbreak tac\_\allowbreak khi\_\allowbreak insert\_\allowbreak house\_\allowbreak loi}}
 \end{enumerate}
 
-\section*{\texttt{test\_auth.py} (45 ca)}
+\section*{\texttt{test\_auth.py} (49 ca)}
 \begin{enumerate}[nosep,leftmargin=2.2em]
   \item {\footnotesize\texttt{test\_\allowbreak bam\_\allowbreak mat\_\allowbreak khau\_\allowbreak co\_\allowbreak muoi\_\allowbreak rieng\_\allowbreak va\_\allowbreak khong\_\allowbreak luu\_\allowbreak ban\_\allowbreak ro}}
   \item {\footnotesize\texttt{test\_\allowbreak xac\_\allowbreak minh\_\allowbreak chuoi\_\allowbreak bam\_\allowbreak hong\_\allowbreak khong\_\allowbreak gay\_\allowbreak sap}}
@@ -497,9 +504,13 @@ Bộ kiểm thử có 182 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}.
   \item {\footnotesize\texttt{test\_\allowbreak xoa\_\allowbreak tai\_\allowbreak khoan\_\allowbreak giu\_\allowbreak lai\_\allowbreak nha\_\allowbreak va\_\allowbreak thanh\_\allowbreak du\_\allowbreak lieu\_\allowbreak chung}}
   \item {\footnotesize\texttt{test\_\allowbreak nang\_\allowbreak cap\_\allowbreak csdl\_\allowbreak cu\_\allowbreak chua\_\allowbreak co\_\allowbreak cot\_\allowbreak user\_\allowbreak id}}
   \item {\footnotesize\texttt{test\_\allowbreak cli\_\allowbreak them\_\allowbreak doi\_\allowbreak mat\_\allowbreak khau\_\allowbreak va\_\allowbreak liet\_\allowbreak ke}}
+  \item {\footnotesize\texttt{test\_\allowbreak bootstrap\_\allowbreak rejects\_\allowbreak regular\_\allowbreak account}}
+  \item {\footnotesize\texttt{test\_\allowbreak history\_\allowbreak requires\_\allowbreak owner}}
+  \item {\footnotesize\texttt{test\_\allowbreak gioi\_\allowbreak han\_\allowbreak dang\_\allowbreak nhap\_\allowbreak theo\_\allowbreak nguon}}
+  \item {\footnotesize\texttt{test\_\allowbreak thoi\_\allowbreak gian\_\allowbreak cho\_\allowbreak tang\_\allowbreak va\_\allowbreak co\_\allowbreak tran}}
 \end{enumerate}
 
-\section*{\texttt{test\_app.py} (22 ca)}
+\section*{\texttt{test\_app.py} (28 ca)}
 \begin{enumerate}[nosep,leftmargin=2.2em]
   \item {\footnotesize\texttt{test\_\allowbreak chay\_\allowbreak duoc\_\allowbreak khi\_\allowbreak chua\_\allowbreak co\_\allowbreak mysql}}
   \item {\footnotesize\texttt{test\_\allowbreak doi\_\allowbreak dau\_\allowbreak vao\_\allowbreak thay\_\allowbreak doi\_\allowbreak ket\_\allowbreak qua}}
@@ -507,8 +518,12 @@ Bộ kiểm thử có 182 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}.
   \item {\footnotesize\texttt{test\_\allowbreak luong\_\allowbreak them\_\allowbreak sua\_\allowbreak xoa\_\allowbreak nha}}
   \item {\footnotesize\texttt{test\_\allowbreak loc\_\allowbreak va\_\allowbreak phan\_\allowbreak trang\_\allowbreak tren\_\allowbreak giao\_\allowbreak dien}}
   \item {\footnotesize\texttt{test\_\allowbreak tab\_\allowbreak phan\_\allowbreak tich\_\allowbreak hien\_\allowbreak nhan\_\allowbreak xet\_\allowbreak va\_\allowbreak bieu\_\allowbreak do}}
+  \item {\footnotesize\texttt{test\_\allowbreak chuyen\_\allowbreak muc\_\allowbreak giu\_\allowbreak gia\_\allowbreak tri\_\allowbreak du\_\allowbreak doan}}
+  \item {\footnotesize\texttt{test\_\allowbreak tai\_\allowbreak csv\_\allowbreak trung\_\allowbreak ten\_\allowbreak va\_\allowbreak giu\_\allowbreak nguon\_\allowbreak mau}}
+  \item {\footnotesize\texttt{test\_\allowbreak du\_\allowbreak doan\_\allowbreak csv\_\allowbreak mot\_\allowbreak cot\_\allowbreak chi\_\allowbreak chay\_\allowbreak lai\_\allowbreak khi\_\allowbreak doi\_\allowbreak tep\_\allowbreak hoac\_\allowbreak mo\_\allowbreak hinh}}
   \item {\footnotesize\texttt{test\_\allowbreak luong\_\allowbreak du\_\allowbreak lieu\_\allowbreak cua\_\allowbreak ban\_\allowbreak huan\_\allowbreak luyen\_\allowbreak va\_\allowbreak du\_\allowbreak doan}}
   \item {\footnotesize\texttt{test\_\allowbreak luu\_\allowbreak mo\_\allowbreak hinh\_\allowbreak can\_\allowbreak dang\_\allowbreak nhap}}
+  \item {\footnotesize\texttt{test\_\allowbreak khach\_\allowbreak khong\_\allowbreak xem\_\allowbreak mo\_\allowbreak hinh\_\allowbreak da\_\allowbreak luu}}
   \item {\footnotesize\texttt{test\_\allowbreak du\_\allowbreak lieu\_\allowbreak cua\_\allowbreak ban\_\allowbreak chon\_\allowbreak cot\_\allowbreak khong\_\allowbreak phai\_\allowbreak so\_\allowbreak bao\_\allowbreak loi\_\allowbreak de\_\allowbreak hieu}}
   \item {\footnotesize\texttt{test\_\allowbreak khach\_\allowbreak chi\_\allowbreak xem\_\allowbreak duoc\_\allowbreak nha\_\allowbreak va\_\allowbreak khong\_\allowbreak thay\_\allowbreak tab\_\allowbreak tai\_\allowbreak khoan}}
   \item {\footnotesize\texttt{test\_\allowbreak dang\_\allowbreak nhap\_\allowbreak dung\_\allowbreak sai\_\allowbreak tren\_\allowbreak giao\_\allowbreak dien}}
@@ -520,7 +535,8 @@ Bộ kiểm thử có 182 ca trong chín tệp ở \texttt{ml\_pipeline/tests/}.
   \item {\footnotesize\texttt{test\_\allowbreak tai\_\allowbreak khoan\_\allowbreak bi\_\allowbreak xoa\_\allowbreak hoac\_\allowbreak ha\_\allowbreak quyen\_\allowbreak co\_\allowbreak hieu\_\allowbreak luc\_\allowbreak ngay}}
   \item {\footnotesize\texttt{test\_\allowbreak nguoi\_\allowbreak dung\_\allowbreak them\_\allowbreak roi\_\allowbreak sua\_\allowbreak xoa\_\allowbreak nha\_\allowbreak cua\_\allowbreak minh\_\allowbreak va\_\allowbreak khong\_\allowbreak dong\_\allowbreak vao\_\allowbreak nha\_\allowbreak khac}}
   \item {\footnotesize\texttt{test\_\allowbreak loc\_\allowbreak chi\_\allowbreak nha\_\allowbreak do\_\allowbreak toi\_\allowbreak them}}
-  \item {\footnotesize\texttt{test\_\allowbreak khach\_\allowbreak khong\_\allowbreak lay\_\allowbreak duoc\_\allowbreak du\_\allowbreak lieu\_\allowbreak truc\_\allowbreak tuyen}}
+  \item {\footnotesize\texttt{test\_\allowbreak khach\_\allowbreak khong\_\allowbreak lay\_\allowbreak duoc\_\allowbreak du\_\allowbreak lieu\_\allowbreak truc\_\allowbreak tuyen}} ($\times$2)
   \item {\footnotesize\texttt{test\_\allowbreak nap\_\allowbreak du\_\allowbreak lieu\_\allowbreak tu\_\allowbreak duong\_\allowbreak dan\_\allowbreak va\_\allowbreak bao\_\allowbreak loi}}
   \item {\footnotesize\texttt{test\_\allowbreak tim\_\allowbreak va\_\allowbreak nap\_\allowbreak tu\_\allowbreak cong\_\allowbreak du\_\allowbreak lieu\_\allowbreak mo}}
+  \item {\footnotesize\texttt{test\_\allowbreak public\_\allowbreak sidebar\_\allowbreak va\_\allowbreak tai\_\allowbreak url}}
 \end{enumerate}
