@@ -4,6 +4,7 @@ from concurrent.futures import wait
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 import auth
@@ -410,13 +411,27 @@ def _csv_df():
                          "Price": [400_000 + 13_000 * i + 90_000 * (i % 4) for i in range(n)]})
 
 
-def test_khach_khong_lay_duoc_du_lieu_truc_tuyen(app_users):
-    at = run("Dữ liệu của bạn")
-    assert not at.exception and any("lấy dữ liệu từ Internet" in i.value for i in at.info)
-    assert "custom_url" not in [t.key for t in at.text_input]
+@pytest.fixture
+def online_tab(monkeypatch):
+    """Mô phỏng phiên đăng nhập để kiểm thử quyền tải dữ liệu ngay cả khi thiếu MySQL."""
+    monkeypatch.setattr(db, "check", lambda: (True, ""))
+
+    def open_as(role=None):
+        user = {"user_id": 1, "username": "nguoi_thu", "role": role} if role else None
+        monkeypatch.setattr(db, "get_user", lambda uid: user)
+        return run_as(user, "Dữ liệu của bạn")
+
+    return open_as
 
 
-def test_nap_du_lieu_tu_duong_dan_va_bao_loi(app_users, monkeypatch):
+@pytest.mark.parametrize("role", [None, "user"])
+def test_khach_khong_lay_duoc_du_lieu_truc_tuyen(online_tab, role):
+    at = online_tab(role)
+    assert not at.exception and any("Chỉ quản trị viên" in c.value for c in at.caption)
+    assert {"custom_url", "custom_ckan_q"}.isdisjoint(t.key for t in at.text_input)
+
+
+def test_nap_du_lieu_tu_duong_dan_va_bao_loi(online_tab, monkeypatch):
     import online
     import streamlit as st
     st.cache_data.clear()
@@ -428,7 +443,7 @@ def test_nap_du_lieu_tu_duong_dan_va_bao_loi(app_users, monkeypatch):
             raise online.OnlineError("Máy chủ trả về lỗi 404 Not Found.")
         return _csv_df()
     monkeypatch.setattr(online, "load_url", fake)
-    at = run_as(make_user(), "Dữ liệu của bạn")
+    at = online_tab("admin")
     at.text_input(key="custom_url").set_value("https://vi-du.org/hong.csv")
     button(at, "Tải dữ liệu").click().run()
     assert not at.exception and any("404" in e.value for e in at.error)
@@ -440,7 +455,7 @@ def test_nap_du_lieu_tu_duong_dan_va_bao_loi(app_users, monkeypatch):
     assert at.selectbox(key="custom_target").value == "Price"                      # chuyển tiếp được sang bước chọn cột và huấn luyện
 
 
-def test_tim_va_nap_tu_cong_du_lieu_mo(app_users, monkeypatch):
+def test_tim_va_nap_tu_cong_du_lieu_mo(online_tab, monkeypatch):
     import online
     import streamlit as st
     st.cache_data.clear()
@@ -449,7 +464,7 @@ def test_tim_va_nap_tu_cong_du_lieu_mo(app_users, monkeypatch):
            "resources": [{"id": "r1", "name": "sales", "format": "CSV", "url": "https://x/y.csv", "datastore": False}]}
     monkeypatch.setattr(online, "ckan_search", lambda base, q: [pkg] if q == "house" else [])
     monkeypatch.setattr(online, "ckan_load_resource", lambda base, r: (_csv_df(), "Đã lấy 60/60 dòng."))
-    at = run_as(make_user(), "Dữ liệu của bạn")
+    at = online_tab("admin")
     at.text_input(key="custom_ckan_q").set_value("khong-co")
     button(at, "Tìm").click().run()
     assert not at.exception and any("Không có bộ dữ liệu nào" in i.value for i in at.info)
