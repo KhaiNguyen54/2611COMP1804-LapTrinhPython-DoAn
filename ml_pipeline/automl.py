@@ -17,9 +17,12 @@ import pathlib
 import re
 import tempfile
 import unicodedata
+import warnings
+from pickle import UnpicklingError
 from threading import Lock
 from dataclasses import dataclass, field
 from zipfile import BadZipFile, ZipFile
+from zlib import error as DecompressionError
 
 import joblib
 import numpy as np
@@ -28,6 +31,7 @@ import sklearn
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
+from sklearn.exceptions import InconsistentVersionWarning
 from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import Ridge
@@ -677,15 +681,25 @@ def list_saved(*, owner_id: int) -> list:
                 title = bundle.read("name.txt").decode("utf-8") if "name.txt" in bundle.namelist() else path.stem
             out.append({"name": path.stem, "display_name": title, "target": meta["target"],
                         "trained_at": meta["trained_at"], "mae": meta["test"]["model"]["MAE"]})
-        except (OSError, ValueError, KeyError, BadZipFile):
+        except (OSError, ValueError, KeyError, TypeError, BadZipFile, DecompressionError):
             continue
     return out
 
 
 def load(name: str, *, owner_id: int) -> TrainedModel:
     """Nạp mô hình do chính ứng dụng này đã lưu trong models/user (không nhận tệp từ bên ngoài)."""
-    with ZipFile(_owner_dir(owner_id) / f"{_slug(name)}.zip") as bundle:
-        meta = json.loads(bundle.read("meta.json"))
-        with bundle.open("model.joblib") as artifact:
-            model = joblib.load(artifact)
-    return TrainedModel(model["pipeline"], model["spec"], meta, {})
+    path = _owner_dir(owner_id) / f"{_slug(name)}.zip"
+    try:
+        with ZipFile(path) as bundle:
+            meta = json.loads(bundle.read("meta.json"))
+            with bundle.open("model.joblib") as artifact, warnings.catch_warnings():
+                warnings.simplefilter("error", InconsistentVersionWarning)
+                model = joblib.load(artifact)
+        if not isinstance(meta, dict) or not isinstance(model, dict):
+            raise ValueError("Sai cấu trúc dữ liệu mô hình.")
+        pipeline, spec = model["pipeline"], model["spec"]
+        if not callable(getattr(pipeline, "predict", None)) or not isinstance(spec, dict):
+            raise ValueError("Thiếu bộ dự đoán hoặc cấu hình đặc trưng hợp lệ.")
+    except (BadZipFile, KeyError, ValueError, EOFError, UnpicklingError, DecompressionError) as exc:
+        raise ValueError("Tệp mô hình bị hỏng hoặc không đúng định dạng.") from exc
+    return TrainedModel(pipeline, spec, meta, {})
