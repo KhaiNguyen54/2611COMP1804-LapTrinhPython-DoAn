@@ -7,7 +7,7 @@ import streamlit as st
 import auth
 import db
 import ui_auth
-from validation import PROPERTY_TYPES
+from validation import HOUSE_LIMITS, PROPERTY_TYPES, SALE_DATE_MAX, SALE_DATE_MIN, house_warnings
 
 HOUSE_COLUMNS = {"house_id": "Mã", "suburb": "Suburb", "property_type": "Loại", "rooms": "Phòng", "bathroom": "Tắm",
                  "car": "Xe", "landsize": "Đất (m²)", "building_area": "Xây dựng (m²)", "year_built": "Năm xây",
@@ -73,24 +73,27 @@ def house_fields(suburbs: list, d: dict) -> dict:
     suburb = c1.selectbox("Suburb", suburbs, index=sub_idx)
     types = list(PROPERTY_TYPES)
     ptype = c2.selectbox("Loại nhà", types, index=types.index(d.get("property_type", "h")), format_func=PROPERTY_TYPES.get)
-    rooms = c3.number_input("Số phòng", 1, 20, int(d.get("rooms") or 3))
+    rooms = c3.number_input("Số phòng", *HOUSE_LIMITS["rooms"], int(d.get("rooms") or 3))
     c4, c5, c6 = st.columns(3)
-    bathroom = _opt_choice("Phòng tắm", d, "bathroom", 10, c4)
-    if bathroom is not None and bathroom > rooms:
-        st.warning("Số phòng tắm lớn hơn số phòng. Hãy kiểm tra lại hai số trước khi lưu.")
-    car = _opt_choice("Chỗ đậu xe", d, "car", 20, c5)
-    year = _opt_number("Năm xây", d, "year_built", c6, max_value=2030, step=1)
+    bathroom = _opt_choice("Phòng tắm", d, "bathroom", HOUSE_LIMITS["bathroom"][1], c4)
+    car = _opt_choice("Chỗ đậu xe", d, "car", HOUSE_LIMITS["car"][1], c5)
+    year = _opt_number("Năm xây", d, "year_built", c6, max_value=HOUSE_LIMITS["year_built"][1], step=1)
     c7, c8 = st.columns(2)
-    land = _opt_number("Đất (m²)", d, "landsize", c7, max_value=100_000.0, step=10.0)
-    bld = _opt_number("Xây dựng (m²)", d, "building_area", c8, max_value=10_000.0, step=5.0)
+    land = _opt_number("Đất (m²)", d, "landsize", c7, max_value=float(HOUSE_LIMITS["landsize"][1]), step=10.0)
+    bld = _opt_number("Xây dựng (m²)", d, "building_area", c8, max_value=float(HOUSE_LIMITS["building_area"][1]), step=5.0)
     c9, c10 = st.columns(2)
-    sale_date = c9.date_input("Ngày bán", d.get("sale_date") or dt.date.today())
-    price = c10.number_input("Giá bán (AUD)", 0, 100_000_000, int(d.get("price") or 0), step=10_000)
+    current_date = d.get("sale_date") or min(dt.date.today(), SALE_DATE_MAX)
+    sale_date = c9.date_input("Ngày bán", current_date, min_value=min(SALE_DATE_MIN, current_date),
+                              max_value=max(SALE_DATE_MAX, current_date))
+    price = c10.number_input("Giá bán (AUD)", 0, HOUSE_LIMITS["price"][1], int(d.get("price") or 0), step=10_000)
     address = st.text_input("Địa chỉ (tùy chọn)", d.get("address") or "", max_chars=120)
     note = st.text_input("Ghi chú (tùy chọn)", d.get("note") or "", max_chars=255)
-    return {"suburb": suburb, "property_type": ptype, "rooms": rooms, "bathroom": bathroom, "car": car,
+    data = {"suburb": suburb, "property_type": ptype, "rooms": rooms, "bathroom": bathroom, "car": car,
             "landsize": land, "building_area": bld, "year_built": year, "sale_date": sale_date,
             "price": price, "address": address, "note": note}
+    for note in house_warnings(data):
+        st.warning(note)
+    return data
 
 
 # ------------------------------------------------------------------ quản lý nhà

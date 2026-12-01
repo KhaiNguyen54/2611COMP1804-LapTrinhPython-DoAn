@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 import numpy as np
 import pandas as pd
+from sklearn.exceptions import InconsistentVersionWarning
 import streamlit as st
 
 import auth
@@ -62,8 +63,15 @@ def render(user=None):
 
 
 # ------------------------------------------------------------------ 1. dữ liệu
-def _set_dataset(df, name, source=None):
+def _discard_job():
+    job = _get("job")
+    if job:
+        training_job.cancel(job[0])
     _set("job", None)
+
+
+def _set_dataset(df, name, source=None):
+    _discard_job()
     _set("df", df)
     _set("name", name)
     _set("source", source)
@@ -76,16 +84,25 @@ def _on_upload():
     up = _get("upload")
     if up is not None:
         try:
-            _set_dataset(automl.read_csv_bytes(up.getvalue(), encoding=_get("encoding")), up.name)
+            df = automl.read_csv_bytes(up.getvalue(), encoding=_get("encoding"), sep=_get("separator"),
+                                        decimal=_get("decimal"))
+            _set_dataset(df, up.name)
         except ValueError as e:
+            _set_dataset(None, None)
             _set("upload_error", str(e))
 
 
 def _step_data(user=None):
     c1, c2 = st.columns([3, 1])
-    c1.selectbox("Mã hóa tệp CSV", list(automl.CSV_ENCODINGS), format_func=automl.CSV_ENCODINGS.get,
-                 key=f"{S}_encoding", on_change=_on_upload)
     c1.file_uploader("Tệp CSV", type=["csv", "txt"], key=f"{S}_upload", on_change=_on_upload)
+    with c1.expander("Tùy chọn CSV"):
+        a, b, c = st.columns(3)
+        a.selectbox("Mã hóa tệp CSV", list(automl.CSV_ENCODINGS), format_func=automl.CSV_ENCODINGS.get,
+                    key=f"{S}_encoding", on_change=_on_upload)
+        b.selectbox("Dấu tách cột", list(automl.CSV_SEPARATORS), format_func=automl.CSV_SEPARATORS.get,
+                    key=f"{S}_separator", on_change=_on_upload)
+        c.selectbox("Dấu thập phân", list(automl.CSV_DECIMALS), format_func=automl.CSV_DECIMALS.get,
+                    key=f"{S}_decimal", on_change=_on_upload)
     c2.write("")
     c2.write("")
     if c2.button("Dùng dữ liệu mẫu", key=f"{S}_use_sample", help="3,000 giao dịch nhà Melbourne ngẫu nhiên"):
@@ -196,10 +213,10 @@ def _step_config(df, user):
     owner = user["user_id"] if user else None
     job = _get("job")
     if job and job[1] != owner:
-        _set("job", None)
+        _discard_job()
         job = None
     if st.button("Huấn luyện mô hình", type="primary", disabled=bool(job), key=f"{S}_train"):
-        job = (training_job.submit(df, target, time_col, drop), owner)
+        job = (training_job.submit(df, target, time_col, drop, owner_id=owner), owner)
         _set("job", job)
         _set_model(None)
     if job:
@@ -212,10 +229,21 @@ def _training_status():
     if not job:
         return
     future, owner = job
-    if not future.done():
+    status = training_job.job_status(future)
+    if status["state"] == "queued":
+        st.info(f"Đang chờ huấn luyện. Vị trí trong hàng đợi: {status['position']}.")
+        if st.button("Hủy tác vụ đang chờ", key=f"{S}_cancel_training"):
+            if training_job.cancel(future):
+                _set("job", None)
+                st.rerun()
+            st.info("Tác vụ đã chuyển trạng thái. Hệ thống sẽ tự cập nhật.")
+        return
+    if status["state"] == "running":
         st.info("Đang huấn luyện mô hình. Bạn có thể chuyển tab.")
         return
     _set("job", None)
+    if status["state"] == "cancelled":
+        st.rerun()
     try:
         _set_model(future.result(), owner)
     except (ValueError, OSError) as exc:
@@ -347,18 +375,23 @@ def _batch_csv(result):
 
 
 def _predict_batch(m):
-    encoding = st.selectbox("Mã hóa tệp dự đoán", list(automl.CSV_ENCODINGS), format_func=automl.CSV_ENCODINGS.get,
+    c1, c2 = st.columns(2)
+    encoding = c1.selectbox("Mã hóa tệp dự đoán", list(automl.CSV_ENCODINGS), format_func=automl.CSV_ENCODINGS.get,
                             key=f"{S}_batch_encoding")
+    separator = c2.selectbox("Dấu tách cột tệp dự đoán", list(automl.CSV_SEPARATORS), format_func=automl.CSV_SEPARATORS.get,
+                             key=f"{S}_batch_separator")
     up = st.file_uploader("Tệp CSV cần dự đoán (cùng tên cột; không cần cột giá)", type=["csv", "txt"],
                           key=f"{S}_batch", help="Dùng dấu thập phân giống lúc huấn luyện. Ô để trống được coi là chưa biết.")
     if up is None:
         _set("batch_result", None)
         return
     cached = _get("batch_result")
-    if cached is None or cached[0] != (up.file_id, encoding) or cached[1] is not m:
+    cache_key = (up.file_id, encoding, separator)
+    if cached is None or cached[0] != cache_key or cached[1] is not m:
         _set("batch_result", None)
         try:
-            raw = automl.read_csv_bytes(up.getvalue(), min_columns=1, text_columns=m.spec["numeric_in"], encoding=encoding)
+            raw = automl.read_csv_bytes(up.getvalue(), min_columns=1, text_columns=m.spec["numeric_in"],
+                                        encoding=encoding, sep=separator)
             miss = automl.missing_columns(m, raw)
             predictions = automl.predict_df(m, raw)
             notes = predictions.attrs.pop("input_notes", {})
@@ -378,7 +411,7 @@ def _predict_batch(m):
             st.error(str(e))
             return
         flagged = res.iloc[sorted(notes)[:200]].copy() if notes else None
-        cached = ((up.file_id, encoding), m, miss, res.head(200).copy(), _batch_csv(res), flagged, len(notes))
+        cached = (cache_key, m, miss, res.head(200).copy(), _batch_csv(res), flagged, len(notes))
         _set("batch_result", cached)
     _, _, miss, preview, download, flagged, count = cached
     if miss:
@@ -429,10 +462,16 @@ def _saved_models(user=None):
         if st.button("Nạp để dự đoán", key=f"{S}_load"):
             try:
                 _set_model(automl.load(pick, owner_id=owner_id), owner_id)
-                _set("job", None)
+                _discard_job()
                 st.rerun()
-            except Exception as e:  # noqa: BLE001
-                st.error(f"Không nạp được mô hình (có thể do khác phiên bản scikit-learn): {e}")
+            except InconsistentVersionWarning:
+                st.error("Mô hình được lưu bằng phiên bản scikit-learn khác. Hãy huấn luyện và lưu lại mô hình.")
+            except FileNotFoundError:
+                st.error("Tệp mô hình không còn trong kho. Hãy chọn lại mô hình.")
+            except ValueError as exc:
+                st.error(str(exc))
+            except (OSError, ImportError, AttributeError) as exc:
+                st.error(f"Không nạp được mô hình: {exc}")
         if st.checkbox(f"Xác nhận xóa mô hình {titles[pick]}", key=f"delete_model_{owner_id}_{pick}"):
             if st.button("Xóa mô hình đã lưu"):
                 try:

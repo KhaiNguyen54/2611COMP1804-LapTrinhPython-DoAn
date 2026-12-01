@@ -14,7 +14,7 @@ import predictor
 import ui_auth
 import ui_custom
 import ui_manage
-from validation import PROPERTY_TYPES
+from validation import HOUSE_LIMITS, PROPERTY_TYPES
 
 BASE = pathlib.Path(__file__).parent
 st.set_page_config(page_title="Dự đoán giá nhà Melbourne", page_icon="🏠", layout="wide")
@@ -52,12 +52,12 @@ if tab != "Dự đoán":
             st.session_state[key] = st.session_state[key]
 
 # ------------------------------------------------------------------ dự đoán
-if tab == "Dự đoán":
+def render_prediction(user, db_ok, db_msg):
     try:
         pipe, meta, sub = load_prediction()
     except Exception as exc:
         st.error(f"Không nạp được mô hình Melbourne ({type(exc).__name__}: {exc}). Kiểm tra tệp và chạy python train_model.py để tạo lại.")
-        st.stop()
+        return
     defaults = meta["defaults"]
     left, right = st.columns([1, 1], gap="large")
     with left:
@@ -70,15 +70,17 @@ if tab == "Dự đoán":
         rooms = c2.number_input("Số phòng", *predictor.PRED_ROOMS, 3, key="pred_rooms",
                                 help="Khoảng đầu vào của mô hình dự đoán Melbourne.")
         c3, c4 = st.columns(2)
-        bath = c3.number_input("Phòng tắm", 1, 8, 1, key="pred_bath")
-        car = c4.number_input("Chỗ đậu xe", 0, 10, 1, key="pred_car")
+        bath = c3.number_input("Phòng tắm", *predictor.PRED_BATHROOM, 1, key="pred_bath")
+        car = c4.number_input("Chỗ đậu xe", *predictor.PRED_CAR, 1, key="pred_car")
         st.markdown("**Diện tích và năm xây** (bỏ chọn nếu không biết)")
         c5, c6, c7 = st.columns(3)
         k_land = c5.checkbox("Có diện tích đất", True, key="pred_has_land")
         k_bld = c6.checkbox("Có diện tích xây dựng", True, key="pred_has_area")
         k_yr = c7.checkbox("Có năm xây", True, key="pred_has_year")
-        land = c5.number_input("Đất (m²)", 1, 100_000, int(defaults["Landsize"]), disabled=not k_land, key="pred_land")
-        bld = c6.number_input("Xây dựng (m²)", 1, 10_000, int(defaults["BuildingArea"]), disabled=not k_bld, key="pred_area")
+        land = c5.number_input("Đất (m²)", 1, HOUSE_LIMITS["landsize"][1], int(defaults["Landsize"]),
+                               disabled=not k_land, key="pred_land")
+        bld = c6.number_input("Xây dựng (m²)", 1, HOUSE_LIMITS["building_area"][1], int(defaults["BuildingArea"]),
+                              disabled=not k_bld, key="pred_area")
         yr = c7.number_input("Năm xây", *predictor.PRED_BUILD_YEAR, int(defaults["YearBuilt"]),
                              disabled=not k_yr, key="pred_year_built",
                              help="Khoảng đầu vào của mô hình. Năm xây phải trước hoặc bằng năm bán.")
@@ -86,7 +88,8 @@ if tab == "Dự đoán":
         month = c8.selectbox("Tháng bán", list(range(1, 13)), index=8, key="pred_sale_month")
         year = c9.number_input("Năm bán", *predictor.PRED_SALE_YEAR, 2017, key="pred_sale_year")
         with st.expander(f"Thông tin vị trí tự điền theo {suburb} (có thể chỉnh)"):
-            dist = st.number_input("Khoảng cách đến trung tâm (km)", 0.0, 60.0, float(info.Distance), step=0.5, key=f"pred_distance_{suburb}")
+            dist = st.number_input("Khoảng cách đến trung tâm (km)", *predictor.PRED_DISTANCE,
+                                   float(info.Distance), step=0.5, key=f"pred_distance_{suburb}")
             st.write(f"Vùng: **{info.Regionname}** · Hội đồng: **{info.CouncilArea}** · Tọa độ: {info.Lattitude:.4f}, {info.Longtitude:.4f}")
 
     try:
@@ -95,7 +98,7 @@ if tab == "Dự đoán":
                                   year_built=yr if k_yr else None, sale_month=month, sale_year=year, distance=dist)
     except ValueError as exc:
         right.error(str(exc))
-        st.stop()
+        return
     pred, lo, hi = predictor.predict(pipe, meta, row)
 
     with right:
@@ -132,6 +135,9 @@ if tab == "Dự đoán":
             st.caption("Đăng nhập hoặc đăng ký ở thanh bên trái để lưu lịch sử dự đoán.")
         with st.expander("Dữ liệu đầu vào gửi vào mô hình"):
             st.dataframe(row.T.rename(columns={0: "Giá trị"}).astype(str))
+
+if tab == "Dự đoán":
+    render_prediction(user, db_ok, db_msg)
 
 # ------------------------------------------------------------------ phân tích
 elif tab == "Phân tích dữ liệu":

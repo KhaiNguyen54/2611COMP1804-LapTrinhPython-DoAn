@@ -1,5 +1,6 @@
 """Kiểm thử bộ huấn luyện cho dữ liệu giá bất kỳ (automl.py), gồm các bài chống rò rỉ."""
 import warnings
+from threading import Event
 from zipfile import ZipFile
 
 import numpy as np
@@ -387,6 +388,27 @@ def test_csv_khong_ep_kieu_so_co_dau_cham_mo_ho():
     assert A._parse_numeric(with_decimal_comma["price"]).tolist() == [1200, 1234.56]
 
 
+def test_quy_uoc_csv_duoc_giu_khi_huan_luyen_va_du_doan():
+    rows = [f"{2_000 + (i * 19) % 73:,}|{1_000 + i:,}".replace(",", ".") for i in range(70)]
+    raw = A.read_csv_bytes(("price|area\n" + "\n".join(rows)).encode(), sep="|", decimal=",")
+    assert A.suggest_target(raw)[0] == "price"
+    prepared = A.prepare(raw, "price")
+    assert prepared.y.iloc[0] == 2000
+    assert prepared.X["area"].iloc[1] == 1001
+    assert prepared.spec["decimals"]["area"] == ","
+    new = pd.DataFrame({"area": ["1.234", "1.234,5"]})
+    assert A._derive(new, prepared.spec)["area"].tolist() == [1234, 1234.5]
+
+
+def test_tu_choi_csv_va_dataframe_vuot_so_o(monkeypatch):
+    monkeypatch.setattr(A, "MAX_CELLS", 4)
+    assert A.read_csv_bytes(b"a,b\n1,2\n3,4").size == 4
+    with pytest.raises(ValueError, match="giới hạn 4 ô"):
+        A.read_csv_bytes(b"a,b\n1,2\n3,4\n5,6")
+    with pytest.raises(ValueError, match="giới hạn 4 ô"):
+        A.prepare(pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]}), "b")
+
+
 def test_model_quota(model, tmp_path, monkeypatch):
     monkeypatch.setattr(A, "MODEL_DIR", tmp_path)
     monkeypatch.setattr(A, "MODEL_LIMIT", 1)
@@ -404,14 +426,43 @@ def test_model_quota(model, tmp_path, monkeypatch):
     assert A.list_saved(owner_id=1) == []
 
 
-def test_training_busy_timeout_and_retry(monkeypatch):
+def test_training_queue_status_cancel_and_capacity(monkeypatch):
+    import training_job
+    release = Event()
+    started = [Event(), Event()]
+
+    def work(args):
+        started[args[1]].set()
+        assert release.wait(10)
+        return args[1]
+
+    monkeypatch.setattr(training_job, "MAX_QUEUED", 1)
+    monkeypatch.setattr(training_job, "_run", work)
+    jobs = [training_job.submit(None, i, None, []) for i in range(2)]
+    try:
+        assert all(event.wait(5) for event in started)
+        assert all(training_job.job_status(job)["state"] == "running" for job in jobs)
+        assert not training_job.cancel(jobs[0])
+        waiting = training_job.submit(None, 2, None, [], owner_id=5)
+        assert training_job.job_status(waiting.job_id) == {
+            "job_id": waiting.job_id, "state": "queued", "position": 1,
+        }
+        with pytest.raises(ValueError, match="Hàng đợi huấn luyện đã đầy"):
+            training_job.submit(None, 3, None, [])
+        assert training_job.cancel(waiting.job_id)
+        assert training_job.job_status(waiting)["state"] == "cancelled"
+    finally:
+        release.set()
+    assert [job.result(timeout=5) for job in jobs] == [0, 1]
+
+
+def test_training_timeout_and_retry(monkeypatch):
     import training_job
     monkeypatch.setattr(training_job, "TIME_LIMIT", 0.01)
     df = make_df(100)
     job = training_job.submit(df, "price", None, [])
-    with pytest.raises(ValueError, match="đang huấn luyện"):
-        training_job.submit(df, "price", None, [])
     with pytest.raises(ValueError, match="vượt giới hạn"):
         job.result(timeout=30)
+    assert training_job.job_status(job)["state"] == "error"
     monkeypatch.setattr(training_job, "TIME_LIMIT", 60)
     assert training_job.submit(make_df(100), "price", None, []).result(timeout=90).meta["target"] == "price"
