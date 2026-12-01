@@ -143,6 +143,16 @@ def test_ten_mien_khong_ton_tai(monkeypatch):
 
 
 # ---------------------------------------------------------------- tải về
+def test_ten_mien_qua_dai_bao_loi_de_hieu():
+    with pytest.raises(online.OnlineError, match="Tên máy chủ không hợp lệ hoặc quá dài"):
+        online.load_url("http://" + "a" * 64 + ".example")
+
+
+def test_chan_dai_dia_chi_nat64():
+    assert not online._is_public("64:ff9b::")
+    assert not online._is_public("64:ff9b:1::")
+
+
 def test_tai_csv(server, local_public):
     body, ctype, final = online.fetch(server + "/data.csv")
     assert body.decode().startswith("Suburb,Rooms") and "csv" in ctype and final.endswith("/data.csv")
@@ -180,7 +190,10 @@ def test_het_thoi_gian_cho(server, local_public, monkeypatch):
 
 
 def test_ket_noi_bi_tu_choi(local_public):
-    s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()      # cổng không có ai nghe
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()      # cổng không có ai nghe
     with pytest.raises(online.OnlineError):
         online.fetch(f"http://127.0.0.1:{port}/x")
 

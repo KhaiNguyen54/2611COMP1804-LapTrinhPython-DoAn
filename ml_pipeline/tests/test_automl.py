@@ -53,6 +53,35 @@ def test_doc_csv_loi_ro_rang():
         A.read_csv_bytes(b"price, price ,rooms\n1,2,3\n")
 
 
+def test_csv_nhan_utf16_va_cho_chon_ma_hoa_windows():
+    value = "khu_vuc;gia\nlì;1200\n"
+    for encoding, choice in (("utf-16", None), ("cp1252", "cp1252")):
+        assert A.read_csv_bytes(value.encode(encoding), encoding=choice).iloc[0].tolist() == ["lì", 1200]
+    with pytest.raises(ValueError, match="Không xác định được mã hóa"):
+        A.read_csv_bytes(value.encode("cp1252"))
+    with pytest.raises(ValueError, match="số ô"):
+        A.read_csv_bytes(b"a,b\n1,2\n3,4,5\n")
+
+
+def test_gioi_han_cot_va_cot_gia_hang_so(df, monkeypatch):
+    monkeypatch.setattr(A, "MAX_COLUMNS", 2)
+    with pytest.raises(ValueError, match="tối đa 2 cột"):
+        A.read_csv_bytes(b"a;b;c\n1;2;3")
+    with pytest.raises(ValueError, match="tối đa 2 cột"):
+        A.prepare(df, "price")
+    with pytest.raises(ValueError, match="hai mức giá"):
+        A.prepare(df[["area", "price"]].assign(price=100000), "price")
+
+
+def test_doc_so_am_ke_toan_va_chu_so_a_rap():
+    assert A._parse_numeric(pd.Series(["(5)", "١٢", "۱۲", "١٢٫٥"])).tolist() == [-5, 12, 12, 12.5]
+
+
+def test_ty_le_chia_tap_khong_hop_le():
+    with pytest.raises(ValueError, match="Tỷ lệ chia tập"):
+        A.split_indices(100, frac=(0.8, 0.4))
+
+
 def test_goi_y_cot_gia_va_cot_ngay(df):
     assert A.suggest_target(df)[0] == "price"
     assert A.detect_time_columns(df) == ["sold"]
@@ -231,7 +260,24 @@ def test_du_doan_chiu_duoc_gia_tri_la_va_thieu(model, df):
     odd = odd.drop(columns=["rooms"])                                # thiếu hẳn một cột
     assert A.missing_columns(model, odd) == ["rooms"]
     out = A.predict_df(model, odd)
-    assert len(out) == 6 and out.index.equals(odd.index) and np.isfinite(out.values).all()
+    assert out.index.equals(odd.index)
+    assert out.iloc[3].isna().all()
+    assert np.isfinite(out.drop(odd.index[3]).values).all()
+    messages = out.attrs["input_notes"]
+    assert all("danh mục chưa gặp" in messages[i][0] for i in (0, 1))
+    assert "'sold'" in messages[3][0]
+
+
+def test_du_doan_chan_so_loi_va_canh_bao_ngoai_khoang(model):
+    raw = pd.DataFrame({"rooms": ["abc", "1e300", "12", "3", " "]}, index=[5, 3, 7, 1, 9])
+    out = A.predict_df(model, raw)
+    assert out.index.equals(raw.index)
+    assert out.iloc[:2].isna().all().all()
+    assert np.isfinite(out.iloc[2:].values).all()
+    notes = out.attrs["input_notes"]
+    assert all("'rooms'" in notes[i][0] and notes[i][0].startswith("Lỗi") for i in (0, 1))
+    assert "ngoài khoảng" in notes[2][0]
+    assert set(notes) == {0, 1, 2}
 
 
 def test_du_doan_khong_can_cot_gia(model, df):
@@ -243,8 +289,9 @@ def test_du_doan_khong_can_cot_gia(model, df):
 def test_luu_nap_cho_ket_qua_giong_het(model, df, tmp_path, monkeypatch):
     monkeypatch.setattr(A, "MODEL_DIR", tmp_path)
     slug = A.save(model, "Mô Hình Thử 1", owner_id=1)
-    assert slug == "m_h_nh_th_1" or slug.startswith("m")
-    assert A.list_saved(owner_id=1)[0]["name"] == slug
+    assert slug == "mo_hinh_thu_1"
+    saved = A.list_saved(owner_id=1)[0]
+    assert saved["name"] == slug and saved["display_name"] == "Mô Hình Thử 1"
     back = A.load(slug, owner_id=1)
     pd.testing.assert_frame_equal(A.predict_df(model, df.head(20)), A.predict_df(back, df.head(20)))
     assert A.list_saved(owner_id=2) == []
@@ -261,7 +308,7 @@ def test_luu_nap_cho_ket_qua_giong_het(model, df, tmp_path, monkeypatch):
 
     monkeypatch.setattr(A.joblib, "dump", fail_dump)
     with pytest.raises(OSError, match="Lỗi ghi tệp"):
-        A.save(other, slug, owner_id=1)
+        A.save(other, slug, owner_id=1, overwrite=True)
     assert A.load(slug, owner_id=1).meta["target"] == model.meta["target"]
 
 
@@ -288,16 +335,27 @@ def test_decimal_comma_csv_and_inference():
         A._parse_numeric(pd.Series(["1,234"]))
 
 
+def test_csv_khong_ep_kieu_so_co_dau_cham_mo_ho():
+    raw = A.read_csv_bytes(b"price;rooms\n1.200;3\n2.300;4\n")
+    assert raw["price"].tolist() == ["1.200", "2.300"]
+    with pytest.raises(ValueError, match="dấu phân cách số chưa rõ"):
+        A._parse_numeric(raw["price"])
+    with_decimal_comma = A.read_csv_bytes(b"price;rooms\n1.200;3\n1.234,56;4\n")
+    assert A._parse_numeric(with_decimal_comma["price"]).tolist() == [1200, 1234.56]
+
+
 def test_model_quota(model, tmp_path, monkeypatch):
     monkeypatch.setattr(A, "MODEL_DIR", tmp_path)
     monkeypatch.setattr(A, "MODEL_LIMIT", 1)
     A.save(model, "one", owner_id=1)
-    A.save(model, "one", owner_id=1)
+    with pytest.raises(FileExistsError):
+        A.save(model, "one", owner_id=1)
+    A.save(model, "one", owner_id=1, overwrite=True)
     with pytest.raises(ValueError):
         A.save(model, "two", owner_id=1)
     monkeypatch.setattr(A, "MODEL_BYTES", 1)
     with pytest.raises(ValueError):
-        A.save(model, "one", owner_id=1)
+        A.save(model, "one", owner_id=1, overwrite=True)
     assert A.load("one", owner_id=1).meta == model.meta
     A.delete_saved("one", owner_id=1)
     assert A.list_saved(owner_id=1) == []

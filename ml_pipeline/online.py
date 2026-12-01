@@ -27,6 +27,7 @@ ALLOWED_PORTS = (80, 443, 8080, 8443)
 USER_AGENT = "price-prediction-app/1.0 (hoc-tap)"
 CKAN_PORTALS = {"data.gov.au (Chính phủ Úc)": "https://data.gov.au/data"}
 DATASTORE_LIMIT = 20_000
+NAT64_PREFIXES = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
 
 
 class OnlineError(ValueError):
@@ -39,14 +40,21 @@ def _is_public(ip: str) -> bool:
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return False
-    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
-        addr = addr.ipv4_mapped
+    if isinstance(addr, ipaddress.IPv6Address):
+        if any(addr in network for network in NAT64_PREFIXES):
+            return False
+        if addr.ipv4_mapped:
+            addr = addr.ipv4_mapped
     return addr.is_global and not addr.is_multicast
 
 
 def _resolve(host: str, port: int) -> list:
     try:
+        if ":" not in host and len(host.encode("idna").rstrip(b".")) > 253:
+            raise UnicodeError
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except UnicodeError:
+        raise OnlineError("Tên máy chủ không hợp lệ hoặc quá dài.") from None
     except socket.gaierror:
         raise OnlineError(f"Không tìm thấy máy chủ '{host}'. Kiểm tra lại địa chỉ.") from None
     ips = []
