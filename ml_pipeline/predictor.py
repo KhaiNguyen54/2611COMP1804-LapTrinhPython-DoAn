@@ -1,6 +1,7 @@
 """Dự đoán giá: nạp mô hình, dựng dòng đầu vào đúng định dạng của pipeline, tính khoảng sai số."""
 import json
 import pathlib
+from numbers import Integral
 
 import numpy as np
 import pandas as pd
@@ -9,8 +10,12 @@ import warnings
 from sklearn.exceptions import InconsistentVersionWarning
 
 import features as F
+from validation import PROPERTY_TYPES
 
 BASE = pathlib.Path(__file__).parent
+PRED_ROOMS = (1, 10)
+PRED_BUILD_YEAR = (1800, 2018)
+PRED_SALE_YEAR = (2016, 2030)
 
 
 def load_meta() -> dict:
@@ -44,8 +49,20 @@ def build_row(meta: dict, *, suburb: str, ptype: str, rooms: int, bathroom, car,
     sub = suburb_table(meta)
     if suburb not in sub.index:
         raise KeyError(f"Suburb '{suburb}' không có trong dữ liệu huấn luyện.")
+    if ptype not in PROPERTY_TYPES:
+        raise ValueError("Chọn loại nhà hợp lệ.")
+    for value, label, (lo, hi) in (
+        (rooms, "Số phòng", PRED_ROOMS),
+        (sale_month, "Tháng bán", (1, 12)),
+        (sale_year, "Năm bán", PRED_SALE_YEAR),
+        (year_built if year_built is not None else PRED_BUILD_YEAR[0], "Năm xây", PRED_BUILD_YEAR),
+    ):
+        if isinstance(value, bool) or not isinstance(value, Integral) or not lo <= value <= hi:
+            raise ValueError(f"{label} phải là số nguyên từ {lo} đến {hi}.")
+    if year_built is not None and year_built > sale_year:
+        raise ValueError("Năm xây phải trước hoặc bằng năm bán.")
     info = sub.loc[suburb]
-    house_age = (sale_year - year_built) if (year_built is not None and sale_year >= year_built) else np.nan
+    house_age = sale_year - year_built if year_built is not None else np.nan
     row = {
         "Landsize": nz(landsize), "BuildingArea": nz(building_area), "Rooms": rooms, "Bathroom": nz(bathroom),
         "Car": nz(car), "Distance": float(info.Distance) if distance is None else distance,

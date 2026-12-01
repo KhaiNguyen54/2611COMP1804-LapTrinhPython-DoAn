@@ -66,6 +66,17 @@ def test_doi_dau_vao_thay_doi_ket_qua(monkeypatch):
     assert not at.exception and "AUD" in at.metric[0].value
 
 
+def test_du_doan_bao_nam_xay_sai_va_so_voi_gia_trung_vi(monkeypatch):
+    monkeypatch.setenv("MYSQL_PORT", "1")
+    at = run()
+    assert any("so với giá trung vị" in caption.value for caption in at.caption)
+    at.number_input(key="pred_year_built").set_value(2018).run()
+    assert not at.exception and not at.metric
+    assert any("Năm xây phải trước hoặc bằng năm bán" in error.value for error in at.error)
+    at.number_input(key="pred_sale_year").set_value(2018).run()
+    assert not at.exception and "AUD" in at.metric[0].value
+
+
 def test_luong_du_doan_luu_lich_su(app_users):
     with db.connect() as c, c.cursor() as cur:
         cur.execute("DELETE FROM predictions")
@@ -183,6 +194,19 @@ def test_du_doan_csv_mot_cot_chi_chay_lai_khi_doi_tep_hoac_mo_hinh(monkeypatch):
     assert not at.exception and predict.call_count == 3
 
 
+def test_csv_ket_qua_xuat_o_van_ban_an_toan():
+    import csv
+    import io
+    import pandas as pd
+    from ui_custom import _batch_csv
+
+    result = pd.DataFrame({"=tieu_de": ["=1+1", " @ghi_chu", "-12", "\tvan_ban"],
+                           "du_doan": [100, 200, 300, 400]})
+    rows = list(csv.reader(io.StringIO(_batch_csv(result).decode("utf-8-sig"))))
+    assert [row[0] for row in rows] == ["'=tieu_de", "'=1+1", "' @ghi_chu", "-12", "'\tvan_ban"]
+    assert [row[1] for row in rows[1:]] == ["100", "200", "300", "400"]
+
+
 def test_luong_du_lieu_cua_ban_huan_luyen_va_du_doan(app_users, monkeypatch, tmp_path):
     import automl
     monkeypatch.setattr(automl, "MODEL_DIR", tmp_path)
@@ -283,13 +307,16 @@ def test_dang_ky_tren_giao_dien_tu_dang_nhap_va_bao_loi_de_hieu(app_users, monke
     monkeypatch.setenv("ALLOW_REGISTRATION", "1")
     at = run()
     at.text_input(key="reg_user").set_value("Nguoi_Moi")
-    at.text_input(key="reg_pass").set_value("mat-khau-tot-1"); at.text_input(key="reg_pass2").set_value("khac-hoan-toan-2")
+    at.text_input(key="reg_pass").set_value("mat-khau-tot-1")
+    at.text_input(key="reg_pass2").set_value("khac-hoan-toan-2")
     button(at, "Tạo tài khoản").click().run()
     assert any("không khớp" in e.value for e in at.error) and db.get_user_by_name("nguoi_moi") is None
-    at.text_input(key="reg_pass").set_value("ngan"); at.text_input(key="reg_pass2").set_value("ngan")
+    at.text_input(key="reg_pass").set_value("ngan")
+    at.text_input(key="reg_pass2").set_value("ngan")
     button(at, "Tạo tài khoản").click().run()
     assert any("ít nhất" in e.value for e in at.error) and db.get_user_by_name("nguoi_moi") is None
-    at.text_input(key="reg_pass").set_value("mat-khau-tot-1"); at.text_input(key="reg_pass2").set_value("mat-khau-tot-1")
+    at.text_input(key="reg_pass").set_value("mat-khau-tot-1")
+    at.text_input(key="reg_pass2").set_value("mat-khau-tot-1")
     button(at, "Tạo tài khoản").click().run()
     assert not at.exception and db.get_user_by_name("nguoi_moi")["role"] == "user"
     assert at.session_state["auth_user_id"] == db.get_user_by_name("nguoi_moi")["user_id"]

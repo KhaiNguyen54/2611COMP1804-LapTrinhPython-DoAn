@@ -1,6 +1,7 @@
 """Tab Streamlit: tải dữ liệu giá bất kỳ, huấn luyện, xem sai số, dự đoán đơn lẻ và hàng loạt."""
 import datetime as dt
 import pathlib
+import re
 
 import matplotlib
 matplotlib.use("Agg")
@@ -75,15 +76,18 @@ def _on_upload():
     up = _get("upload")
     if up is not None:
         try:
-            _set_dataset(automl.read_csv_bytes(up.getvalue()), up.name)
+            _set_dataset(automl.read_csv_bytes(up.getvalue(), encoding=_get("encoding")), up.name)
         except ValueError as e:
             _set("upload_error", str(e))
 
 
 def _step_data(user=None):
     c1, c2 = st.columns([3, 1])
+    c1.selectbox("Mã hóa tệp CSV", list(automl.CSV_ENCODINGS), format_func=automl.CSV_ENCODINGS.get,
+                 key=f"{S}_encoding", on_change=_on_upload)
     c1.file_uploader("Tệp CSV", type=["csv", "txt"], key=f"{S}_upload", on_change=_on_upload)
-    c2.write(""); c2.write("")
+    c2.write("")
+    c2.write("")
     if c2.button("Dùng dữ liệu mẫu", key=f"{S}_use_sample", help="3,000 giao dịch nhà Melbourne ngẫu nhiên"):
         sample = pd.read_csv(SAMPLE).sample(3000, random_state=0).reset_index(drop=True)
         _set_dataset(sample, "melb_data (mẫu 3,000 dòng)")
@@ -241,16 +245,27 @@ def _step_results(m):
         f, ax = plt.subplots(figsize=(5.5, 3.8))
         ax.scatter(ev["y_test"], ev["p_test"], s=6, alpha=.4)
         lim = [min(ev["y_test"].min(), ev["p_test"].min()), max(ev["y_test"].max(), ev["p_test"].max())]
-        ax.plot(lim, lim, "r--"); ax.set_xlabel("Giá thật"); ax.set_ylabel("Giá dự đoán"); ax.set_title("Dự đoán vs thực tế (test)")
-        f.tight_layout(); cols[0].pyplot(f); plt.close(f)
+        ax.plot(lim, lim, "r--")
+        ax.set_xlabel("Giá thật")
+        ax.set_ylabel("Giá dự đoán")
+        ax.set_title("Dự đoán vs thực tế (test)")
+        f.tight_layout()
+        cols[0].pyplot(f)
+        plt.close(f)
         f, ax = plt.subplots(figsize=(5.5, 3.8))
         res = ev["p_test"] - ev["y_test"]
         lo, hi = np.quantile(res, [0.01, 0.99])
-        ax.hist(res, bins=60, range=(lo, hi)); ax.axvline(0, color="r"); ax.set_xlabel("Sai số (dự đoán − thật)")
-        ax.set_ylabel("Số dòng"); ax.set_title("Phân phối sai số (test)")
-        f.tight_layout(); cols[1].pyplot(f); plt.close(f)
+        ax.hist(res, bins=60, range=(lo, hi))
+        ax.axvline(0, color="r")
+        ax.set_xlabel("Sai số (dự đoán − thật)")
+        ax.set_ylabel("Số dòng")
+        ax.set_title("Phân phối sai số (test)")
+        f.tight_layout()
+        cols[1].pyplot(f)
+        plt.close(f)
     cols = st.columns(2)
-    names = list(meta["val"]); mae = [meta["val"][n]["MAE"] for n in names]
+    names = list(meta["val"])
+    mae = [meta["val"][n]["MAE"] for n in names]
     f, ax = plt.subplots(figsize=(5.5, 3.8))
     bars = ax.barh(names, mae, color=["#999" if n.startswith("Baseline") else ("#c0504d" if n == meta["best_model"] else "#4f81bd") for n in names])
     # Số trên thanh có dấu phân cách nghìn, chừa chỗ bên phải để không bị cắt; trục x tính theo nghìn AUD, ít vạch để nhãn không dính nhau
@@ -258,13 +273,19 @@ def _step_results(m):
     ax.set_xlim(0, max(mae) * 1.22)
     ax.xaxis.set_major_locator(MaxNLocator(4))
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v / 1000:,.0f}"))
-    ax.set_xlabel("MAE trên validation (nghìn AUD, thấp hơn là tốt hơn)"); ax.set_title("So sánh mô hình")
-    f.tight_layout(); cols[0].pyplot(f); plt.close(f)
+    ax.set_xlabel("MAE trên validation (nghìn AUD, thấp hơn là tốt hơn)")
+    ax.set_title("So sánh mô hình")
+    f.tight_layout()
+    cols[0].pyplot(f)
+    plt.close(f)
     imp = meta["importance"][::-1]
     f, ax = plt.subplots(figsize=(5.5, 3.8))
     ax.barh([a for a, _ in imp], [b for _, b in imp], color="#4f81bd")
-    ax.set_xlabel("Mức tăng sai số khi xáo trộn cột"); ax.set_title("Cột quan trọng nhất (validation)")
-    f.tight_layout(); cols[1].pyplot(f); plt.close(f)
+    ax.set_xlabel("Mức tăng sai số khi xáo trộn cột")
+    ax.set_title("Cột quan trọng nhất (validation)")
+    f.tight_layout()
+    cols[1].pyplot(f)
+    plt.close(f)
 
     with st.expander("Bảng sai số các mô hình (validation) và những gì đã làm sạch"):
         st.dataframe(pd.DataFrame(meta["val"]).T.round(3))
@@ -296,32 +317,77 @@ def _predict_one(m):
             vals[c] = box.selectbox(c, s["choices"] or [""], key=f"{S}_in_{c}")
         else:
             vals[c] = box.date_input(c, dt.date.today(), key=f"{S}_in_{c}")
-    out = automl.predict_df(m, pd.DataFrame([vals])).iloc[0]
+    prediction = automl.predict_df(m, pd.DataFrame([vals]))
+    for note in prediction.attrs.get("input_notes", {}).get(0, ()):
+        (st.error if note.startswith("Lỗi") else st.warning)(note)
+    out = prediction.iloc[0]
+    if pd.isna(out["du_doan"]):
+        return
     st.metric(f"Giá dự đoán ({m.meta['target']})", _fmt(out["du_doan"]))
     st.write(f"Khoảng ước lượng 80%: **{_fmt(out['can_duoi'])} – {_fmt(out['can_tren'])}** "
              "(lấy từ sai số trên validation, thực tế có thể rộng hơn).")
 
 
+def _spreadsheet_text(value):
+    if isinstance(value, str) and (
+        value.startswith(("\t", "\r", "\n"))
+        or value.lstrip().startswith(("=", "+", "-", "@", "＝", "＋", "－", "＠"))
+    ):
+        if not re.fullmatch(r"[+-]?[0-9]+(?:[.,][0-9]+)?(?:[eE][+-]?[0-9]+)?", value):
+            return "'" + value
+    return value
+
+
+def _batch_csv(result):
+    export = result.copy()
+    for c in export.select_dtypes(include=["object", "string"]).columns:
+        export[c] = export[c].map(_spreadsheet_text)
+    export.columns = export.columns.map(_spreadsheet_text)
+    return export.to_csv(index=False).encode("utf-8-sig")
+
+
 def _predict_batch(m):
-    up = st.file_uploader("Tệp CSV cần dự đoán (cùng tên cột; không cần cột giá)", type=["csv", "txt"], key=f"{S}_batch")
+    encoding = st.selectbox("Mã hóa tệp dự đoán", list(automl.CSV_ENCODINGS), format_func=automl.CSV_ENCODINGS.get,
+                            key=f"{S}_batch_encoding")
+    up = st.file_uploader("Tệp CSV cần dự đoán (cùng tên cột; không cần cột giá)", type=["csv", "txt"],
+                          key=f"{S}_batch", help="Dùng dấu thập phân giống lúc huấn luyện. Ô để trống được coi là chưa biết.")
     if up is None:
         _set("batch_result", None)
         return
     cached = _get("batch_result")
-    if cached is None or cached[0] != up.file_id or cached[1] is not m:
+    if cached is None or cached[0] != (up.file_id, encoding) or cached[1] is not m:
         _set("batch_result", None)
         try:
-            raw = automl.read_csv_bytes(up.getvalue(), min_columns=1, text_columns=m.spec["numeric_in"])
+            raw = automl.read_csv_bytes(up.getvalue(), min_columns=1, text_columns=m.spec["numeric_in"], encoding=encoding)
             miss = automl.missing_columns(m, raw)
-            res = pd.concat([raw, automl.predict_df(m, raw).round(0)], axis=1)
+            predictions = automl.predict_df(m, raw)
+            notes = predictions.attrs.pop("input_notes", {})
+            annotated = pd.DataFrame(index=raw.index)
+            if notes:
+                annotated["dong_du_lieu"] = np.arange(1, len(raw) + 1)
+                annotated["kiem_tra_du_lieu"] = [" · ".join(notes.get(i, ())) for i in range(len(raw))]
+            taken = set(predictions.columns) | set(annotated.columns)
+            source_columns = []
+            for column in raw.columns:
+                while column in taken:
+                    column = f"goc_{column}"
+                source_columns.append(column)
+                taken.add(column)
+            res = pd.concat([raw.set_axis(source_columns, axis=1), predictions.round(0), annotated], axis=1)
         except ValueError as e:
             st.error(str(e))
             return
-        cached = (up.file_id, m, miss, res.head(200).copy(), res.to_csv(index=False).encode("utf-8-sig"))
+        flagged = res.iloc[sorted(notes)[:200]].copy() if notes else None
+        cached = ((up.file_id, encoding), m, miss, res.head(200).copy(), _batch_csv(res), flagged, len(notes))
         _set("batch_result", cached)
-    _, _, miss, preview, download = cached
+    _, _, miss, preview, download, flagged, count = cached
     if miss:
         st.warning("Tệp thiếu các cột: " + ", ".join(miss) + ". Các cột này sẽ coi như chưa biết, độ chính xác giảm.")
+    if count:
+        st.warning(f"Có {count:,} dòng cần kiểm tra. Dòng có lỗi sẽ để trống kết quả. "
+                   "Xem chi tiết theo dòng và cột trong bảng hoặc tệp tải xuống.")
+        with st.expander("Dòng có lỗi hoặc cảnh báo", expanded=True):
+            st.dataframe(flagged[["dong_du_lieu", "kiem_tra_du_lieu"]], hide_index=True)
     st.dataframe(preview)
     st.download_button("Tải kết quả (CSV)", download, "du_doan.csv", "text/csv",
                        key=f"{S}_download")
@@ -337,20 +403,29 @@ def _saved_models(user=None):
         owner_id = user["user_id"]
         if m is not None:
             name = st.text_input("Đặt tên để lưu mô hình đang có", key=f"{S}_savename", max_chars=40)
-            if st.button("Lưu mô hình", key=f"{S}_save"):
+            existing = automl.existing_model_key(name, owner_id=owner_id)
+            generation = _get("overwrite_generation", 0)
+            overwrite = bool(existing) and st.checkbox(
+                f"Xác nhận ghi đè mô hình có mã {existing}", key=f"{S}_overwrite_{owner_id}_{existing}_{generation}"
+            )
+            if st.button("Lưu mô hình", key=f"{S}_save", disabled=bool(existing) and not overwrite):
                 try:
-                    slug = automl.save(m, name, owner_id=owner_id)
+                    automl.save(m, name, owner_id=owner_id, overwrite=overwrite)
                     _set("model_owner", owner_id)
-                    st.success(f"Đã lưu mô hình '{slug}'.")
+                    if overwrite:
+                        _set("overwrite_generation", generation + 1)
+                    st.success(f"Đã lưu mô hình '{name.strip()}'.")
                 except (ValueError, OSError) as e:
                     st.error(str(e))
         saved = automl.list_saved(owner_id=owner_id)
         if not saved:
             st.caption("Chưa có mô hình nào được lưu.")
             return
-        st.dataframe(pd.DataFrame(saved).rename(columns={"name": "Tên", "target": "Cột giá", "trained_at": "Huấn luyện lúc", "mae": "MAE (test)"}),
+        st.dataframe(pd.DataFrame(saved).drop(columns="name").rename(
+            columns={"display_name": "Tên", "target": "Cột giá", "trained_at": "Huấn luyện lúc", "mae": "MAE (test)"}),
                      hide_index=True)
-        pick = st.selectbox("Nạp mô hình", [s["name"] for s in saved], key=f"{S}_pick")
+        titles = {s["name"]: s["display_name"] for s in saved}
+        pick = st.selectbox("Nạp mô hình", list(titles), format_func=titles.get, key=f"{S}_pick")
         if st.button("Nạp để dự đoán", key=f"{S}_load"):
             try:
                 _set_model(automl.load(pick, owner_id=owner_id), owner_id)
@@ -358,7 +433,7 @@ def _saved_models(user=None):
                 st.rerun()
             except Exception as e:  # noqa: BLE001
                 st.error(f"Không nạp được mô hình (có thể do khác phiên bản scikit-learn): {e}")
-        if st.checkbox(f"Xác nhận xóa mô hình {pick}", key=f"delete_model_{owner_id}_{pick}"):
+        if st.checkbox(f"Xác nhận xóa mô hình {titles[pick]}", key=f"delete_model_{owner_id}_{pick}"):
             if st.button("Xóa mô hình đã lưu"):
                 try:
                     automl.delete_saved(pick, owner_id=owner_id)
