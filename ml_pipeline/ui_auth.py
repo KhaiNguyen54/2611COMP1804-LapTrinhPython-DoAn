@@ -72,7 +72,7 @@ def _login_form():
         p = st.text_input("Mật khẩu", type="password", key="login_pass", max_chars=auth.PASSWORD_MAX)
         if st.form_submit_button("Đăng nhập"):
             if not auth.allow_source_attempt(_login_source()):
-                st.error(auth.BAD_LOGIN)
+                st.error("Nguồn kết nối đã hết lượt thử đăng nhập. Vui lòng đợi tối đa một phút rồi thử lại.")
                 return
             try:
                 user = auth.login(u, p)

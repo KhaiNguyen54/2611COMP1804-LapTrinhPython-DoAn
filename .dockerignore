@@ -1,8 +1,12 @@
 .git
 .github
 .env
+.venv
 **/__pycache__
 **/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.coverage
 ml_pipeline/.env
 ml_pipeline/tests
 ml_pipeline/models/*.joblib

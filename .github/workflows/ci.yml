@@ -7,6 +7,9 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
     services:
       mysql:
         image: mysql:8.0
@@ -22,6 +25,7 @@ jobs:
       MYSQL_USER: root
       MYSQL_PASSWORD: root_pw
       MYSQL_DATABASE: nha_dat
+      REQUIRE_MYSQL_TESTS: "1"
     defaults:
       run:
         working-directory: ml_pipeline
@@ -29,16 +33,24 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
-          cache-dependency-path: ml_pipeline/requirements.txt
-      - run: pip install -r requirements.txt
+          cache-dependency-path: |
+            ml_pipeline/requirements.txt
+            ml_pipeline/requirements-deploy.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Kiểm tra lint và kiểu dữ liệu
+        run: |
+          python -m ruff check . --select E702,F401
+          python -m mypy --ignore-missing-imports --follow-imports=silent db.py
       - name: Tạo CSDL và nạp dữ liệu (chạy hai lần để kiểm tra chạy lặp lại)
         run: |
           python init_db.py --reset
           python init_db.py
       - name: Kiểm thử
-        run: python -m pytest -q
+        run: |
+          python -m coverage run --source=. --omit="tests/*,[0-9][0-9]_*.py,build_*.py,draw_architecture.py" -m pytest -q
+          python -m coverage report --fail-under=80
 
   docker:
     runs-on: ubuntu-latest

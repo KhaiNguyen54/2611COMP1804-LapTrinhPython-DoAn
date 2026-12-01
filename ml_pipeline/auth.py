@@ -1,9 +1,9 @@
-"""Tài khoản người dùng: băm mật khẩu, kiểm tra đầu vào, đăng ký, đăng nhập (có khóa tạm khi sai nhiều lần), phân quyền.
+"""Tài khoản người dùng: băm mật khẩu, kiểm tra đầu vào, đăng ký, giới hạn đăng nhập và phân quyền.
 
 Quy ước bảo mật:
 - Mật khẩu không bao giờ được lưu hay ghi log dạng thô; chỉ lưu băm PBKDF2-HMAC-SHA256 kèm muối ngẫu nhiên riêng cho từng tài khoản.
 - Đăng nhập thất bại luôn trả cùng một thông điệp (không lộ tên đăng nhập nào tồn tại) và tốn thời gian băm như nhau.
-- Sau nhiều lần sai liên tiếp, thời gian chờ tăng dần đến một mức trần.
+- Giới hạn lượt thử theo nguồn. Khi tài khoản đang trong thời gian chờ, mật khẩu đúng vẫn được chấp nhận.
 - Việc kiểm tra quyền dùng `can()`; giao diện phải gọi trước mỗi thao tác ghi.
 """
 import functools
@@ -21,6 +21,7 @@ import db
 ALGORITHM = "pbkdf2_sha256"
 DEFAULT_ITERATIONS = 600_000      # khuyến nghị OWASP cho PBKDF2-HMAC-SHA256; kiểm thử hạ xuống cho nhanh
 ITERATIONS = DEFAULT_ITERATIONS
+MAX_ITERATIONS = 2_000_000
 MAX_ATTEMPTS = 5
 MAX_WAIT_SECONDS = 30
 SOURCE_WINDOW_SECONDS = 60
@@ -31,7 +32,8 @@ PASSWORD_MIN, PASSWORD_MAX = 8, 128
 BAD_LOGIN = "Thông tin đăng nhập không hợp lệ hoặc đã vượt giới hạn thử. Vui lòng thử lại sau."
 _USERNAME_RE = re.compile(r"[a-z0-9_.-]{3,30}")
 _COMMON = {"12345678", "123456789", "1234567890", "password", "password1", "qwertyui", "11111111", "matkhau123",
-           "iloveyou", "abc12345", "admin123", "admin1234"}
+           "iloveyou", "abc12345", "admin123", "admin1234", "password123", "password1234", "qwerty123",
+           "qwerty1234", "letmein123", "welcome123", "changeme", "123456789a", "00000000", "88888888"}
 
 # hành động -> các vai trò được phép (khách chưa đăng nhập không có vai trò nào)
 PERMISSIONS = {
@@ -60,6 +62,8 @@ def registration_open() -> bool:
 # ---------------------------------------------------------------- băm mật khẩu
 def hash_password(password: str, iterations: int = None) -> str:
     iterations = iterations or ITERATIONS
+    if not 1 <= iterations <= MAX_ITERATIONS:
+        raise ValueError("Số vòng băm mật khẩu không hợp lệ.")
     salt = secrets.token_bytes(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
     return f"{ALGORITHM}${iterations}${salt.hex()}${dk.hex()}"
@@ -68,11 +72,14 @@ def hash_password(password: str, iterations: int = None) -> str:
 def verify_password(password: str, stored: str) -> bool:
     try:
         algo, it, salt, digest = stored.split("$")
-        if algo != ALGORITHM:
+        if algo != ALGORITHM or len(it) > len(str(MAX_ITERATIONS)) or len(salt) != 32 or len(digest) != 64:
             return False
-        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), int(it))
+        iterations = int(it)
+        if not 1 <= iterations <= MAX_ITERATIONS:
+            return False
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), iterations)
         return hmac.compare_digest(dk, bytes.fromhex(digest))
-    except (ValueError, AttributeError, TypeError):
+    except (ValueError, AttributeError, TypeError, OverflowError):
         return False
 
 
@@ -139,10 +146,9 @@ def login(username: str, password: str):
         verify_password(password if isinstance(password, str) else "", _dummy_hash())   # tốn thời gian như trường hợp có tài khoản
         return None
     ok = verify_password(password, row["password_hash"])
-    if row["locked"]:
-        return None                                   # đang khóa: từ chối kể cả khi đúng mật khẩu, không đổi bộ đếm
     if not ok:
-        db.record_login_failure(row["user_id"], MAX_ATTEMPTS, MAX_WAIT_SECONDS)
+        if not row["locked"]:
+            db.record_login_failure(row["user_id"], MAX_ATTEMPTS, MAX_WAIT_SECONDS)
         return None
     db.record_login_success(row["user_id"])
     return _public(row)
