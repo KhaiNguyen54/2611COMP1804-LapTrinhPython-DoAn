@@ -67,7 +67,8 @@ if tab == "Dự đoán":
         info = sub.loc[suburb]
         c1, c2 = st.columns(2)
         ptype = c1.selectbox("Loại nhà", list(PROPERTY_TYPES), format_func=PROPERTY_TYPES.get, key="pred_type")
-        rooms = c2.number_input("Số phòng", 1, 10, 3, key="pred_rooms")
+        rooms = c2.number_input("Số phòng", *predictor.PRED_ROOMS, 3, key="pred_rooms",
+                                help="Khoảng đầu vào của mô hình dự đoán Melbourne.")
         c3, c4 = st.columns(2)
         bath = c3.number_input("Phòng tắm", 1, 8, 1, key="pred_bath")
         car = c4.number_input("Chỗ đậu xe", 0, 10, 1, key="pred_car")
@@ -78,17 +79,23 @@ if tab == "Dự đoán":
         k_yr = c7.checkbox("Có năm xây", True, key="pred_has_year")
         land = c5.number_input("Đất (m²)", 1, 100_000, int(defaults["Landsize"]), disabled=not k_land, key="pred_land")
         bld = c6.number_input("Xây dựng (m²)", 1, 10_000, int(defaults["BuildingArea"]), disabled=not k_bld, key="pred_area")
-        yr = c7.number_input("Năm xây", 1800, 2018, int(defaults["YearBuilt"]), disabled=not k_yr, key="pred_year_built")
+        yr = c7.number_input("Năm xây", *predictor.PRED_BUILD_YEAR, int(defaults["YearBuilt"]),
+                             disabled=not k_yr, key="pred_year_built",
+                             help="Khoảng đầu vào của mô hình. Năm xây phải trước hoặc bằng năm bán.")
         c8, c9 = st.columns(2)
         month = c8.selectbox("Tháng bán", list(range(1, 13)), index=8, key="pred_sale_month")
-        year = c9.number_input("Năm bán", 2016, 2030, 2017, key="pred_sale_year")
+        year = c9.number_input("Năm bán", *predictor.PRED_SALE_YEAR, 2017, key="pred_sale_year")
         with st.expander(f"Thông tin vị trí tự điền theo {suburb} (có thể chỉnh)"):
             dist = st.number_input("Khoảng cách đến trung tâm (km)", 0.0, 60.0, float(info.Distance), step=0.5, key=f"pred_distance_{suburb}")
             st.write(f"Vùng: **{info.Regionname}** · Hội đồng: **{info.CouncilArea}** · Tọa độ: {info.Lattitude:.4f}, {info.Longtitude:.4f}")
 
-    row = predictor.build_row(meta, suburb=suburb, ptype=ptype, rooms=rooms, bathroom=bath, car=car,
-                              landsize=land if k_land else None, building_area=bld if k_bld else None,
-                              year_built=yr if k_yr else None, sale_month=month, sale_year=year, distance=dist)
+    try:
+        row = predictor.build_row(meta, suburb=suburb, ptype=ptype, rooms=rooms, bathroom=bath, car=car,
+                                  landsize=land if k_land else None, building_area=bld if k_bld else None,
+                                  year_built=yr if k_yr else None, sale_month=month, sale_year=year, distance=dist)
+    except ValueError as exc:
+        right.error(str(exc))
+        st.stop()
     pred, lo, hi = predictor.predict(pipe, meta, row)
 
     with right:
@@ -97,7 +104,8 @@ if tab == "Dự đoán":
         st.write(f"Khoảng ước lượng 80%: **{lo:,.0f} – {hi:,.0f} AUD**")
         st.progress(min(max((pred - lo) / (hi - lo), 0.0), 1.0))
         med = info.median_price
-        st.write(f"Giá trung vị giao dịch tại {suburb} (dữ liệu huấn luyện): **{med:,.0f} AUD** ({(pred / med - 1) * 100:+.0f}% so với dự đoán)")
+        st.write(f"Giá trung vị giao dịch tại {suburb} (dữ liệu huấn luyện) là **{med:,.0f} AUD**.")
+        st.caption(f"Giá dự đoán chênh {(pred / med - 1) * 100:+.0f}% so với giá trung vị.")
         if info.n_train < 10:
             st.warning(f"{suburb} chỉ có {int(info.n_train)} giao dịch trong dữ liệu huấn luyện, nên dự đoán kém chắc chắn hơn.")
         if pred > 1_500_000:
@@ -133,8 +141,10 @@ elif tab == "Phân tích dữ liệu":
     ov = analysis.overview(df)
     st.subheader("Tổng quan dữ liệu")
     a, b, c, d_ = st.columns(4)
-    a.metric("Số giao dịch", f"{ov['rows']:,}"); b.metric("Số suburb", f"{ov['suburbs']:,}")
-    c.metric("Giá trung vị", f"{ov['median_price']:,.0f} AUD"); d_.metric("Giai đoạn", f"{ov['date_min']:%m/%Y} – {ov['date_max']:%m/%Y}")
+    a.metric("Số giao dịch", f"{ov['rows']:,}")
+    b.metric("Số suburb", f"{ov['suburbs']:,}")
+    c.metric("Giá trung vị", f"{ov['median_price']:,.0f} AUD")
+    d_.metric("Giai đoạn", f"{ov['date_min']:%m/%Y} – {ov['date_max']:%m/%Y}")
     st.caption("Tỉ lệ thiếu sau làm sạch: " + ", ".join(f"{k} {v}%" for k, v in ov["missing_pct"].items()))
     st.subheader("Nhận xét từ dữ liệu")
     for line in analysis.insights(df):
@@ -175,8 +185,10 @@ elif tab == "Về mô hình":
     if test:
         m = test["model"]
         a, b, c, e = st.columns(4)
-        a.metric("MAE (test)", f"{m['MAE']:,.0f} AUD"); b.metric("MAPE (test)", f"{m['MAPE']:.1f}%")
-        c.metric("Trong ±10%", f"{test['within_10pct']:.0f}%"); e.metric("Trong ±20%", f"{test['within_20pct']:.0f}%")
+        a.metric("MAE (test)", f"{m['MAE']:,.0f} AUD")
+        b.metric("MAPE (test)", f"{m['MAPE']:.1f}%")
+        c.metric("Trong ±10%", f"{test['within_10pct']:.0f}%")
+        e.metric("Trong ±20%", f"{test['within_20pct']:.0f}%")
         st.caption(f"Đánh giá một lần trên {test['n_test']:,} giao dịch {test['period'][0]} → {test['period'][1]} (mô hình gốc).")
     st.markdown("""
 - Khoảng ước lượng 80% lấy từ sai số trên tập validation, thực tế có thể rộng hơn (sai số test cao hơn validation).

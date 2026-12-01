@@ -45,8 +45,15 @@ def test_gia_tri_chua_biet_thanh_nan_va_khong_lam_hong_du_doan(meta, model):
     assert np.isfinite([pred, lo, hi]).all()
 
 
-def test_nam_xay_sau_nam_ban_khong_cho_tuoi_am(meta):
-    assert pd.isna(_row(meta, year_built=2020, sale_year=2017).loc[0, "HouseAge"])
+@pytest.mark.parametrize("overrides,error", [
+    ({"year_built": 2018, "sale_year": 2017}, "Năm xây phải trước hoặc bằng năm bán"),
+    ({"rooms": -3}, "Số phòng"),
+    ({"sale_month": 13}, "Tháng bán"),
+    ({"ptype": "x"}, "loại nhà hợp lệ"),
+])
+def test_tu_choi_thong_tin_du_doan_khong_hop_le(meta, overrides, error):
+    with pytest.raises(ValueError, match=error):
+        _row(meta, **overrides)
 
 
 def test_khoang_du_doan_hop_ly(meta, model):

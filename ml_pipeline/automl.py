@@ -10,11 +10,13 @@ Kỷ luật giống pipeline chính (xem PIPELINE.md):
 from __future__ import annotations
 
 import csv
+import codecs
 import io
 import json
 import pathlib
 import re
 import tempfile
+import unicodedata
 from threading import Lock
 from dataclasses import dataclass, field
 from zipfile import BadZipFile, ZipFile
@@ -35,6 +37,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
 BASE = pathlib.Path(__file__).parent
 MODEL_DIR = BASE / "models" / "user"
 MIN_ROWS, WARN_ROWS, MAX_ROWS = 50, 300, 200_000
+MAX_COLUMNS = 200
 MODEL_LIMIT = 5
 MODEL_BYTES = 100 * 1024**2
 _storage_lock = Lock()
@@ -42,55 +45,91 @@ LOW_CARD = 15          # ít hơn ngần này giá trị khác nhau -> one-hot, 
 SEED = 0
 TARGET_HINT = re.compile(r"price|gia|giá|cost|value|amount|salary|rent|fare|revenue|sale|target|total", re.I)
 ID_HINT = re.compile(r"(^|[^a-z])(id|index|stt|uuid)([^a-z]|$)", re.I)
+CSV_ENCODINGS = {None: "Tự nhận diện", "utf-8-sig": "UTF-8", "utf-16": "UTF-16 (có BOM)",
+                 "cp1258": "Windows-1258 (tiếng Việt)", "cp1252": "Windows-1252 (Tây Âu)", "latin-1": "Latin-1"}
 
 
 # ------------------------------------------------------------------ đọc dữ liệu
-def read_csv_bytes(data: bytes, *, min_columns: int = 2, text_columns=()) -> pd.DataFrame:
+def read_csv_bytes(data: bytes, *, min_columns: int = 2, text_columns=(), encoding=None) -> pd.DataFrame:
     """Đọc CSV tải lên: tự thử mã hóa và dấu phân cách (, ; tab |)."""
-    text = None
-    for enc in ("utf-8-sig", "utf-8", "cp1258", "latin-1"):
+    if encoding not in CSV_ENCODINGS:
+        raise ValueError("Mã hóa CSV không được hỗ trợ.")
+    if encoding is None and data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        encoding = "utf-16"
+    variants = {}
+    for enc in (encoding,) if encoding else ("utf-8-sig", "cp1258", "cp1252"):
         try:
-            text = data.decode(enc)
-            break
+            decoded = data.decode(enc)
+            variants[decoded] = enc
+            if enc == "utf-8-sig":
+                break
         except UnicodeDecodeError:
             continue
-    if text is None or not text.strip():
+    if len(variants) > 1:
+        raise ValueError("Không xác định được mã hóa CSV. Chọn Windows-1258 hoặc Windows-1252 khi tải tệp lên.")
+    text = next(iter(variants), "")
+    if not text.strip() or "\x00" in text:
         raise ValueError("Không đọc được tệp (rỗng hoặc sai mã hóa).")
     try:
         delim = csv.Sniffer().sniff(text[:5000], delimiters=",;\t|").delimiter
     except csv.Error:
         delim = ","
-    df = pd.read_csv(io.StringIO(text), sep=delim, dtype={c: "string" for c in text_columns})
+    try:
+        header = pd.read_csv(io.StringIO(text), sep=delim, nrows=0)
+        _check_column_count(len(header.columns))
+        df = pd.read_csv(io.StringIO(text), sep=delim, dtype="string")
+    except pd.errors.ParserError as exc:
+        line = re.search(r"line ([0-9]+)", str(exc))
+        position = f" gần dòng {line[1]}" if line else ""
+        raise ValueError(f"Tệp CSV có cấu trúc không hợp lệ{position}. Kiểm tra dấu phân cách và số ô trên từng dòng.") from exc
+    if not isinstance(df.index, pd.RangeIndex) and not df.empty:
+        raise ValueError("Tệp CSV có dòng thừa ô so với tiêu đề. Kiểm tra số ô trên từng dòng.")
     df.columns = [str(c).strip() for c in df.columns]
     if not df.columns.is_unique:
         raise ValueError("Tệp có tên cột trùng nhau sau khi bỏ khoảng trắng.")
     if df.shape[1] < min_columns:
         raise ValueError("Tệp cần có ít nhất 2 cột (1 cột giá và ít nhất 1 cột đặc trưng).")
+    for c in df.columns:
+        if c in text_columns:
+            continue
+        tokens = df[c].str.strip()
+        # Pandas tự đọc "1.200" thành 1.2 và làm mất thông tin về dấu phân cách.
+        if tokens.str.fullmatch(r"[+-]?[0-9]{1,3}\.[0-9]{3}", na=False).any():
+            continue
+        numeric = pd.to_numeric(tokens, errors="coerce")
+        if numeric.notna().any() and numeric.notna().sum() == tokens.notna().sum():
+            df[c] = numeric
     return df
 
 
+def _check_column_count(count: int) -> None:
+    if count > MAX_COLUMNS:
+        raise ValueError(f"Dữ liệu có {count} cột. Chỉ hỗ trợ tối đa {MAX_COLUMNS} cột.")
+
+
 _NUMBER = {
-    ".": r"[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?(?:[eE][+-]?\d+)?",
-    ",": r"[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?(?:[eE][+-]?\d+)?",
+    ".": r"[+-]?(?:(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
+    ",": r"[+-]?(?:(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]*)?|,[0-9]+)(?:[eE][+-]?[0-9]+)?",
 }
 
 
 def _parse_numeric(s: pd.Series, decimal=None) -> pd.Series:
     if pd.api.types.is_numeric_dtype(s):
         return s
-    clean = s.astype("string").str.replace(r"[\s$€£₫%]", "", regex=True)
+    clean = (s.astype("string")
+             .str.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫٬", "01234567890123456789.,"))
+             .str.replace(r"[\s$€£₫%]", "", regex=True)
+             .str.replace(r"^\(([0-9.,]+)\)$", r"-\1", regex=True))
     if decimal is None:
         dot = clean.str.fullmatch(_NUMBER["."], na=False)
         comma = clean.str.fullmatch(_NUMBER[","], na=False)
         uses_dot, uses_comma = (dot & ~comma).any(), (comma & ~dot).any()
-        ambiguous = (dot & comma & clean.str.contains(",", regex=False)).any()
+        ambiguous = (dot & comma & clean.str.contains(r"[.,]")).any()
         if (uses_dot and uses_comma) or (ambiguous and not (uses_dot or uses_comma)):
             raise ValueError(f"Cột '{s.name}' có dấu phân cách số chưa rõ. Hãy chuẩn hóa cột trước khi tải lên.")
         decimal = "," if uses_comma else "."
     group = "." if decimal == "," else ","
-    # Giữ cả dạng .5 và ký pháp khoa học mà pandas hỗ trợ.
-    grouped = clean.str.contains(group, regex=False, na=False)
-    clean = clean.where(~grouped | clean.str.fullmatch(_NUMBER[decimal], na=False))
+    clean = clean.where(clean.str.fullmatch(_NUMBER[decimal], na=False))
     values = pd.to_numeric(clean.str.replace(group, "", regex=False).str.replace(decimal, ".", regex=False), errors="coerce")
     values.attrs["decimal"] = decimal
     return values
@@ -143,6 +182,7 @@ def _parse_dates(s: pd.Series):
 
 
 def column_profile(df: pd.DataFrame) -> pd.DataFrame:
+    _check_column_count(len(df.columns))
     rows = []
     for c in df.columns:
         s = df[c]
@@ -246,20 +286,27 @@ def _classify_columns(df: pd.DataFrame, skip: set):
             continue
         s = df[c]
         if s.nunique(dropna=True) <= 1:
-            dropped.append((c, "hằng số hoặc rỗng")); continue
+            dropped.append((c, "hằng số hoặc rỗng"))
+            continue
         if s.isna().mean() > 0.95:
-            dropped.append((c, "thiếu hơn 95%")); continue
+            dropped.append((c, "thiếu hơn 95%"))
+            continue
         num = _to_numeric(s)
         parsed = _parse_dates(s) if num is None else None
         if parsed is not None:
-            date_in[c] = parsed[1]; continue
+            date_in[c] = parsed[1]
+            continue
         if num is not None:
             if _is_id_like(c, num, len(df)):
-                dropped.append((c, "giống cột mã định danh")); continue
+                dropped.append((c, "giống cột mã định danh"))
+                continue
             decimals[c] = num.attrs.get("decimal", ".")
-            numeric_in.append(c); df[c] = num; continue
+            numeric_in.append(c)
+            df[c] = num
+            continue
         if _is_id_like(c, s, len(df)):
-            dropped.append((c, "gần như duy nhất mỗi dòng (địa chỉ/mã/mô tả)")); continue
+            dropped.append((c, "gần như duy nhất mỗi dòng (địa chỉ/mã/mô tả)"))
+            continue
         category_in.append(c)
     return numeric_in, category_in, date_in, dropped, decimals
 
@@ -275,6 +322,7 @@ def _find_leaky(df: pd.DataFrame, y: pd.Series, numeric_in: list) -> list:
 
 
 def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), seed: int = SEED) -> Prepared:
+    _check_column_count(len(df.columns))
     if target not in df.columns:
         raise ValueError(f"Không có cột '{target}'.")
     rules, warns = [], []
@@ -289,6 +337,8 @@ def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), s
     train = df.iloc[indices[0]].copy()
     y = df[target].astype(float)
     y_train = y.iloc[indices[0]]
+    if y_train.nunique() < 2:
+        raise ValueError(f"Cột giá '{target}' cần ít nhất hai mức giá khác nhau trong tập huấn luyện.")
     numeric_in, category_in, date_in, dropped, decimals = _classify_columns(train, {target, *drop_cols})
     leaky = _find_leaky(train, y_train, numeric_in)
     if leaky:
@@ -311,7 +361,11 @@ def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), s
 # ------------------------------------------------------------------ chia dữ liệu
 def split_indices(n: int, dates=None, seed: int = SEED, frac=(0.70, 0.15)) -> tuple:
     """Chỉ số train/val/test. Có ngày: theo thời gian (train sớm nhất); không: ngẫu nhiên cố định seed."""
+    if len(frac) != 2 or any(not 0 < f < 1 for f in frac) or sum(frac) >= 1:
+        raise ValueError("Tỷ lệ chia tập cần hai giá trị dương với tổng nhỏ hơn 1.")
     if dates is not None:
+        if len(dates) != n:
+            raise ValueError("Số ngày phải bằng số dòng dữ liệu.")
         order = np.argsort(dates.values, kind="stable")
         d = dates.values[order]
         cuts = np.flatnonzero(d[1:] != d[:-1]) + 1
@@ -327,7 +381,8 @@ def split_indices(n: int, dates=None, seed: int = SEED, frac=(0.70, 0.15)) -> tu
         order = np.random.default_rng(seed).permutation(n)
         a, b = int(n * frac[0]), int(n * (frac[0] + frac[1]))
         tr, va, te = order[:a], order[a:b], order[b:]
-    assert not (set(tr) & set(va)) and not (set(tr) & set(te)) and not (set(va) & set(te)), "chỉ số bị trùng giữa các tập"
+    if sum(map(len, (tr, va, te))) != n or len(set(tr) | set(va) | set(te)) != n:
+        raise RuntimeError("Chỉ số chia tập bị trùng hoặc thiếu.")
     return tr, va, te
 
 
@@ -485,16 +540,73 @@ def train(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), see
 
 
 # ------------------------------------------------------------------ dự đoán
+def _prediction_input_checks(m, raw, X):
+    """Tách lỗi chặn dự đoán khỏi cảnh báo về miền dữ liệu huấn luyện."""
+    invalid = np.zeros(len(raw), dtype=bool)
+    notes = {}
+
+    def report(mask, message, *, blocked=False):
+        rows = np.flatnonzero(mask)
+        if blocked:
+            invalid[rows] = True
+        for i in rows:
+            notes.setdefault(int(i), []).append(message)
+
+    schema = m.meta.get("schema", {})
+    for c in m.spec["numeric_in"]:
+        if c not in raw:
+            continue
+        present = raw[c].astype("string").str.strip().fillna("").ne("")
+        values = X[c].to_numpy(dtype=float, na_value=np.nan)
+        # Một số mô hình scikit-learn chuyển đầu vào sang float32 khi dự đoán.
+        valid = np.isfinite(values) & (np.abs(values) <= np.finfo(np.float32).max)
+        report(present & ~valid, f"Lỗi ở cột '{c}': số không hợp lệ hoặc quá lớn.", blocked=True)
+        bounds = schema.get(c, {})
+        if "min" in bounds and "max" in bounds:
+            report(valid & ((values < bounds["min"]) | (values > bounds["max"])),
+                   f"Cảnh báo ở cột '{c}': ngoài khoảng số đã huấn luyện.")
+
+    for c in m.spec["date_in"]:
+        if c in raw:
+            present = raw[c].astype("string").str.strip().fillna("").ne("")
+            report(present & X[f"{c}__thang"].isna(), f"Lỗi ở cột '{c}': ngày không hợp lệ.", blocked=True)
+
+    pre = getattr(m.pipeline, "named_steps", {}).get("pre")
+    for name, transformer, columns in getattr(pre, "transformers_", ()):
+        if name not in ("low", "high"):
+            continue
+        encoder = transformer["ohe" if name == "low" else "te"]
+        for c, seen in zip(columns, encoder.categories_):
+            values = X[c]
+            report(values.notna() & values.ne("") & ~values.isin(seen),
+                   f"Cảnh báo ở cột '{c}': danh mục chưa gặp khi huấn luyện.")
+    return invalid, notes
+
+
 def predict_df(m: TrainedModel, raw: pd.DataFrame) -> pd.DataFrame:
-    """Dự đoán cho nhiều dòng thô (cột như file đã huấn luyện; cột thiếu coi như chưa biết). Trả pred, lo, hi."""
+    """Dự đoán dòng hợp lệ, giữ thứ tự gốc. Ghi thông báo theo vị trí dòng vào attrs."""
     X = _as_object(_derive(raw, m.spec))
-    z = m.pipeline.predict(X)
-    iv = m.meta["interval"]
-    if m.meta["log_target"]:
-        pred = np.exp(z); lo, hi = pred * np.exp(iv["q10"]), pred * np.exp(iv["q90"])
-    else:
-        pred = z; lo, hi = pred + iv["q10"], pred + iv["q90"]
-    return pd.DataFrame({"du_doan": pred, "can_duoi": np.minimum(lo, pred), "can_tren": np.maximum(hi, pred)}, index=raw.index)
+    invalid, notes = _prediction_input_checks(m, raw, X)
+    rows = np.flatnonzero(~invalid)
+    predictions = np.full((len(raw), 3), np.nan)
+    if rows.size:
+        z = m.pipeline.predict(X.iloc[rows])
+        iv = m.meta["interval"]
+        with np.errstate(over="ignore", invalid="ignore"):
+            if m.meta["log_target"]:
+                pred = np.exp(z)
+                lo, hi = pred * np.exp(iv["q10"]), pred * np.exp(iv["q90"])
+            else:
+                pred = z
+                lo, hi = pred + iv["q10"], pred + iv["q90"]
+            values = np.column_stack((pred, np.minimum(lo, pred), np.maximum(hi, pred)))
+        finite = np.isfinite(values).all(axis=1)
+        predictions[rows[finite]] = values[finite]
+        for i in rows[~finite]:
+            notes.setdefault(int(i), []).append("Lỗi: mô hình không trả về kết quả hữu hạn.")
+    result = pd.DataFrame(predictions, columns=["du_doan", "can_duoi", "can_tren"], index=raw.index)
+    result.attrs["input_notes"] = notes
+    return result
 
 
 def missing_columns(m: TrainedModel, raw: pd.DataFrame) -> list:
@@ -504,9 +616,13 @@ def missing_columns(m: TrainedModel, raw: pd.DataFrame) -> list:
 
 # ------------------------------------------------------------------ lưu / nạp
 def _slug(name: str) -> str:
-    s = re.sub(r"[^a-z0-9_-]+", "_", name.strip().lower())[:40].strip("_")
+    normalized = unicodedata.normalize("NFKD", name.strip().lower().replace("đ", "d"))
+    plain = "".join(char for char in normalized if not unicodedata.combining(char))
+    s = re.sub(r"[^a-z0-9_-]+", "_", plain)[:40].strip("_")
     if not s:
-        raise ValueError("Tên mô hình cần có chữ hoặc số (a–z, 0–9).")
+        raise ValueError("Tên mô hình cần có chữ Latin hoặc chữ số.")
+    if re.fullmatch(r"con|prn|aux|nul|(?:com|lpt)[1-9]", s):
+        return f"model_{s}"
     return s
 
 
@@ -516,17 +632,28 @@ def _owner_dir(owner_id: int) -> pathlib.Path:
     return MODEL_DIR / str(owner_id)
 
 
-def save(m: TrainedModel, name: str, *, owner_id: int) -> str:
+def existing_model_key(name: str, *, owner_id: int) -> str | None:
+    try:
+        key = _slug(name)
+    except ValueError:
+        return None
+    return key if (_owner_dir(owner_id) / f"{key}.zip").is_file() else None
+
+
+def save(m: TrainedModel, name: str, *, owner_id: int, overwrite: bool = False) -> str:
     slug = _slug(name)
     directory = _owner_dir(owner_id)
     directory.mkdir(parents=True, exist_ok=True)
     destination = directory / f"{slug}.zip"
     with _storage_lock, tempfile.TemporaryDirectory(dir=directory) as tmp:
+        if destination.exists() and not overwrite:
+            raise FileExistsError("Tên này đã có mô hình. Đổi tên hoặc xác nhận ghi đè.")
         others = [p for p in directory.glob("*.zip") if p != destination]
         if len(others) >= MODEL_LIMIT:
             raise ValueError(f"Mỗi tài khoản được lưu tối đa {MODEL_LIMIT} mô hình.")
         path = pathlib.Path(tmp) / "model.zip"
         with ZipFile(path, "w") as bundle:
+            bundle.writestr("name.txt", name.strip())
             bundle.writestr("meta.json", json.dumps(m.meta, ensure_ascii=False))
             with bundle.open("model.joblib", "w", force_zip64=True) as artifact:
                 joblib.dump({"pipeline": m.pipeline, "spec": m.spec}, artifact)
@@ -547,7 +674,9 @@ def list_saved(*, owner_id: int) -> list:
         try:
             with ZipFile(path) as bundle:
                 meta = json.loads(bundle.read("meta.json"))
-            out.append({"name": path.stem, "target": meta["target"], "trained_at": meta["trained_at"], "mae": meta["test"]["model"]["MAE"]})
+                title = bundle.read("name.txt").decode("utf-8") if "name.txt" in bundle.namelist() else path.stem
+            out.append({"name": path.stem, "display_name": title, "target": meta["target"],
+                        "trained_at": meta["trained_at"], "mae": meta["test"]["model"]["MAE"]})
         except (OSError, ValueError, KeyError, BadZipFile):
             continue
     return out
