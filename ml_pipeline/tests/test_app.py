@@ -173,6 +173,20 @@ def test_tai_csv_trung_ten_va_giu_nguon_mau(monkeypatch):
     assert not at.exception and len(at.session_state["custom_df"]) == 3000
 
 
+def test_chon_dau_thap_phan_csv_mo_khoa_huan_luyen(monkeypatch):
+    monkeypatch.setattr(db, "check", lambda: (False, "MySQL chưa sẵn sàng"))
+    at = run("Dữ liệu của bạn")
+    rows = "\n".join(f"{i}|2.{i:03}" for i in range(1, 8))
+    data = ("rooms|price\n" + rows).encode()
+    at.file_uploader(key="custom_upload").set_value(("data.csv", data, "text/csv")).run()
+    assert any("dấu phân cách số chưa rõ" in error.value for error in at.error)
+    at.selectbox(key="custom_separator").set_value("|").run()
+    at.selectbox(key="custom_decimal").set_value(",").run()
+    assert not at.exception and not at.error
+    assert at.selectbox(key="custom_target").value == "price"
+    assert at.session_state["custom_df"].attrs["decimal"] == ","
+
+
 def test_du_doan_csv_mot_cot_chi_chay_lai_khi_doi_tep_hoac_mo_hinh(monkeypatch):
     import automl
     import pandas as pd
@@ -243,6 +257,28 @@ def test_luu_mo_hinh_can_dang_nhap(monkeypatch, tmp_path):
     assert not at.exception and at.session_state["custom_model_owner"] == user["user_id"]
     button(at, "Đăng xuất").click().run()
     assert not at.exception and at.session_state["custom_model"] is None
+
+
+@pytest.mark.parametrize("corrupt", [True, False])
+def test_kho_mo_hinh_tach_loi_tep_hong_va_khac_phien_ban(monkeypatch, corrupt):
+    from sklearn.exceptions import InconsistentVersionWarning
+
+    import automl
+    monkeypatch.setattr(automl, "list_saved", lambda **_: [
+        {"name": "thu", "display_name": "Thử", "target": "price", "trained_at": "", "mae": 0},
+    ])
+
+    def load(*_, **__):
+        if corrupt:
+            raise ValueError("Tệp mô hình bị hỏng hoặc không đúng định dạng.")
+        raise InconsistentVersionWarning(estimator_name="Ridge", current_sklearn_version="2.0",
+                                         original_sklearn_version="1.0")
+
+    monkeypatch.setattr(automl, "load", load)
+    at = AppTest.from_string("from ui_custom import _saved_models\n_saved_models({'user_id': 1, 'role': 'user'})").run()
+    button(at, "Nạp để dự đoán").click().run()
+    expected = "Tệp mô hình bị hỏng" if corrupt else "phiên bản scikit-learn khác"
+    assert not at.exception and expected in at.error[0].value
 
 
 def test_khach_khong_xem_mo_hinh_da_luu(monkeypatch):

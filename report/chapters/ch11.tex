@@ -16,7 +16,7 @@ Về cài đặt, ứng dụng chạy từ máy sạch chỉ bằng \texttt{requ
 
 \section{Kiểm thử tự động}\label{sec:kiemthu}
 \subsection{Phạm vi}
-Bộ kiểm thử dùng \texttt{pytest} với 199 ca, chia theo thành phần (Bảng~\ref{tab:kiemthu}). Danh sách tên ca ở Phụ lục~\ref{pl:kiemthu}.
+Bộ kiểm thử dùng \texttt{pytest} vớv?i 234 ca, chia theo thành phần (Bảng~\ref{tab:kiemthu}). Danh sách tên ca ở Phụ lục~\ref{pl:kiemthu}.
 
 \begin{table}[H]
 \centering
@@ -27,15 +27,15 @@ Bộ kiểm thử dùng \texttt{pytest} với 199 ca, chia theo thành phần (B
 Tệp & Số ca & Nội dung chính \\
 \midrule
 \texttt{test\_features.py} & 7 & Làm sạch, tuổi nhà không âm, chia theo thời gian không chồng lấn, bộ tiền xử lý chỉ học từ train \\
-\texttt{test\_validation.py} & 8 & Chuẩn hóa NaN và chuỗi rỗng, thiếu trường, ngoài khoảng, sai kiểu, chuỗi quá dài \\
-\texttt{test\_predictor\_analysis.py} & 13 & Dòng đầu vào đúng cột, khoảng 80\% hợp lý, mọi suburb dự đoán được, nhận xét và bảng thống kê nhất quán, sáu biểu đồ khác nhau \\
-\texttt{test\_automl.py} & 39 & Đọc CSV, nhận cột, làm sạch, chia thời gian và ngẫu nhiên, canary chống rò rỉ, dấu thập phân, hạn mức mô hình và thời hạn huấn luyện nền \\
+\texttt{test\_validation.py} & 9 & Chuẩn hóa NaN và chuỗi rỗng, thiếu trường, ngoài khoảng, sai kiểu, chuỗi quá dài \\
+\texttt{test\_predictor\_analysis.py} & 18 & Dòng đầu vào đúng cột, khoảng 80\% hợp lý, mọi suburb dự đoán được, nhận xét và bảng thống kê nhất quán, sáu biểu đồ khác nhau \\
+\texttt{test\_automl.py} & 48 & Đọc CSV, nhận cột, làm sạch, chia thời gian và ngẫu nhiên, canary chống rò rỉ, dấu thập phân, hạn mức mô hình và thời hạn huấn luyện nền \\
 \texttt{test\_online.py} & 45 & Chặn SSRF từng lớp, chuyển hướng, giới hạn, JSON, CKAN (máy chủ HTTP giả) \\
 \texttt{test\_db.py}, \texttt{test\_db\_offline.py} & 18 + 5 & Lược đồ chạy lặp, thêm sửa xóa, ràng buộc, khóa ngoại, chống chèn SQL, lọc và phân trang, lịch sử; mất kết nối, tên CSDL không hợp lệ và tính toàn vẹn khi lỗi nạp dữ liệu \\
 \texttt{test\_auth.py} & 51 & Băm mật khẩu, kiểm tra đầu vào, đăng nhập, giới hạn theo tài khoản và nguồn, phân quyền, quản trị viên cuối cùng, tách lịch sử theo người dùng, nâng cấp CSDL cũ, dòng lệnh \\
-\texttt{test\_app.py} & 30 & Chạy giao diện thật bằng bộ kiểm thử ứng dụng của Streamlit: các luồng dự đoán, lưu lịch sử, thêm sửa xóa nhà, phân tích, dữ liệu nạp vào, đăng nhập, đăng ký, phân quyền tải URL và CKAN \\
+\texttt{test\_app.py} & 33 & Chạy giao diện thật bằng bộ kiểm thử ứng dụng của Streamlit: các luồng dự đoán, lưu lịch sử, thêm sửa xóa nhà, phân tích, dữ liệu nạp vào, đăng nhập, đăng ký, phân quyền tải URL và CKAN \\
 \midrule
-Tổng & 199 & \\
+TổT?ng & 234 & \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -49,7 +49,7 @@ Tổng & 199 & \\
 \end{itemize}
 
 \subsection{Kết quả và giới hạn}
-Hai lượt kiểm thử dùng MySQL 8.0. Cả Windows với Python 3.13 và Linux với Python 3.12 đều đạt 216/216 ca. Không có ca thất bại hoặc bị bỏ qua. Thời gian đo kèm coverage lần lượt là 184{,}43 giây và 139{,}47 giây. Độ phủ mã ứng dụng là 91\% ở cả hai môi trường. Ba thử nghiệm thay đổi mã trên bản sao tạm đều bị bộ kiểm thử phát hiện: nới giới hạn độ dài suburb, tăng số lần nhập sai trước khi chờ và nới giới hạn số dòng mỗi trang. Việc đánh giá độ chính xác trên dữ liệu giữ lại được trình bày ở Chương~\ref{ch:mohinh}.
+Lượt kiểm thử mới nhất chạy trên Windows với Python 3.13 và MySQL 8.0. Cả 234 ca đều đạt, không có ca bị bỏ qua. Thời gian đo kèm coverage là 161{,}34 giây và độ phủ mã ứng dụng là 91\%. Trước đợt sửa này, bộ 216 ca đã đạt đầy đủ trên Windows với Python 3.13 và Linux với Python 3.12. Bộ kiểm thử cũng từng phát hiện ba thay đổi thử nghiệm trên bản sao tạm gồm nới giới hạn độ dài suburb, tăng số lần nhập sai trước khi chờ và nới giới hạn số dòng mỗi trang. Việc đánh giá độ chính xác trên dữ liệu giữ lại được trình bày ở Chương~\ref{ch:mohinh}.
 
 \section{Đóng gói bằng Docker Compose}\label{sec:docker}
 Docker Compose chạy ứng dụng và MySQL cùng nhau bằng một lệnh: \texttt{docker compose up -d -{}-build}. Hướng dẫn đầy đủ nằm ở \texttt{docs/05\_TrienKhai.md}; Phụ lục~\ref{pl:taile} tóm tắt. Các thành phần:

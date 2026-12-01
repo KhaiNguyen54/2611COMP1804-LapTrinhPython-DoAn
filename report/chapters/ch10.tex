@@ -60,7 +60,8 @@ Module \texttt{automl.py} đưa quy trình ở Chương~\ref{ch:mohinh} thành m
   \item \textbf{Mã hóa.} Cột phân loại có tối đa 15 giá trị khác nhau dùng one-hot, ngược lại dùng target-encoding; khi giá luôn dương và độ lệch (skew) có giá trị tuyệt đối lớn hơn 1 thì huấn luyện trên log(giá) như mô hình chính.
   \item \textbf{Chia dữ liệu.} 70\% train, 15\% validation, 15\% test. Có cột ngày thì chia theo thời gian; không có thì chia ngẫu nhiên với seed cố định và \emph{luôn kèm cảnh báo} rằng kết quả chưa phản ánh dự đoán tương lai.
   \item \textbf{Mô hình.} Baseline đoán trung vị, rồi ba ứng viên \texttt{Ridge}, \texttt{RandomForest} (150 cây) và \texttt{HistGradientBoosting}; chọn theo MAE trên validation; test chỉ chấm một lần cho mô hình đã chọn. Báo cáo MAE, MAPE, RMSE, R\textsuperscript{2} theo đơn vị gốc, khoảng 80\%, biểu đồ dự đoán so với thực tế, phân phối sai số, so sánh mô hình và mức quan trọng của cột.
-  \item \textbf{Giới hạn.} Từ 50 dòng trở lên mới huấn luyện; dưới 300 dòng thì cảnh báo kết quả kém ổn định; trên 200,000 dòng thì lấy mẫu ngẫu nhiên 200,000 dòng.
+  \item \textbf{Giới hạn.} Dữ liệu có tối đa 150 cột và 2 triệu ô. Cần ít nhất 50 dòng hợp lệ để huấn luyện. Dưới 300 dòng có cảnh báo về độ ổn định. Trên 200,000 dòng thì lấy mẫu ngẫu nhiên 200,000 dòng. Mỗi tiến trình Streamlit có hai tác vụ chạy đồng thời và tối đa tám tác vụ chờ. Người dùng xem vị trí và có thể hủy tác vụ đang chờ.
+  \item \textbf{Định dạng CSV.} Có thể chọn mã hóa, dấu tách cột và dấu thập phân. Quy ước dấu thập phân của các cột số được lưu cùng mô hình để dùng khi dự đoán cả tệp.
   \item \textbf{Dự đoán và lưu mô hình.} Dự đoán một dòng (biểu mẫu tự dựng từ các cột) hoặc cả tệp CSV rồi tải kết quả; chịu được giá trị lạ và thiếu; không cần cột giá khi dự đoán. Mô hình được lưu vào \texttt{models/user/} và nạp lại cho kết quả giống hệt; tên mô hình được kiểm tra để không thoát khỏi thư mục lưu.
 \end{itemize}
 

@@ -51,3 +51,13 @@ def test_nam_xay_va_ngay_ban_phai_nhat_quan():
     for date in ("0001-01-01", "2099-01-01"):
         assert any("giai đoạn" in error for error in validate_house(house(sale_date=date)))
     assert any("Năm xây" in error for error in validate_house(house(year_built=2025, sale_date="2017-01-01")))
+
+
+def test_canh_bao_mem_cho_du_lieu_nha_bat_thuong():
+    from validation import house_warnings
+
+    unusual = house(rooms=1, bathroom=2, landsize=100, building_area=150)
+    assert validate_house(unusual) == []
+    assert len(house_warnings(unusual)) == 2
+    assert len(house_warnings(dict(unusual, property_type="u"))) == 1
+    assert house_warnings(house()) == []
