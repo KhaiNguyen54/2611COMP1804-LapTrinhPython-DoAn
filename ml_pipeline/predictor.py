@@ -1,7 +1,7 @@
 """Dự đoán giá: nạp mô hình, dựng dòng đầu vào đúng định dạng của pipeline, tính khoảng sai số."""
 import json
 import pathlib
-from numbers import Integral
+from numbers import Integral, Real
 
 import numpy as np
 import pandas as pd
@@ -10,12 +10,15 @@ import warnings
 from sklearn.exceptions import InconsistentVersionWarning
 
 import features as F
-from validation import PROPERTY_TYPES
+from validation import HOUSE_LIMITS, PROPERTY_TYPES
 
 BASE = pathlib.Path(__file__).parent
 PRED_ROOMS = (1, 10)
 PRED_BUILD_YEAR = (1800, 2018)
 PRED_SALE_YEAR = (2016, 2030)
+PRED_BATHROOM = (1, 8)
+PRED_CAR = (0, 10)
+PRED_DISTANCE = (0.0, 60.0)
 
 
 def load_meta() -> dict:
@@ -49,18 +52,31 @@ def build_row(meta: dict, *, suburb: str, ptype: str, rooms: int, bathroom, car,
     sub = suburb_table(meta)
     if suburb not in sub.index:
         raise KeyError(f"Suburb '{suburb}' không có trong dữ liệu huấn luyện.")
-    if ptype not in PROPERTY_TYPES:
+    if not isinstance(ptype, str) or ptype not in PROPERTY_TYPES:
         raise ValueError("Chọn loại nhà hợp lệ.")
     for value, label, (lo, hi) in (
         (rooms, "Số phòng", PRED_ROOMS),
         (sale_month, "Tháng bán", (1, 12)),
         (sale_year, "Năm bán", PRED_SALE_YEAR),
         (year_built if year_built is not None else PRED_BUILD_YEAR[0], "Năm xây", PRED_BUILD_YEAR),
+        (bathroom if bathroom is not None else PRED_BATHROOM[0], "Số phòng tắm", PRED_BATHROOM),
+        (car if car is not None else PRED_CAR[0], "Số chỗ đậu xe", PRED_CAR),
     ):
         if isinstance(value, bool) or not isinstance(value, Integral) or not lo <= value <= hi:
             raise ValueError(f"{label} phải là số nguyên từ {lo} đến {hi}.")
     if year_built is not None and year_built > sale_year:
         raise ValueError("Năm xây phải trước hoặc bằng năm bán.")
+    for value, label, (lo, hi), inclusive in (
+        (landsize, "Diện tích đất", HOUSE_LIMITS["landsize"], False),
+        (building_area, "Diện tích xây dựng", HOUSE_LIMITS["building_area"], False),
+        (distance, "Khoảng cách", PRED_DISTANCE, True),
+    ):
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, Real) or not lo <= value <= hi:
+            raise ValueError(f"{label} phải là số từ {lo} đến {hi}.")
+        if value == lo and not inclusive:
+            raise ValueError(f"{label} phải lớn hơn {lo}.")
     info = sub.loc[suburb]
     house_age = sale_year - year_built if year_built is not None else np.nan
     row = {

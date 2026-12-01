@@ -6,6 +6,11 @@ from collections.abc import Mapping
 PROPERTY_TYPES = {"h": "h — nhà riêng", "t": "t — nhà liền kề", "u": "u — căn hộ/unit"}
 OPTIONAL_INT = ("bathroom", "car", "year_built")
 OPTIONAL_FLOAT = ("landsize", "building_area")
+HOUSE_LIMITS = {
+    "rooms": (1, 20), "bathroom": (1, 10), "car": (0, 20), "year_built": (1800, 2030),
+    # Diện tích dùng cận dưới mở, các trường số nguyên dùng cận đóng.
+    "landsize": (0, 100_000), "building_area": (0, 10_000), "price": (1, 100_000_000),
+}
 SALE_DATE_MIN = dt.date(1800, 1, 1)
 SALE_DATE_MAX = dt.date(2030, 12, 31)
 
@@ -73,6 +78,22 @@ def checked_house(d: dict) -> dict:
     return d
 
 
+def house_warnings(d: dict) -> list[str]:
+    """Cảnh báo các tổ hợp bất thường vẫn có thể xuất hiện ở nhà nhiều tầng."""
+    if not isinstance(d, Mapping):
+        return []
+    values = normalize_house(d)
+    rooms, bath = values.get("rooms"), values.get("bathroom")
+    land, area = values.get("landsize"), values.get("building_area")
+    notes = []
+    if type(rooms) is int and type(bath) is int and 0 < rooms < bath:
+        notes.append("Số phòng tắm lớn hơn số phòng. Hãy đối chiếu lại hai số.")
+    if (values.get("property_type") == "h" and type(land) in (int, float) and type(area) in (int, float)
+            and 0 < land < area <= HOUSE_LIMITS["building_area"][1]):
+        notes.append("Diện tích xây dựng lớn hơn diện tích đất. Hãy kiểm tra cách tính diện tích các tầng.")
+    return notes
+
+
 def _house_errors(d: dict) -> list:
     errs = []
     suburb = d.get("suburb")
@@ -97,18 +118,19 @@ def _house_errors(d: dict) -> list:
         elif not (lo <= v <= hi):
             errs.append(f"{label} phải trong khoảng {lo}–{hi}.")
 
-    in_range("rooms", "số phòng", 1, 20)
-    in_range("bathroom", "số phòng tắm", 1, 10, optional=True)
-    in_range("car", "số chỗ đậu xe", 0, 20, optional=True)
-    in_range("year_built", "năm xây", 1800, 2030, optional=True)
-    in_range("price", "giá", 1, 100_000_000)
-    for name, label, hi in (("landsize", "diện tích đất", 100_000), ("building_area", "diện tích xây dựng", 10_000)):
+    in_range("rooms", "số phòng", *HOUSE_LIMITS["rooms"])
+    in_range("bathroom", "số phòng tắm", *HOUSE_LIMITS["bathroom"], optional=True)
+    in_range("car", "số chỗ đậu xe", *HOUSE_LIMITS["car"], optional=True)
+    in_range("year_built", "năm xây", *HOUSE_LIMITS["year_built"], optional=True)
+    in_range("price", "giá", *HOUSE_LIMITS["price"])
+    for name, label in (("landsize", "diện tích đất"), ("building_area", "diện tích xây dựng")):
+        lo, hi = HOUSE_LIMITS[name]
         v = d.get(name)
         if v is not None:
             if not isinstance(v, (int, float)) or isinstance(v, bool):
                 errs.append(f"{label} phải là số.")
-            elif not (0 < v <= hi):
-                errs.append(f"{label} phải lớn hơn 0 và không quá {hi:,} m².")
+            elif not (lo < v <= hi):
+                errs.append(f"{label} phải lớn hơn {lo} và không quá {hi:,} m².")
     sale_date = d.get("sale_date")
     year_built = d.get("year_built")
     if not isinstance(sale_date, dt.date):

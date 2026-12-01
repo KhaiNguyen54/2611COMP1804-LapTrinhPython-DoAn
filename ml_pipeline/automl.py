@@ -41,7 +41,8 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
 BASE = pathlib.Path(__file__).parent
 MODEL_DIR = BASE / "models" / "user"
 MIN_ROWS, WARN_ROWS, MAX_ROWS = 50, 300, 200_000
-MAX_COLUMNS = 200
+MAX_COLUMNS = 150
+MAX_CELLS = 2_000_000
 MODEL_LIMIT = 5
 MODEL_BYTES = 100 * 1024**2
 _storage_lock = Lock()
@@ -51,13 +52,17 @@ TARGET_HINT = re.compile(r"price|gia|giá|cost|value|amount|salary|rent|fare|rev
 ID_HINT = re.compile(r"(^|[^a-z])(id|index|stt|uuid)([^a-z]|$)", re.I)
 CSV_ENCODINGS = {None: "Tự nhận diện", "utf-8-sig": "UTF-8", "utf-16": "UTF-16 (có BOM)",
                  "cp1258": "Windows-1258 (tiếng Việt)", "cp1252": "Windows-1252 (Tây Âu)", "latin-1": "Latin-1"}
+CSV_SEPARATORS = {None: "Tự nhận diện", ",": "Dấu phẩy (,)", ";": "Chấm phẩy (;)", "\t": "Tab", "|": "Gạch đứng (|)"}
+CSV_DECIMALS = {None: "Tự nhận diện", ".": "Dấu chấm (1,234.56)", ",": "Dấu phẩy (1.234,56)"}
 
 
 # ------------------------------------------------------------------ đọc dữ liệu
-def read_csv_bytes(data: bytes, *, min_columns: int = 2, text_columns=(), encoding=None) -> pd.DataFrame:
-    """Đọc CSV tải lên: tự thử mã hóa và dấu phân cách (, ; tab |)."""
+def read_csv_bytes(data: bytes, *, min_columns: int = 2, text_columns=(), encoding=None, decimal=None, sep=None) -> pd.DataFrame:
+    """Đọc CSV và lưu quy ước số để dùng khi phân tích và huấn luyện."""
     if encoding not in CSV_ENCODINGS:
         raise ValueError("Mã hóa CSV không được hỗ trợ.")
+    if decimal not in CSV_DECIMALS or sep not in CSV_SEPARATORS:
+        raise ValueError("Dấu thập phân hoặc dấu tách cột CSV không được hỗ trợ.")
     if encoding is None and data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
         encoding = "utf-16"
     variants = {}
@@ -74,14 +79,17 @@ def read_csv_bytes(data: bytes, *, min_columns: int = 2, text_columns=(), encodi
     text = next(iter(variants), "")
     if not text.strip() or "\x00" in text:
         raise ValueError("Không đọc được tệp (rỗng hoặc sai mã hóa).")
+    if sep is None:
+        try:
+            sep = csv.Sniffer().sniff(text[:5000], delimiters=",;\t|").delimiter
+        except csv.Error:
+            sep = ","
     try:
-        delim = csv.Sniffer().sniff(text[:5000], delimiters=",;\t|").delimiter
-    except csv.Error:
-        delim = ","
-    try:
-        header = pd.read_csv(io.StringIO(text), sep=delim, nrows=0)
-        _check_column_count(len(header.columns))
-        df = pd.read_csv(io.StringIO(text), sep=delim, dtype="string")
+        header = pd.read_csv(io.StringIO(text), sep=sep, nrows=0)
+        columns = len(header.columns)
+        _check_data_size(0, columns)
+        df = pd.read_csv(io.StringIO(text), sep=sep, dtype="string", nrows=MAX_CELLS // columns + 1)
+        _check_data_size(*df.shape)
     except pd.errors.ParserError as exc:
         line = re.search(r"line ([0-9]+)", str(exc))
         position = f" gần dòng {line[1]}" if line else ""
@@ -92,7 +100,10 @@ def read_csv_bytes(data: bytes, *, min_columns: int = 2, text_columns=(), encodi
     if not df.columns.is_unique:
         raise ValueError("Tệp có tên cột trùng nhau sau khi bỏ khoảng trắng.")
     if df.shape[1] < min_columns:
-        raise ValueError("Tệp cần có ít nhất 2 cột (1 cột giá và ít nhất 1 cột đặc trưng).")
+        raise ValueError(f"Tệp cần có ít nhất {min_columns} cột. Kiểm tra dấu tách cột CSV.")
+    if decimal is not None:
+        df.attrs["decimal"] = decimal
+        return df
     for c in df.columns:
         if c in text_columns:
             continue
@@ -106,9 +117,11 @@ def read_csv_bytes(data: bytes, *, min_columns: int = 2, text_columns=(), encodi
     return df
 
 
-def _check_column_count(count: int) -> None:
-    if count > MAX_COLUMNS:
-        raise ValueError(f"Dữ liệu có {count} cột. Chỉ hỗ trợ tối đa {MAX_COLUMNS} cột.")
+def _check_data_size(rows: int, columns: int) -> None:
+    if columns > MAX_COLUMNS:
+        raise ValueError(f"Dữ liệu có {columns} cột. Chỉ hỗ trợ tối đa {MAX_COLUMNS} cột.")
+    if rows * columns > MAX_CELLS:
+        raise ValueError(f"Dữ liệu vượt giới hạn {MAX_CELLS:,} ô. Hãy giảm số dòng hoặc số cột.")
 
 
 _NUMBER = {
@@ -130,7 +143,8 @@ def _parse_numeric(s: pd.Series, decimal=None) -> pd.Series:
         uses_dot, uses_comma = (dot & ~comma).any(), (comma & ~dot).any()
         ambiguous = (dot & comma & clean.str.contains(r"[.,]")).any()
         if (uses_dot and uses_comma) or (ambiguous and not (uses_dot or uses_comma)):
-            raise ValueError(f"Cột '{s.name}' có dấu phân cách số chưa rõ. Hãy chuẩn hóa cột trước khi tải lên.")
+            raise ValueError(f"Cột '{s.name}' có dấu phân cách số chưa rõ. Chọn dấu thập phân trong tùy chọn CSV "
+                             "hoặc chuẩn hóa cột trước khi tải lên.")
         decimal = "," if uses_comma else "."
     group = "." if decimal == "," else ","
     clean = clean.where(clean.str.fullmatch(_NUMBER[decimal], na=False))
@@ -139,11 +153,11 @@ def _parse_numeric(s: pd.Series, decimal=None) -> pd.Series:
     return values
 
 
-def _to_numeric(s: pd.Series):
+def _to_numeric(s: pd.Series, decimal=None):
     """Nhận diện cột số, kể cả chuỗi định dạng tiền, nếu đọc được ít nhất 95%."""
     if pd.api.types.is_numeric_dtype(s):
         return s
-    num = _parse_numeric(s)
+    num = _parse_numeric(s, decimal)
     n = s.notna().sum()
     return num if n and num.notna().sum() >= 0.95 * n else None
 
@@ -186,11 +200,12 @@ def _parse_dates(s: pd.Series):
 
 
 def column_profile(df: pd.DataFrame) -> pd.DataFrame:
-    _check_column_count(len(df.columns))
+    _check_data_size(*df.shape)
+    decimal = df.attrs.get("decimal")
     rows = []
     for c in df.columns:
         s = df[c]
-        kind = "ngày" if _parse_dates(s) is not None else ("số" if _to_numeric(s) is not None else "chữ")
+        kind = "ngày" if _parse_dates(s) is not None else ("số" if _to_numeric(s, decimal) is not None else "chữ")
         rows.append({"Cột": c, "Kiểu": kind, "Giá trị khác nhau": int(s.nunique()),
                      "% thiếu": round(s.isna().mean() * 100, 1), "Ví dụ": str(s.dropna().iloc[0]) if s.notna().any() else ""})
     return pd.DataFrame(rows)
@@ -198,13 +213,14 @@ def column_profile(df: pd.DataFrame) -> pd.DataFrame:
 
 def suggest_target(df: pd.DataFrame) -> list:
     """Các cột số xếp theo khả năng là cột giá (tên gợi ý trước, rồi theo thứ tự cột từ phải sang)."""
-    nums = [c for c in df.columns if _to_numeric(df[c]) is not None and _parse_dates(df[c]) is None and df[c].nunique() > 5]
+    decimal = df.attrs.get("decimal")
+    nums = [c for c in df.columns if _to_numeric(df[c], decimal) is not None and _parse_dates(df[c]) is None and df[c].nunique() > 5]
     hinted = [c for c in nums if TARGET_HINT.search(c)]
     return hinted + [c for c in reversed(nums) if c not in hinted]
 
 
 def detect_time_columns(df: pd.DataFrame) -> list:
-    return [c for c in df.columns if _to_numeric(df[c]) is None and _parse_dates(df[c]) is not None]
+    return [c for c in df.columns if _parse_dates(df[c]) is not None]
 
 
 # ------------------------------------------------------------------ biến đổi dùng chung cho huấn luyện và dự đoán
@@ -248,7 +264,7 @@ def _clean_rows(df: pd.DataFrame, target: str, seed: int, rules: list) -> pd.Dat
     if n0 > MAX_ROWS:
         df = df.sample(MAX_ROWS, random_state=seed)
         rules.append((f"Lấy ngẫu nhiên {MAX_ROWS:,} dòng để huấn luyện nhanh", n0 - MAX_ROWS))
-    y_all = _parse_numeric(df[target])
+    y_all = _parse_numeric(df[target], df.attrs.get("decimal"))
     if not y_all.notna().any():
         raise ValueError(f"Cột '{target}' không phải số, không thể làm cột giá cần dự đoán.")
     df[target] = y_all
@@ -285,6 +301,7 @@ def _classify_columns(df: pd.DataFrame, skip: set):
     (df là bản sao của hàm gọi). Trả (numeric_in, category_in, date_in, dropped)."""
     numeric_in, category_in, date_in, dropped = [], [], {}, []
     decimals = {}
+    decimal = df.attrs.get("decimal")
     for c in df.columns:
         if c in skip:
             continue
@@ -295,7 +312,7 @@ def _classify_columns(df: pd.DataFrame, skip: set):
         if s.isna().mean() > 0.95:
             dropped.append((c, "thiếu hơn 95%"))
             continue
-        num = _to_numeric(s)
+        num = _to_numeric(s, decimal)
         parsed = _parse_dates(s) if num is None else None
         if parsed is not None:
             date_in[c] = parsed[1]
@@ -304,7 +321,7 @@ def _classify_columns(df: pd.DataFrame, skip: set):
             if _is_id_like(c, num, len(df)):
                 dropped.append((c, "giống cột mã định danh"))
                 continue
-            decimals[c] = num.attrs.get("decimal", ".")
+            decimals[c] = num.attrs.get("decimal", decimal or ".")
             numeric_in.append(c)
             df[c] = num
             continue
@@ -326,7 +343,7 @@ def _find_leaky(df: pd.DataFrame, y: pd.Series, numeric_in: list) -> list:
 
 
 def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), seed: int = SEED) -> Prepared:
-    _check_column_count(len(df.columns))
+    _check_data_size(*df.shape)
     if target not in df.columns:
         raise ValueError(f"Không có cột '{target}'.")
     rules, warns = [], []
