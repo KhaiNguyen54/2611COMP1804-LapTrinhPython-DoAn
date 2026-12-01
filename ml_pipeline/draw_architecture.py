@@ -4,7 +4,9 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 
 fig, ax = plt.subplots(figsize=(15, 9))
-ax.set_xlim(0, 15); ax.set_ylim(-1.2, 8.2); ax.axis("off")
+ax.set_xlim(0, 15)
+ax.set_ylim(-1.2, 8.2)
+ax.axis("off")
 
 
 def box(x, y, w, h, title, lines, color):
@@ -38,7 +40,9 @@ box(0.1, 0.6, 2.75, 2.4, "A. Giao diện Streamlit", ["Người dùng nhập: su
 box(3.05, 0.6, 2.75, 2.4, "B. Tự điền vị trí", ["Suburb → vùng, hội đồng,", "khoảng cách, tọa độ", "(tra từ dữ liệu train)"], "#e5eed8")
 box(6.0, 0.6, 2.75, 2.4, "C. Mô hình", ["Cùng pipeline đã lưu", "exp(dự đoán log-giá)", "→ giá AUD"], "#fff2cc")
 box(8.95, -0.9, 5.7, 1.0, "D. Kết quả hiển thị", ["Giá dự đoán + khoảng 80% (từ sai số validation) + so với trung vị suburb"], "#f2dcdb")
-arrow((2.87, 1.8), (3.03, 1.8)); arrow((5.82, 1.8), (5.98, 1.8)); arrow((7.4, 0.58), (9.2, 0.12))
+arrow((2.87, 1.8), (3.03, 1.8))
+arrow((5.82, 1.8), (5.98, 1.8))
+arrow((7.4, 0.58), (9.2, 0.12))
 arrow((8.93, 2.0), (8.77, 2.0), ls="--")
 ax.text(0.1, -1.0, "Giám sát: theo dõi dịch chuyển giá và MAPE theo tháng, huấn luyện lại khi vượt ngưỡng (xem PIPELINE.md)", fontsize=8.5, color="#555", style="italic")
 fig.savefig("figures/architecture.png", dpi=120, bbox_inches="tight")

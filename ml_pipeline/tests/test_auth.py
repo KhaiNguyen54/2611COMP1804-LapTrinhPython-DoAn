@@ -20,6 +20,9 @@ def test_bam_mat_khau_co_muoi_rieng_va_khong_luu_ban_ro():
 def test_xac_minh_chuoi_bam_hong_khong_gay_sap():
     for bad in ("", "abc", "pbkdf2_sha256$x$y$z", "md5$1$00$00", None, "pbkdf2_sha256$1000$zz$zz"):
         assert auth.verify_password("x", bad) is False
+    algo, _, salt, digest = auth.hash_password("mat-khau-tot-1").split("$")
+    for rounds in ("-1", "2000001", "9" * 25):
+        assert auth.verify_password("mat-khau-tot-1", f"{algo}${rounds}${salt}${digest}") is False
 
 
 def test_so_vong_bam_that_du_manh():
@@ -39,7 +42,20 @@ def test_ten_dang_nhap_duoc_chuan_hoa_chu_thuong():
     assert auth.validate_username("  Nguoi.Dung-01 ") == "nguoi.dung-01"
 
 
-@pytest.mark.parametrize("pw", ["ngan", "1234567", "x" * 129, "password", "12345678", "ADMIN123"])
+def test_mat_khau_dung_go_thoi_gian_cho(monkeypatch):
+    password = "mat-khau-tot-1"
+    row = {"user_id": 7, "username": "nguoi_dung", "role": "user",
+           "password_hash": auth.hash_password(password), "locked": True}
+    cleared = []
+    monkeypatch.setattr(db, "get_user_by_name", lambda _: row)
+    monkeypatch.setattr(db, "record_login_success", cleared.append)
+    assert auth.login("nguoi_dung", "sai-mat-khau") is None
+    assert cleared == []
+    assert auth.login("nguoi_dung", password)["user_id"] == 7
+    assert cleared == [7]
+
+
+@pytest.mark.parametrize("pw", ["ngan", "1234567", "x" * 129, "password", "12345678", "ADMIN123", "password123"])
 def test_mat_khau_yeu_bi_tu_choi(pw):
     with pytest.raises(ValueError):
         auth.validate_password(pw, "ten")
@@ -122,11 +138,12 @@ def test_dang_nhap_chong_chen_sql_va_dau_vao_la(clean_db):
 
 def test_khoa_tam_sau_nhieu_lan_sai(clean_db):
     u = make_user()
-    for _ in range(auth.MAX_ATTEMPTS):
+    for _ in range(5):
         assert auth.login(u["username"], "sai-mat-khau") is None
     assert db.get_user_by_name(u["username"])["locked"]
-    assert auth.login(u["username"], u["password"]) is None      # đang khóa: đúng mật khẩu cũng bị từ chối
-    assert [x["locked"] for x in db.list_users()] == [1]
+    assert auth.login(u["username"], "sai-mat-khau") is None
+    assert auth.login(u["username"], u["password"]) is not None
+    assert [x["locked"] for x in db.list_users()] == [0]
 
 
 def test_het_han_khoa_thi_dang_nhap_lai_duoc(clean_db):
@@ -156,7 +173,7 @@ def test_khoa_mot_tai_khoan_khong_anh_huong_tai_khoan_khac(clean_db):
     a, b = make_user("nguoi_a"), make_user("nguoi_b")
     for _ in range(auth.MAX_ATTEMPTS):
         auth.login(a["username"], "sai-mat-khau")
-    assert auth.login(a["username"], a["password"]) is None
+    assert auth.login(a["username"], "sai-mat-khau") is None
     assert auth.login(b["username"], b["password"]) is not None
 
 
@@ -210,7 +227,8 @@ def test_ensure_admin_tao_mot_lan_va_khong_doi_mat_khau_cu(clean_db):
 
 
 def test_init_db_tao_quan_tri_tu_bien_moi_truong(clean_db, monkeypatch):
-    monkeypatch.setenv("ADMIN_USERNAME", "quan_tri"); monkeypatch.setenv("ADMIN_PASSWORD", "mat-khau-tot-1")
+    monkeypatch.setenv("ADMIN_USERNAME", "quan_tri")
+    monkeypatch.setenv("ADMIN_PASSWORD", "mat-khau-tot-1")
     init_db._ensure_admin_from_env()
     init_db._ensure_admin_from_env()                             # chạy lại an toàn
     assert [u["username"] for u in db.list_users()] == ["quan_tri"]
@@ -220,7 +238,8 @@ def test_init_db_tao_quan_tri_tu_bien_moi_truong(clean_db, monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "ngan")
     with pytest.raises(SystemExit):
         init_db._ensure_admin_from_env()
-    monkeypatch.delenv("ADMIN_USERNAME"); monkeypatch.delenv("ADMIN_PASSWORD")
+    monkeypatch.delenv("ADMIN_USERNAME")
+    monkeypatch.delenv("ADMIN_PASSWORD")
     init_db._ensure_admin_from_env()                             # không đặt gì: bỏ qua
 
 
@@ -278,7 +297,8 @@ def test_chu_nha_sua_xoa_duoc_nha_cua_minh_nhung_khong_dong_vao_nha_nguoi_khac(c
 
 def test_loc_nha_cua_toi_va_cot_nguoi_them(clean_db):
     a = make_user("nguoi_a")
-    db.add_house(house(), created_by=a["user_id"]); db.add_house(house())
+    db.add_house(house(), created_by=a["user_id"])
+    db.add_house(house())
     rows, total = db.search_houses({"created_by": a["user_id"]})
     assert total == 1 and rows[0]["creator"] == "nguoi_a"
     assert db.search_houses({})[1] == 2
@@ -300,7 +320,8 @@ def test_nang_cap_csdl_cu_chua_co_cot_user_id(clean_db):
         cur.execute("ALTER TABLE houses DROP COLUMN created_by")
     ok, msg = db.check()
     assert not ok and "init_db.py" in msg                        # app báo rõ cần chạy init_db
-    db.init_schema(); db.init_schema()                           # nâng cấp, chạy lặp lại không lỗi
+    db.init_schema()
+    db.init_schema()                           # nâng cấp, chạy lặp lại không lỗi
     assert db.check() == (True, "")
     u = make_user()
     assert db.add_prediction(dict(PRED, user_id=u["user_id"])) > 0

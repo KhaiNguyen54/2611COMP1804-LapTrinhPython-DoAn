@@ -1,10 +1,12 @@
 # Gói tối thiểu để chạy ứng dụng (dùng trong Docker). Đầy đủ để phát triển: requirements.txt
-streamlit>=1.37
-pandas>=2.0
-numpy
-scikit-learn>=1.4
-joblib
-matplotlib
-seaborn
-pymysql>=1.1
-cryptography
+streamlit==1.67.0
+pandas==3.1.1
+numpy==2.5.5
+scikit-learn==1.9.1
+scipy==1.18.1
+threadpoolctl==3.8.0
+joblib==1.6.0
+matplotlib==3.11.2
+seaborn==0.13.2
+pymysql==1.2.4
+cryptography==50.0.2
