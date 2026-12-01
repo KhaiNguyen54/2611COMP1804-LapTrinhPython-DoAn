@@ -82,53 +82,79 @@ def _style():
 
 
 def fig_price_hist(df):
-    _style(); f, ax = plt.subplots(figsize=(6, 3.8))
+    _style()
+    f, ax = plt.subplots(figsize=(6, 3.8))
     sns.histplot(df["Price"] / 1e6, bins=60, ax=ax, color="teal")
-    ax.set_xlabel("Giá (triệu AUD)"); ax.set_ylabel("Số giao dịch"); ax.set_title("Phân phối giá (lệch phải)")
-    f.tight_layout(); return f
+    ax.set_xlabel("Giá (triệu AUD)")
+    ax.set_ylabel("Số giao dịch")
+    ax.set_title("Phân phối giá (lệch phải)")
+    f.tight_layout()
+    return f
 
 
 def fig_region_bar(df):
-    _style(); f, ax = plt.subplots(figsize=(6, 3.8))
+    _style()
+    f, ax = plt.subplots(figsize=(6, 3.8))
     r = stats_by(df, "Regionname", sort_desc=False)
     (r["gia_trung_vi"] / 1e6).plot.barh(ax=ax, color="#4f81bd")
-    ax.set_xlabel("Giá trung vị (triệu AUD)"); ax.set_ylabel(""); ax.set_title("Giá trung vị theo vùng")
-    f.tight_layout(); return f
+    ax.set_xlabel("Giá trung vị (triệu AUD)")
+    ax.set_ylabel("")
+    ax.set_title("Giá trung vị theo vùng")
+    f.tight_layout()
+    return f
 
 
 def fig_trend(df):
-    _style(); f, ax = plt.subplots(figsize=(6, 3.8))
-    n = df.groupby(df["Date"].dt.to_period("Q")).size(); q = quarterly(df)[n >= 200]
+    _style()
+    f, ax = plt.subplots(figsize=(6, 3.8))
+    n = df.groupby(df["Date"].dt.to_period("Q")).size()
+    q = quarterly(df)[n >= 200]
     x = range(len(q))
     ax.plot(x, q.values / 1e6, marker="o", color="#c0504d")
     for i, v in zip(x, q.values / 1e6):
         ax.annotate(f"{v:.3f}", (i, v), textcoords="offset points", xytext=(0, 7), ha="center", fontsize=8)
-    ax.set_xticks(list(x)); ax.set_xticklabels([str(p) for p in q.index]); ax.set_ylim(0.7, 1.1)
-    ax.set_xlabel("Quý bán (chỉ quý có từ 200 giao dịch)"); ax.set_ylabel("Giá trung vị (triệu AUD)"); ax.set_title("Giá trung vị theo quý")
-    f.tight_layout(); return f
+    ax.set_xticks(list(x))
+    ax.set_xticklabels([str(p) for p in q.index])
+    ax.set_ylim(0.7, 1.1)
+    ax.set_xlabel("Quý bán (chỉ quý có từ 200 giao dịch)")
+    ax.set_ylabel("Giá trung vị (triệu AUD)")
+    ax.set_title("Giá trung vị theo quý")
+    f.tight_layout()
+    return f
 
 
 def fig_distance_scatter(df, n=3000):
-    _style(); f, ax = plt.subplots(figsize=(6, 3.8))
+    _style()
+    f, ax = plt.subplots(figsize=(6, 3.8))
     s = df.sample(min(n, len(df)), random_state=0)
     ax.scatter(s["Distance"], s["Price"] / 1e6, s=6, alpha=.4)
-    ax.set_ylim(0, 5); ax.set_xlabel("Khoảng cách đến trung tâm (km)"); ax.set_ylabel("Giá (triệu AUD)")
+    ax.set_ylim(0, 5)
+    ax.set_xlabel("Khoảng cách đến trung tâm (km)")
+    ax.set_ylabel("Giá (triệu AUD)")
     ax.set_title("Giá và khoảng cách đến trung tâm")
-    f.tight_layout(); return f
+    f.tight_layout()
+    return f
 
 
 def fig_type_box(df):
-    _style(); f, ax = plt.subplots(figsize=(6, 3.8))
+    _style()
+    f, ax = plt.subplots(figsize=(6, 3.8))
     sns.boxplot(data=df.assign(Loai=df["Type"].map(TYPE_NAMES), GiaTrieu=df["Price"] / 1e6), x="Loai", y="GiaTrieu", ax=ax, showfliers=False)
-    ax.set_xlabel(""); ax.set_ylabel("Giá (triệu AUD)"); ax.set_title("Giá theo loại nhà")
-    f.tight_layout(); return f
+    ax.set_xlabel("")
+    ax.set_ylabel("Giá (triệu AUD)")
+    ax.set_title("Giá theo loại nhà")
+    f.tight_layout()
+    return f
 
 
 def fig_corr(df):
-    _style(); f, ax = plt.subplots(figsize=(6, 3.8))
+    _style()
+    f, ax = plt.subplots(figsize=(6, 3.8))
     cols = ["Price", "Rooms", "Bathroom", "Car", "Distance", "Landsize", "BuildingArea", "HouseAge"]
     sns.heatmap(df[cols].corr(), annot=True, fmt=".2f", cmap="coolwarm", center=0, ax=ax, annot_kws={"size": 7})
-    ax.set_title("Ma trận tương quan"); f.tight_layout(); return f
+    ax.set_title("Ma trận tương quan")
+    f.tight_layout()
+    return f
 
 
 FIGURES = [("Phân phối giá", fig_price_hist), ("Giá theo vùng", fig_region_bar), ("Giá theo quý", fig_trend),

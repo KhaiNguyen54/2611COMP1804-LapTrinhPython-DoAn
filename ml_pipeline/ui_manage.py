@@ -76,6 +76,8 @@ def house_fields(suburbs: list, d: dict) -> dict:
     rooms = c3.number_input("Số phòng", 1, 20, int(d.get("rooms") or 3))
     c4, c5, c6 = st.columns(3)
     bathroom = _opt_choice("Phòng tắm", d, "bathroom", 10, c4)
+    if bathroom is not None and bathroom > rooms:
+        st.warning("Số phòng tắm lớn hơn số phòng. Hãy kiểm tra lại hai số trước khi lưu.")
     car = _opt_choice("Chỗ đậu xe", d, "car", 20, c5)
     year = _opt_number("Năm xây", d, "year_built", c6, max_value=2030, step=1)
     c7, c8 = st.columns(2)
@@ -124,7 +126,7 @@ def _house_list(suburbs, user=None):
         pmax = c4.number_input("Giá đến (AUD, 0 = không giới hạn)", 0, 100_000_000, 0, step=50_000)
         c5, c6 = st.columns(2)
         rooms = c5.slider("Số phòng", 1, 20, (1, 20))
-        dr = c6.date_input("Ngày bán", value=(), help="Chọn ngày bắt đầu và kết thúc; để trống nếu không lọc.")
+        dr = c6.date_input("Ngày bán", value=(), help="Chọn một ngày hoặc khoảng ngày. Để trống để xem tất cả.")
         kw = st.text_input("Tìm theo từ khóa (địa chỉ, ghi chú, suburb)")
         mine = st.checkbox("Chỉ nhà do tôi thêm", key="house_mine") if user else False
         c7, c8 = st.columns(2)
@@ -133,8 +135,8 @@ def _house_list(suburbs, user=None):
     filters = {"suburbs": sel_sub, "types": sel_type, "price_min": pmin or None, "price_max": pmax or None,
                "rooms_min": rooms[0] if rooms[0] > 1 else None, "rooms_max": rooms[1] if rooms[1] < 20 else None,
                "keyword": kw.strip(), "created_by": user["user_id"] if mine else None}
-    if isinstance(dr, (tuple, list)) and len(dr) == 2:
-        filters["date_from"], filters["date_to"] = dr
+    if dr:
+        filters["date_from"], filters["date_to"] = dr[0], dr[-1]
     total = db.count_houses(filters)
     overall = db.count_houses() if any(filters.values()) else total
     page, pages = _page_picker(total, size)

@@ -42,3 +42,12 @@ def test_trường_tuy_chon_cho_phep_none():
 def test_chuoi_qua_dai():
     assert validate_house(house(address="x" * 121))
     assert validate_house(house(note="x" * 256))
+    assert validate_house(house(suburb="x" * 60)) == []
+    assert validate_house(house(suburb="x" * 61))
+
+
+def test_nam_xay_va_ngay_ban_phai_nhat_quan():
+    assert validate_house(None)
+    for date in ("0001-01-01", "2099-01-01"):
+        assert any("giai đoạn" in error for error in validate_house(house(sale_date=date)))
+    assert any("Năm xây" in error for error in validate_house(house(year_built=2025, sale_date="2017-01-01")))

@@ -7,6 +7,16 @@ import db
 import init_db
 
 
+def test_tim_nha_gioi_han_500_dong_moi_trang(monkeypatch):
+    conn = MagicMock()
+    conn.__enter__.return_value = conn
+    cursor = conn.cursor.return_value.__enter__.return_value
+    cursor.fetchall.return_value = []
+    monkeypatch.setattr(db, "connect", lambda: conn)
+    db.search_houses(page=2, page_size=501, total=1000)
+    assert cursor.execute.call_args.args[1][-2:] == [500, 500]
+
+
 def test_check_bao_loi_ro_rang_khi_khong_ket_noi(monkeypatch):
     monkeypatch.setenv("MYSQL_PORT", "1")  # cổng đóng
     ok, msg = db.check()

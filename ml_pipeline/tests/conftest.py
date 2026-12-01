@@ -56,6 +56,8 @@ def _use_database(name):
         db.init_schema()
     except Exception as e:  # noqa: BLE001
         _restore(old)
+        if os.environ.get("REQUIRE_MYSQL_TESTS") == "1":
+            raise
         pytest.skip(f"Không có MySQL để kiểm thử ({e})")
     return old
 

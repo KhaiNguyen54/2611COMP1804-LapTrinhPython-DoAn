@@ -36,12 +36,12 @@ Mô hình dự đoán nhà được huấn luyện sẵn lúc build image (chỉ
 - Lấy dữ liệu trực tuyến cần container ra được Internet (HTTPS cổng 443). Nếu mạng chặn đi ra, chức năng này báo lỗi "Không tải được dữ liệu" còn phần còn lại vẫn chạy. Máy chủ chỉ tải được địa chỉ công cộng, không tới được MySQL hay mạng nội bộ.
 
 ## Đưa lên Internet
-- Đặt ứng dụng sau một reverse proxy có HTTPS (Nginx, Caddy, Traefik…) trỏ về cổng 8501; Streamlit dùng WebSocket nên proxy cần cho phép nâng cấp kết nối.
+- Docker Compose mặc định chỉ mở Streamlit tại `127.0.0.1:8501`. Chạy reverse proxy HTTPS trên cùng máy và chuyển tiếp về địa chỉ này, bao gồm kết nối WebSocket. Nếu chạy proxy trong Docker, đặt proxy và ứng dụng chung mạng Docker riêng và chuyển tiếp tới `app:8501`.
 - Không đưa tệp `.env` lên Git; dùng mật khẩu riêng cho môi trường thật.
 - Ứng dụng có tài khoản riêng: khách chỉ xem và dự đoán; thêm nhà, lưu lịch sử, lưu mô hình cần đăng nhập; sửa/xóa nhà và quản lý tài khoản chỉ dành cho quản trị. Quản trị viên đầu tiên được tạo từ `ADMIN_USERNAME`/`ADMIN_PASSWORD` trong `.env` ở lần khởi động đầu (đặt mật khẩu mạnh, riêng).
 - Demo public mặc định đặt `ALLOW_REGISTRATION=0`. Người vận hành cấp tài khoản qua CLI (`docker compose exec app python manage_users.py add TEN`).
 - Đổi mật khẩu quản trị sau này: `docker compose exec app python manage_users.py passwd admin` (thay đổi `ADMIN_PASSWORD` trong `.env` không ghi đè tài khoản đã có).
-- Mật khẩu đi qua mạng mỗi lần đăng nhập, nên khi mở ra Internet bắt buộc bật HTTPS ở reverse proxy (HTTP thuần cho phép người khác đọc được mật khẩu). Từ lần sai thứ 5, tài khoản chờ 2 giây, tăng thêm 2 giây mỗi lần sai tiếp theo, tối đa 30 giây.
+- Dùng HTTPS tại reverse proxy để bảo vệ mật khẩu khi truyền qua mạng. Từ lần sai thứ 5, tài khoản vào thời gian chờ bắt đầu từ 2 giây và tăng tối đa đến 30 giây. Mật khẩu đúng có thể kết thúc thời gian chờ nếu nguồn kết nối còn lượt thử.
 - Form đăng nhập nhận tối đa 30 lượt mỗi phút theo nguồn trên mỗi instance. Nếu chạy sau reverse proxy, chặn truy cập trực tiếp vào cổng Streamlit, cấu hình proxy ghi đè `X-Real-IP` từ địa chỉ nguồn đã xác thực rồi đặt `TRUST_PROXY_IP=1`. Khi thiếu IP tin cậy, các lượt dùng chung một bộ đếm trên instance. Nếu chạy nhiều instance, đặt thêm giới hạn tại proxy để áp dụng chung.
 - Chỉ admin được tải URL hoặc tìm dữ liệu trên CKAN. Người dùng có thể tải CSV từ máy.
 
