@@ -160,6 +160,8 @@ Chạy trong `ml_pipeline/`.
 python -m pytest -q
 ```
 
+CI chạy trên Python 3.12 và 3.13 với MySQL 8.0. Job kiểm tra Ruff, kiểu dữ liệu của `db.py` và yêu cầu độ phủ mã ứng dụng tối thiểu 80%. Đặt `REQUIRE_MYSQL_TESTS=1` khi cần pytest báo lỗi nếu MySQL kiểm thử không sẵn sàng.
+
 Bộ kiểm thử bao gồm xử lý dữ liệu, AutoML, xác thực, truy cập MySQL và các luồng Streamlit qua AppTest. Kiểm thử tích hợp dùng cơ sở dữ liệu kiểm thử riêng. Các bài cần MySQL được bỏ qua nếu không thể kết nối.
 
 ## Tài liệu và giấy phép

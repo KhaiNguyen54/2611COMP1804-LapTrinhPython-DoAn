@@ -28,7 +28,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list")
-    a = sub.add_parser("add"); a.add_argument("username"); a.add_argument("--role", choices=db.ROLES, default="user")
+    a = sub.add_parser("add")
+    a.add_argument("username")
+    a.add_argument("--role", choices=db.ROLES, default="user")
     sub.add_parser("passwd").add_argument("username")
     args = ap.parse_args(argv)
     try:

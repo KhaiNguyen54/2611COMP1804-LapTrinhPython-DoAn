@@ -22,7 +22,7 @@ md("""## 1. Dataset
 
 **Quy mô:** 13,580 bản ghi × 21 thuộc tính (vượt yêu cầu tối thiểu 500 bản ghi và 5 thuộc tính). Giao dịch trải từ 28/01/2016 đến 23/09/2017.""")
 
-code("""import numpy as np, pandas as pd
+code("""import pandas as pd
 import matplotlib.pyplot as plt, seaborn as sns
 import features as F
 sns.set_theme(style="whitegrid")
@@ -79,13 +79,18 @@ code("""by_rooms = df[df["Rooms"] <= 6].groupby("Rooms")["Price"].agg(số_giao_
 by_rooms""")
 md("### Phân tích 6: Top 5 suburb đắt và rẻ nhất (lọc suburb có ≥ 30 giao dịch)")
 code("""sub = df.groupby("Suburb")["Price"].agg(số_giao_dịch="count", giá_trung_vị="median").query("số_giao_dịch >= 30")
-print("Đắt nhất:"); print(sub.sort_values("giá_trung_vị", ascending=False).head(5).round(0))
-print("\\nRẻ nhất:"); print(sub.sort_values("giá_trung_vị").head(5).round(0))""")
+print("Đắt nhất:")
+print(sub.sort_values("giá_trung_vị", ascending=False).head(5).round(0))
+print("\\nRẻ nhất:")
+print(sub.sort_values("giá_trung_vị").head(5).round(0))""")
 md("### Phân tích 7: Giá theo thập niên xây dựng và theo quý")
 code("""age = df.groupby(pd.cut(df["YearBuilt"], [1799, 1920, 1960, 2000, 2020],
                         labels=["trước 1920", "1920-1960", "1960-2000", "sau 2000"]), observed=True)["Price"].median().round(0)
 quarter = df.groupby(df["Date"].dt.to_period("Q"))["Price"].median().round(0)
-print("Theo năm xây:"); print(age); print("\\nTheo quý bán:"); print(quarter)
+print("Theo năm xây:")
+print(age)
+print("\\nTheo quý bán:")
+print(quarter)
 print("\\nTương quan Price-Rooms:", round(df.Price.corr(df.Rooms), 2), "| Price-Distance:", round(df.Price.corr(df.Distance), 2))""")
 
 md("## 5. Trực quan hóa\n6 biểu đồ thuộc 6 dạng khác nhau: cột, đường, phân tán, histogram, boxplot, heatmap.")
@@ -93,31 +98,38 @@ code("""fig, axs = plt.subplots(2, 3, figsize=(17, 9))
 
 # 1. Biểu đồ cột: giá trung vị theo vùng
 (by_region["giá_trung_vị"] / 1e6).sort_values().plot.barh(ax=axs[0, 0], color="#4f81bd")
-axs[0, 0].set_title("Giá trung vị theo vùng (triệu AUD)"); axs[0, 0].set_ylabel("")
+axs[0, 0].set_title("Giá trung vị theo vùng (triệu AUD)")
+axs[0, 0].set_ylabel("")
 
 # 2. Biểu đồ đường: giá trung vị theo quý
 (quarter / 1e6).plot(ax=axs[0, 1], marker="o", color="#c0504d")
-axs[0, 1].set_title("Giá trung vị theo quý bán (triệu AUD)"); axs[0, 1].set_xlabel("")
+axs[0, 1].set_title("Giá trung vị theo quý bán (triệu AUD)")
+axs[0, 1].set_xlabel("")
 
 # 3. Biểu đồ phân tán: khoảng cách và giá
 s = df.sample(3000, random_state=0)
 axs[0, 2].scatter(s["Distance"], s["Price"] / 1e6, s=6, alpha=.4)
-axs[0, 2].set_ylim(0, 5); axs[0, 2].set_xlabel("Khoảng cách đến trung tâm (km)"); axs[0, 2].set_ylabel("Giá (triệu AUD)")
+axs[0, 2].set_ylim(0, 5)
+axs[0, 2].set_xlabel("Khoảng cách đến trung tâm (km)")
+axs[0, 2].set_ylabel("Giá (triệu AUD)")
 axs[0, 2].set_title("Giá giảm dần khi xa trung tâm")
 
 # 4. Histogram: phân phối giá
-sns.histplot(df["Price"] / 1e6, bins=60, ax=axs[1, 0], color="teal"); axs[1, 0].set_xlabel("Giá (triệu AUD)")
+sns.histplot(df["Price"] / 1e6, bins=60, ax=axs[1, 0], color="teal")
+axs[1, 0].set_xlabel("Giá (triệu AUD)")
 axs[1, 0].set_title("Phân phối giá (lệch phải)")
 
 # 5. Boxplot: giá theo loại nhà
-sns.boxplot(data=df, x="Type", y=df["Price"] / 1e6, ax=axs[1, 1], showfliers=False); axs[1, 1].set_ylabel("Giá (triệu AUD)")
+sns.boxplot(data=df, x="Type", y=df["Price"] / 1e6, ax=axs[1, 1], showfliers=False)
+axs[1, 1].set_ylabel("Giá (triệu AUD)")
 axs[1, 1].set_title("Giá theo loại nhà")
 
 # 6. Heatmap: tương quan
 cols = ["Price", "Rooms", "Bathroom", "Car", "Distance", "Landsize", "BuildingArea", "HouseAge"]
 sns.heatmap(df[cols].corr(), annot=True, fmt=".2f", cmap="coolwarm", center=0, ax=axs[1, 2], annot_kws={"size": 8})
 axs[1, 2].set_title("Ma trận tương quan")
-plt.tight_layout(); plt.show()""")
+plt.tight_layout()
+plt.show()""")
 
 md("""## 6. Mô hình dự đoán giá
 Quy trình đã thực hiện (chi tiết trong `PIPELINE.md` và các file `02_prep.py`, `03_model.py`, `04_error_analysis.py`, `05_final_test.py`):
@@ -129,7 +141,8 @@ Quy trình đã thực hiện (chi tiết trong `PIPELINE.md` và các file `02_
 code("""import json, pathlib
 val = pd.DataFrame(json.loads(pathlib.Path("val_results.json").read_text())["val_results"]).T.round(3)
 test = json.loads(pathlib.Path("test_results.json").read_text())
-print("Kết quả trên VALIDATION:"); display(val)
+print("Kết quả trên VALIDATION:")
+display(val)
 print("\\nKết quả cuối trên TEST (1 lần duy nhất):")
 display(pd.DataFrame({"HistGB (tuned)": test["model"], "Dummy (median)": test["dummy_train_median"]}).round(3))
 print(f"Trong ±10% giá thật: {test['within_10pct']:.1f}% | trong ±20%: {test['within_20pct']:.1f}%")""")

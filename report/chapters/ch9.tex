@@ -62,12 +62,12 @@ Năm bán & 2016--2030 & Khoảng cách (km) & 0--60 \\
 
 \paragraph{Cảnh báo ngữ cảnh.} Ứng dụng chủ động báo khi dự đoán kém tin cậy: suburb có dưới 10 giao dịch trong dữ liệu huấn luyện; giá dự đoán trên 1.5 triệu AUD (phân khúc ít mẫu, sai số lớn hơn, Chương~\ref{ch:mohinh}); năm bán sau 2018, vì mô hình chỉ học từ giao dịch 2016--2017.
 
-\paragraph{Dữ liệu vào mô hình.} Một mục mở rộng hiển thị đúng dòng đặc trưng gửi vào mô hình, để người dùng kiểm tra điều mình nhập đã được hiểu như thế nào. Hàm \texttt{predictor.build\_row} dựng dòng đó, tính tuổi nhà từ năm xây và năm bán (không âm).
+\paragraph{Dữ liệu vào mô hình.} Một mục mở rộng hiển thị dòng đặc trưng gửi vào mô hình để người dùng đối chiếu dữ liệu nhập. Hàm \texttt{predictor.build\_row} yêu cầu năm xây trước hoặc bằng năm bán khi có cả hai giá trị. Mô hình học tác động của số phòng cùng các đặc trưng khác và không áp đặt ràng buộc đơn điệu. Với cùng căn nhà giả định, tăng số phòng có thể làm giá dự đoán tăng hoặc giảm.
 
 \anhchup{tab-du-doan.png}{Tab \emph{Dự đoán}: biểu mẫu thông tin căn nhà và kết quả kèm khoảng 80\%.}{fig:app-dudoan}
 
 \section{Quản lý nhà, lịch sử dự đoán và tài khoản}\label{sec:giaodien-lichsu}
-\paragraph{Quản lý nhà.} Tab có ba chế độ chọn bằng nút radio. \emph{Danh sách / tìm kiếm} ai cũng dùng được, có bộ lọc theo suburb, loại nhà, khoảng giá, số phòng, khoảng ngày bán, từ khóa (địa chỉ, ghi chú, suburb), ô ``chỉ nhà do tôi thêm'' (khi đã đăng nhập), sắp xếp và phân trang. \emph{Thêm} chỉ hiện với người đã đăng nhập; biểu mẫu kiểm tra dữ liệu bằng \texttt{validate\_house} và báo lỗi tiếng Việt từng trường. \emph{Sửa / Xóa} hiện với người có quyền; người dùng thường chỉ sửa và xóa được nhà do mình thêm, quản trị viên sửa và xóa mọi nhà, và việc xóa cần tick ô xác nhận. Nút bị mờ và có chú thích khi người dùng thiếu quyền, thay vì biến mất khó hiểu.
+\paragraph{Quản lý nhà.} Tab có ba chế độ chọn bằng nút radio. \emph{Danh sách / tìm kiếm} ai cũng dùng được, có bộ lọc theo suburb, loại nhà, khoảng giá, số phòng, ngày bán hoặc khoảng ngày bán, từ khóa (địa chỉ, ghi chú, suburb), ô ``chỉ nhà do tôi thêm'' (khi đã đăng nhập), sắp xếp và phân trang. \emph{Thêm} chỉ hiện với người đã đăng nhập. Biểu mẫu kiểm tra dữ liệu và báo lỗi tiếng Việt từng trường. Khi số phòng tắm lớn hơn số phòng, biểu mẫu nhắc kiểm tra lại. Dữ liệu Melbourne có giao dịch ghi nhận trường hợp này. \emph{Sửa / Xóa} hiện với người có quyền. Người dùng thường chỉ sửa và xóa được nhà do mình thêm. Quản trị viên sửa và xóa mọi nhà. Việc xóa cần xác nhận.
 
 \anhchup{tab-quan-ly-nha.png}{Tab \emph{Quản lý nhà}: bộ lọc, danh sách phân trang và các chế độ Thêm, Sửa/Xóa.}{fig:app-nha}
 

@@ -1,11 +1,6 @@
-streamlit>=1.37
-pandas>=2.0
-numpy
-scikit-learn>=1.4
-joblib
-matplotlib
-seaborn
-marimo
-pymysql>=1.1
-cryptography
-pytest
+-r requirements-deploy.txt
+marimo==0.25.2
+pytest==9.2.0
+coverage==7.18.0
+ruff==0.17.6
+mypy==2.4.1

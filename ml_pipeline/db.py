@@ -191,7 +191,7 @@ _HOUSE_COLS = ("suburb", "property_type", "rooms", "bathroom", "car", "landsize"
                "year_built", "sale_date", "price", "address", "note")
 
 
-def add_house(data: dict, created_by: int = None) -> int:
+def add_house(data: dict, created_by: int | None = None) -> int:
     """Thêm nhà. `created_by` là người thêm (None cho dữ liệu gốc nạp từ tệp, chỉ quản trị sửa/xóa được)."""
     d = checked_house(data)
     cols = _HOUSE_COLS + ("created_by",)
@@ -221,13 +221,14 @@ def admin_update_house(house_id, data):
     return _update_house(house_id, data, None)
 
 
-def _update_house(house_id: int, data: dict, owner_id: int = None) -> bool:
+def _update_house(house_id: int, data: dict, owner_id: int | None = None) -> bool:
     """`owner_id`: chỉ sửa được nhà do người này thêm (None = không giới hạn, dành cho quản trị). Không bao giờ đổi người thêm."""
     d = checked_house(data)
     sql, args = f"UPDATE houses SET {', '.join(k + ' = %s' for k in _HOUSE_COLS)} WHERE house_id = %s", \
         [d.get(k) for k in _HOUSE_COLS] + [house_id]
     if owner_id is not None:
-        sql += " AND created_by = %s"; args.append(int(owner_id))
+        sql += " AND created_by = %s"
+        args.append(int(owner_id))
     with connect() as c, c.cursor() as cur:
         cur.execute(sql, args)
         return cur.rowcount > 0
@@ -241,10 +242,11 @@ def admin_delete_house(house_id):
     return _delete_house(house_id, None)
 
 
-def _delete_house(house_id: int, owner_id: int = None) -> bool:
+def _delete_house(house_id: int, owner_id: int | None = None) -> bool:
     sql, args = "DELETE FROM houses WHERE house_id = %s", [house_id]
     if owner_id is not None:
-        sql += " AND created_by = %s"; args.append(int(owner_id))
+        sql += " AND created_by = %s"
+        args.append(int(owner_id))
     with connect() as c, c.cursor() as cur:
         cur.execute(sql, args)
         return cur.rowcount > 0
@@ -257,18 +259,23 @@ def _like(s: str) -> str:
 def _where(f: dict) -> tuple:
     cond, args = [], []
     if f.get("suburbs"):
-        cond.append(f"h.suburb IN ({', '.join(['%s'] * len(f['suburbs']))})"); args += list(f["suburbs"])
+        cond.append(f"h.suburb IN ({', '.join(['%s'] * len(f['suburbs']))})")
+        args += list(f["suburbs"])
     if f.get("types"):
-        cond.append(f"h.property_type IN ({', '.join(['%s'] * len(f['types']))})"); args += list(f["types"])
+        cond.append(f"h.property_type IN ({', '.join(['%s'] * len(f['types']))})")
+        args += list(f["types"])
     for key, sql in (("price_min", "h.price >= %s"), ("price_max", "h.price <= %s"), ("rooms_min", "h.rooms >= %s"),
                      ("rooms_max", "h.rooms <= %s"), ("date_from", "h.sale_date >= %s"), ("date_to", "h.sale_date <= %s")):
         if f.get(key) is not None:
-            cond.append(sql); args.append(f[key])
+            cond.append(sql)
+            args.append(f[key])
     if f.get("created_by") is not None:
-        cond.append("h.created_by = %s"); args.append(int(f["created_by"]))
+        cond.append("h.created_by = %s")
+        args.append(int(f["created_by"]))
     kw = (f.get("keyword") or "").strip()
     if kw:
-        cond.append("(h.address LIKE %s OR h.note LIKE %s OR h.suburb LIKE %s)"); args += [_like(kw)] * 3
+        cond.append("(h.address LIKE %s OR h.note LIKE %s OR h.suburb LIKE %s)")
+        args += [_like(kw)] * 3
     return (" WHERE " + " AND ".join(cond)) if cond else "", args
 
 
@@ -277,13 +284,13 @@ def _count_rows(cur, table: str, where: str, args: list) -> int:
     return cur.fetchone()["n"]
 
 
-def count_houses(filters: dict = None) -> int:
+def count_houses(filters: dict | None = None) -> int:
     with connect() as c, c.cursor() as cur:
         return _count_rows(cur, "houses h", *_where(filters or {}))
 
 
-def search_houses(filters: dict = None, order: str = "Mới nhập nhất", page: int = 1, page_size: int = 20,
-                  *, total: int = None) -> tuple:
+def search_houses(filters: dict | None = None, order: str = "Mới nhập nhất", page: int = 1, page_size: int = 20,
+                  *, total: int | None = None) -> tuple:
     """Trả (các dòng của trang, tổng số dòng), dùng lại tổng nếu đã đếm."""
     filters = filters or {}
     order_sql = ORDERS.get(order, ORDERS["Mới nhập nhất"])
@@ -325,9 +332,11 @@ def add_prediction(data: dict) -> int:
 def _prediction_filter(suburb, user_id) -> tuple:
     cond, args = [], []
     if suburb:
-        cond.append("p.suburb = %s"); args.append(suburb)
+        cond.append("p.suburb = %s")
+        args.append(suburb)
     if user_id is not None:
-        cond.append("p.user_id = %s"); args.append(int(user_id))
+        cond.append("p.user_id = %s")
+        args.append(int(user_id))
     return (" WHERE " + " AND ".join(cond)) if cond else "", args
 
 
@@ -339,7 +348,7 @@ def admin_count_predictions(suburb=None):
     return _count_predictions(suburb, None)
 
 
-def _count_predictions(suburb: str = None, user_id: int = None) -> int:
+def _count_predictions(suburb: str | None = None, user_id: int | None = None) -> int:
     with connect() as c, c.cursor() as cur:
         return _count_rows(cur, "predictions p", *_prediction_filter(suburb, user_id))
 
@@ -352,8 +361,8 @@ def admin_list_predictions(suburb=None, page=1, page_size=20, *, total=None):
     return _list_predictions(suburb, page, page_size, None, total=total)
 
 
-def _list_predictions(suburb: str = None, page: int = 1, page_size: int = 20, user_id: int = None,
-                     *, total: int = None) -> tuple:
+def _list_predictions(suburb: str | None = None, page: int = 1, page_size: int = 20, user_id: int | None = None,
+                     *, total: int | None = None) -> tuple:
     """Lịch sử mới nhất trước, giới hạn theo `user_id` nếu có."""
     page, page_size = max(int(page), 1), min(max(int(page_size), 1), 500)
     where, args = _prediction_filter(suburb, user_id)
@@ -373,14 +382,15 @@ def admin_set_actual_price(prediction_id, actual_price):
     return _set_actual_price(prediction_id, actual_price, None)
 
 
-def _set_actual_price(prediction_id: int, actual_price, owner_id: int = None) -> bool:
+def _set_actual_price(prediction_id: int, actual_price, owner_id: int | None = None) -> bool:
     """`owner_id`: chỉ sửa được lượt của người này (None = không giới hạn, dành cho quản trị)."""
     if actual_price is not None and int(actual_price) <= 0:
         raise ValueError("Giá thực tế phải lớn hơn 0.")
     sql, args = "UPDATE predictions SET actual_price = %s WHERE prediction_id = %s", [
         None if actual_price is None else int(actual_price), prediction_id]
     if owner_id is not None:
-        sql += " AND user_id = %s"; args.append(int(owner_id))
+        sql += " AND user_id = %s"
+        args.append(int(owner_id))
     with connect() as c, c.cursor() as cur:
         cur.execute(sql, args)
         return cur.rowcount > 0
@@ -394,10 +404,11 @@ def admin_delete_prediction(prediction_id):
     return _delete_prediction(prediction_id, None)
 
 
-def _delete_prediction(prediction_id: int, owner_id: int = None) -> bool:
+def _delete_prediction(prediction_id: int, owner_id: int | None = None) -> bool:
     sql, args = "DELETE FROM predictions WHERE prediction_id = %s", [prediction_id]
     if owner_id is not None:
-        sql += " AND user_id = %s"; args.append(int(owner_id))
+        sql += " AND user_id = %s"
+        args.append(int(owner_id))
     with connect() as c, c.cursor() as cur:
         cur.execute(sql, args)
         return cur.rowcount > 0

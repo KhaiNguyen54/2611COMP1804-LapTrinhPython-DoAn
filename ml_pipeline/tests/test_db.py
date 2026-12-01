@@ -9,7 +9,8 @@ from conftest import house
 
 
 def test_schema_chay_lap_lai_khong_loi(unit_db):
-    db.init_schema(); db.init_schema()
+    db.init_schema()
+    db.init_schema()
     assert db.check() == (True, "")
 
 

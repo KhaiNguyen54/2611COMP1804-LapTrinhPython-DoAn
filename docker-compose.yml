@@ -34,7 +34,7 @@ services:
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-0}
       TRUST_PROXY_IP: ${TRUST_PROXY_IP:-0}
     ports:
-      - "${APP_PORT:-8501}:8501"
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8501}:8501"
     volumes:
       - user_models:/app/ml_pipeline/models/user
 

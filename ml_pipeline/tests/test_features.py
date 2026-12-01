@@ -52,7 +52,9 @@ def test_preprocessor_khong_con_nan_va_chiu_duoc_gia_tri_la():
     X = pre.transform(VAL[F.FEATURES])
     assert not np.isnan(X).any()
     odd = VAL[F.FEATURES].head(3).copy()
-    odd["Suburb"] = "Suburb chưa từng thấy"; odd["Type"] = "z"; odd["Landsize"] = np.nan
+    odd["Suburb"] = "Suburb chưa từng thấy"
+    odd["Type"] = "z"
+    odd["Landsize"] = np.nan
     assert not np.isnan(pre.transform(odd)).any()
 
 

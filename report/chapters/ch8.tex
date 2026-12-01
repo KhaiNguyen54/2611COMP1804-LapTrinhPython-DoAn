@@ -129,7 +129,7 @@ Mật khẩu không bao giờ được lưu hay ghi log ở dạng thô. Hàm \t
   \item \textbf{Tên đăng nhập}: 3--30 ký tự thuộc \texttt{[a-z0-9\_.-]}, chuẩn hóa về chữ thường trước khi lưu.
   \item \textbf{Mật khẩu}: dài 8--128 ký tự, không nằm trong danh sách mật khẩu phổ biến và không trùng tên đăng nhập.
   \item \textbf{Thông điệp lỗi chung}: đăng nhập thất bại luôn trả cùng một câu, dù sai tên hay sai mật khẩu hay tài khoản bị khóa, nên không lộ tên đăng nhập nào tồn tại. Khi tên đăng nhập không có, hệ thống vẫn băm một chuỗi giả để thời gian phản hồi tương đương.
-  \item \textbf{Khóa tạm}: từ lần sai thứ 5, tài khoản chờ 2 giây, tăng 2 giây mỗi lần sai tiếp theo và tối đa 30 giây; đăng nhập đúng đặt lại bộ đếm. Quản trị viên có thể đặt lại mật khẩu để mở khóa.
+  \item \textbf{Giới hạn đăng nhập}: form giới hạn theo nguồn kết nối. Từ lần sai thứ 5, tài khoản vào thời gian chờ bắt đầu ở 2 giây và tăng tối đa đến 30 giây. Mật khẩu đúng kết thúc thời gian chờ và đặt lại bộ đếm khi nguồn còn lượt thử. Quản trị viên cũng có thể đặt lại mật khẩu và bộ đếm.
   \item \textbf{Đăng ký}: mặc định tắt trong bản demo công khai (\texttt{ALLOW\_REGISTRATION=0}).
   \item \textbf{Quản trị viên đầu tiên}: tạo bằng biến \texttt{ADMIN\_USERNAME} và \texttt{ADMIN\_PASSWORD} khi chạy \texttt{init\_db.py}, hoặc bằng dòng lệnh \texttt{manage\_users.py add TEN -{}-role admin}. Quên mật khẩu thì dùng \texttt{manage\_users.py passwd TEN}.
   \item \textbf{Quản trị viên cuối cùng}: không thể bị xóa hay hạ quyền. Việc kiểm tra khóa các dòng admin bằng \texttt{SELECT ... FOR UPDATE} trong cùng giao dịch, tránh tình huống hai quản trị viên cùng tự hạ quyền một lúc khiến hệ thống không còn ai quản trị.

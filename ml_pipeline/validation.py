@@ -1,10 +1,13 @@
 """Kiểm tra và chuẩn hóa dữ liệu nhà trước khi ghi vào CSDL hoặc đưa vào mô hình (không phụ thuộc CSDL)."""
 import datetime as dt
 import math
+from collections.abc import Mapping
 
 PROPERTY_TYPES = {"h": "h — nhà riêng", "t": "t — nhà liền kề", "u": "u — căn hộ/unit"}
 OPTIONAL_INT = ("bathroom", "car", "year_built")
 OPTIONAL_FLOAT = ("landsize", "building_area")
+SALE_DATE_MIN = dt.date(1800, 1, 1)
+SALE_DATE_MAX = dt.date(2030, 12, 31)
 
 
 def _none(v):
@@ -55,10 +58,14 @@ def normalize_house(d: dict) -> dict:
 
 def validate_house(d: dict) -> list:
     """Trả về danh sách lỗi (rỗng nếu hợp lệ). Ngưỡng khớp với ràng buộc CHECK trong sql/schema.sql."""
+    if not isinstance(d, Mapping):
+        return ["Thông tin nhà phải là bản ghi có các trường dữ liệu."]
     return _house_errors(normalize_house(d))
 
 
 def checked_house(d: dict) -> dict:
+    if not isinstance(d, Mapping):
+        raise ValueError("Thông tin nhà phải là bản ghi có các trường dữ liệu.")
     d = normalize_house(d)
     errors = _house_errors(d)
     if errors:
@@ -102,8 +109,14 @@ def _house_errors(d: dict) -> list:
                 errs.append(f"{label} phải là số.")
             elif not (0 < v <= hi):
                 errs.append(f"{label} phải lớn hơn 0 và không quá {hi:,} m².")
-    if not isinstance(d.get("sale_date"), dt.date):
+    sale_date = d.get("sale_date")
+    year_built = d.get("year_built")
+    if not isinstance(sale_date, dt.date):
         errs.append("Ngày bán không hợp lệ (định dạng YYYY-MM-DD).")
+    elif not SALE_DATE_MIN <= sale_date <= SALE_DATE_MAX:
+        errs.append(f"Ngày bán phải nằm trong giai đoạn {SALE_DATE_MIN.year}–{SALE_DATE_MAX.year}.")
+    elif isinstance(year_built, int) and not isinstance(year_built, bool) and year_built > sale_date.year:
+        errs.append("Năm xây phải trước hoặc bằng năm bán.")
     for name, n in (("address", 120), ("note", 255)):
         value = d.get(name)
         if value is not None and not isinstance(value, str):
