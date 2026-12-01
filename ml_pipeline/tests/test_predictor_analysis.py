@@ -50,6 +50,11 @@ def test_gia_tri_chua_biet_thanh_nan_va_khong_lam_hong_du_doan(meta, model):
     ({"rooms": -3}, "Số phòng"),
     ({"sale_month": 13}, "Tháng bán"),
     ({"ptype": "x"}, "loại nhà hợp lệ"),
+    ({"bathroom": 0}, "Số phòng tắm"),
+    ({"car": -1}, "chỗ đậu xe"),
+    ({"landsize": float("inf")}, "Diện tích đất"),
+    ({"building_area": 0}, "Diện tích xây dựng"),
+    ({"distance": float("nan")}, "Khoảng cách"),
 ])
 def test_tu_choi_thong_tin_du_doan_khong_hop_le(meta, overrides, error):
     with pytest.raises(ValueError, match=error):

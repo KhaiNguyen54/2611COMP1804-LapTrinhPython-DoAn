@@ -1,36 +1,79 @@
-"""Một tác vụ huấn luyện nền cho mỗi tiến trình Streamlit."""
+"""Hàng đợi huấn luyện nền có giới hạn cho mỗi tiến trình Streamlit."""
 import os
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+from collections import OrderedDict
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
+from uuid import uuid4
 
 import joblib
 
 TIME_LIMIT = 300
-_pool = ThreadPoolExecutor(max_workers=1)
+MAX_WORKERS = 2
+MAX_QUEUED = 8
+_pool = ThreadPoolExecutor(max_workers=MAX_WORKERS)
 _lock = Lock()
-_active = None
+_active = {}
+_finished = OrderedDict()
 
 
-def submit(df, target, time_col, drop):
-    global _active
+def submit(df, target, time_col, drop, *, owner_id: int | None = None) -> Future:
     with _lock:
-        if _active is not None and not _active.done():
-            raise ValueError("Máy chủ đang huấn luyện. Vui lòng thử lại sau.")
-        _active = _pool.submit(_run, (df, target, time_col, drop))
-        future = _active
-    future.add_done_callback(_release)
+        if sum(not job.done() for job in _active.values()) >= MAX_WORKERS + MAX_QUEUED:
+            raise ValueError("Hàng đợi huấn luyện đã đầy. Vui lòng thử lại sau.")
+        payload = [(df, target, time_col, drop)]
+        future = _pool.submit(_run_queued, payload)
+        future.job_id = uuid4().hex
+        future.owner_id = owner_id
+        _active[future.job_id] = future
+    future.add_done_callback(lambda job: _release(job, payload))
     return future
 
 
-def _release(future):
-    global _active
+def _run_queued(payload):
+    return _run(payload.pop())
+
+
+def _release(future, payload):
+    # Khi hủy, executor vẫn giữ tác vụ trong hàng đợi nội bộ cho đến khi có worker trống.
+    payload.clear()
+    state = "cancelled" if future.cancelled() else ("error" if future.exception() is not None else "done")
     with _lock:
-        if _active is future:
-            _active = None
+        _active.pop(future.job_id, None)
+        _finished[future.job_id] = state
+        if len(_finished) > 64:
+            _finished.popitem(last=False)
+
+
+def job_status(future_or_id) -> dict:
+    job_id = future_or_id if isinstance(future_or_id, str) else future_or_id.job_id
+    with _lock:
+        future = _active.get(job_id) if isinstance(future_or_id, str) else future_or_id
+        position = 0
+        if future is None:
+            if job_id not in _finished:
+                raise ValueError("Không tìm thấy tác vụ huấn luyện.")
+            state = _finished[job_id]
+        elif future.cancelled():
+            state = "cancelled"
+        elif future.done():
+            state = "error" if future.exception() is not None else "done"
+        elif future.running():
+            state = "running"
+        else:
+            state = "queued"
+            queue = [key for key, job in _active.items() if key == job_id or not (job.running() or job.done())]
+            position = queue.index(job_id) + 1
+        return {"job_id": job_id, "state": state, "position": position}
+
+
+def cancel(future_or_id) -> bool:
+    with _lock:
+        future = _active.get(future_or_id) if isinstance(future_or_id, str) else future_or_id
+    return future is not None and not future.done() and future.cancel()
 
 
 def _run(args):
