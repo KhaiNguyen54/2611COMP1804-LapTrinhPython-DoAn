@@ -1,7 +1,11 @@
 """Kiểm thử bộ huấn luyện cho dữ liệu giá bất kỳ (automl.py), gồm các bài chống rò rỉ."""
+import warnings
+from zipfile import ZipFile
+
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.exceptions import InconsistentVersionWarning
 
 import automl as A
 
@@ -310,6 +314,45 @@ def test_luu_nap_cho_ket_qua_giong_het(model, df, tmp_path, monkeypatch):
     with pytest.raises(OSError, match="Lỗi ghi tệp"):
         A.save(other, slug, owner_id=1, overwrite=True)
     assert A.load(slug, owner_id=1).meta["target"] == model.meta["target"]
+
+
+@pytest.mark.parametrize("members", [
+    None,
+    {"model.joblib": b""},
+    {"meta.json": "{}"},
+    {"meta.json": "{", "model.joblib": b""},
+    {"meta.json": "{}", "model.joblib": b""},
+])
+def test_nap_mo_hinh_hong_bao_loi_ro_rang(tmp_path, monkeypatch, members):
+    monkeypatch.setattr(A, "MODEL_DIR", tmp_path)
+    path = tmp_path / "1" / "mo_hinh.zip"
+    path.parent.mkdir()
+    if members is None:
+        path.write_bytes(b"not a zip file")
+    else:
+        with ZipFile(path, "w") as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
+    with pytest.raises(ValueError, match="Tệp mô hình bị hỏng hoặc không đúng định dạng"):
+        A.load("mo_hinh", owner_id=1)
+
+
+def test_nap_mo_hinh_khac_phien_ban_giu_canh_bao_rieng(tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "MODEL_DIR", tmp_path)
+    path = tmp_path / "1" / "mo_hinh.zip"
+    path.parent.mkdir()
+    with ZipFile(path, "w") as archive:
+        archive.writestr("meta.json", "{}")
+        archive.writestr("model.joblib", b"")
+
+    def load_different_version(_):
+        warnings.warn(InconsistentVersionWarning(
+            estimator_name="Ridge", current_sklearn_version="2.0", original_sklearn_version="1.0",
+        ))
+
+    monkeypatch.setattr(A.joblib, "load", load_different_version)
+    with pytest.raises(InconsistentVersionWarning):
+        A.load("mo_hinh", owner_id=1)
 
 
 def test_ten_mo_hinh_khong_thoat_thu_muc(model, tmp_path, monkeypatch):
