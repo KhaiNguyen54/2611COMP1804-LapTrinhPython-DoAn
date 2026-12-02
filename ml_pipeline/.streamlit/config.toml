@@ -1,2 +1,17 @@
 [server]
 maxUploadSize = 20
+
+[theme]
+base = "light"
+primaryColor = "#08786E"
+backgroundColor = "#F2F5F7"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#142638"
+borderColor = "#D5DEE5"
+baseRadius = "medium"
+buttonRadius = "medium"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#E8EEF2"
+secondaryBackgroundColor = "#FFFFFF"
