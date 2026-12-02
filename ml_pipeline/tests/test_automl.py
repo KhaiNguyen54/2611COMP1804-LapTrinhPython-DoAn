@@ -388,6 +388,34 @@ def test_csv_khong_ep_kieu_so_co_dau_cham_mo_ho():
     assert A._parse_numeric(with_decimal_comma["price"]).tolist() == [1200, 1234.56]
 
 
+def test_so_sai_dinh_dang_bao_loi_hoac_ghi_nhan(df):
+    with pytest.raises(ValueError, match="1,2,3"):
+        A._parse_numeric(pd.Series(["1,5", "1.234,56", "1.200", "1,2,3"]))
+    raw = df.copy()
+    raw["rooms"] = raw["rooms"].astype("string")
+    raw.loc[0, "rooms"] = "1,2,3"
+    prepared = A.prepare(raw, "price")
+    assert pd.isna(prepared.X.loc[0, "rooms"])
+    assert any("sai định dạng" in note and "'rooms'" in note and count == 1 for note, count in prepared.rules)
+
+
+def test_csv_gioi_han_dung_150_cot():
+    def csv_with_columns(n):
+        return (",".join(f"c{i}" for i in range(n)) + "\n" + ",".join(["1"] * n)).encode()
+
+    assert A.read_csv_bytes(csv_with_columns(150)).shape == (1, 150)
+    with pytest.raises(ValueError, match="tối đa 150 cột"):
+        A.read_csv_bytes(csv_with_columns(151))
+
+
+def test_huan_luyen_lay_mau_khi_qua_tran_dong(monkeypatch):
+    assert A.MAX_ROWS == 200_000
+    monkeypatch.setattr(A, "MAX_ROWS", 70)
+    prepared = A.prepare(make_df(100), "price")
+    assert len(prepared.X) == 70
+    assert ("Lấy ngẫu nhiên 70 dòng để huấn luyện nhanh", 30) in prepared.rules
+
+
 def test_quy_uoc_csv_duoc_giu_khi_huan_luyen_va_du_doan():
     rows = [f"{2_000 + (i * 19) % 73:,}|{1_000 + i:,}".replace(",", ".") for i in range(70)]
     raw = A.read_csv_bytes(("price|area\n" + "\n".join(rows)).encode(), sep="|", decimal=",")
@@ -458,6 +486,7 @@ def test_training_queue_status_cancel_and_capacity(monkeypatch):
 
 def test_training_timeout_and_retry(monkeypatch):
     import training_job
+    assert training_job.TIME_LIMIT == 300
     monkeypatch.setattr(training_job, "TIME_LIMIT", 0.01)
     df = make_df(100)
     job = training_job.submit(df, "price", None, [])

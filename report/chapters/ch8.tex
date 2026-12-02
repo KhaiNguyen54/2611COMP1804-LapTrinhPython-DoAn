@@ -90,7 +90,7 @@ Ngoài chỉ mục tự tạo cho khóa chính và khóa duy nhất, \texttt{hou
 Mọi thao tác SQL nằm trong \texttt{db.py}, giao diện không viết SQL. Các điểm đáng chú ý:
 \begin{itemize}[nosep]
   \item Kết nối đọc từ các biến môi trường sau hoặc từ tệp \texttt{.env}: \texttt{MYSQL\_HOST}, \texttt{MYSQL\_PORT}, \texttt{MYSQL\_USER}, \texttt{MYSQL\_PASSWORD}, \texttt{MYSQL\_\allowbreak DATABASE}. Không có mật khẩu nào trong mã nguồn. Tên CSDL được kiểm tra trước khi ghép vào câu lệnh \texttt{CREATE DATABASE}.
-  \item \texttt{init\_db.py} tạo CSDL và bảng rồi nạp dữ liệu; chạy lặp lại an toàn. Tùy chọn \texttt{-{}-reset} nạp lại dữ liệu nhà và lịch sử từ đầu mà không xóa tài khoản; \texttt{-{}-no-seed} chỉ tạo bảng. Hàm \texttt{\_migrate} nâng cấp tự động CSDL tạo từ phiên bản cũ chưa có bảng tài khoản.
+  \item \texttt{init\_db.py} tạo CSDL và bảng rồi nạp dữ liệu. Có thể chạy lặp lại an toàn. Tùy chọn \texttt{-{}-reset} nạp lại dữ liệu nhà và lịch sử, đồng thời giữ tài khoản. Tùy chọn \texttt{-{}-no-seed} chỉ tạo bảng. Hàm \texttt{\_migrate} kiểm tra và bổ sung các thành phần lược đồ cần thiết.
   \item Bộ lọc của tab Quản lý nhà được ghép từ các điều kiện cố định kèm tham số \texttt{\%s}; ký tự đặc biệt của \texttt{LIKE} (\texttt{\%}, \texttt{\_}, \texttt{\textbackslash}) trong từ khóa được thoát. Tên cột sắp xếp lấy từ từ điển \texttt{ORDERS}, chuỗi lạ quay về mặc định, và kích thước trang bị chặn tối đa 500.
   \item Thao tác sửa và xóa nhận thêm tham số \texttt{owner\_id}: khi có, điều kiện \texttt{created\_by = owner\_id} được đưa vào ngay câu \texttt{UPDATE}/\texttt{DELETE}, nên quyền sở hữu được kiểm tra ở tầng CSDL chứ không chỉ ở giao diện.
 \end{itemize}
@@ -122,7 +122,7 @@ Việc kiểm tra quyền tập trung ở một từ điển \texttt{PERMISSIONS
 Chỉ quản trị viên được lấy dữ liệu từ Internet vì máy chủ ứng dụng tự mở kết nối tới địa chỉ do người dùng nhập; lý do an ninh ở Mục~\ref{sec:ssrf}.
 
 \subsection{Lưu mật khẩu}
-Mật khẩu không bao giờ được lưu hay ghi log ở dạng thô. Hàm \texttt{hash\_password} dùng PBKDF2-HMAC-SHA256 với 600,000 vòng lặp (mức OWASP khuyến nghị cho thuật toán này~[6]) và muối ngẫu nhiên 16 byte riêng cho từng tài khoản. Chuỗi lưu trong CSDL có dạng \texttt{pbkdf2\_sha256\$số\_vòng\$muối\$băm}, nên có thể tăng số vòng lặp trong tương lai mà vẫn kiểm tra được các băm cũ. Việc so khớp dùng \texttt{hmac.compare\_digest} để thời gian so sánh không phụ thuộc vào vị trí khác biệt đầu tiên.
+Mật khẩu không bao giờ được lưu hay ghi log ở dạng thô. Hàm \texttt{hash\_password} dùng PBKDF2-HMAC-SHA256 với 600,000 vòng lặp (mức OWASP khuyến nghị cho thuật toán này~\trichdan{ref:owasp-password}) và muối ngẫu nhiên 16 byte riêng cho từng tài khoản. Chuỗi lưu trong CSDL có dạng \texttt{pbkdf2\_sha256\$số\_vòng\$muối\$băm}, nên có thể tăng số vòng lặp trong tương lai mà vẫn kiểm tra được các băm cũ. Việc so khớp dùng \texttt{hmac.compare\_digest} để thời gian so sánh không phụ thuộc vào vị trí khác biệt đầu tiên.
 
 \subsection{Đăng ký và đăng nhập}
 \begin{itemize}[nosep]

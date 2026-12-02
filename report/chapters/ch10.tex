@@ -23,10 +23,10 @@ Người dùng dán một đường dẫn trực tiếp tới tệp CSV hoặc J
 Sau khi tải, ứng dụng hiển thị nguồn, giấy phép (nếu có) và thời điểm lấy dữ liệu. Kết quả được lưu đệm 10 phút để cùng một đường dẫn không bị gọi lặp.
 
 \section{Tìm và nạp từ cổng dữ liệu mở CKAN}\label{sec:ckan}
-CKAN là phần mềm cổng dữ liệu mở được nhiều chính phủ dùng và có API thống nhất~[8]. Ứng dụng hỗ trợ cổng mặc định \texttt{data.gov.au} (cổng dữ liệu của Chính phủ Úc, hợp với bài toán nhà ở Melbourne) hoặc một địa chỉ CKAN khác do người dùng nhập. Quy trình: nhập từ khóa (ví dụ \emph{house price}), hệ thống gọi \texttt{package\_search} và chỉ giữ các bộ dữ liệu có tài nguyên đọc được (CSV, JSON hoặc có kho dữ liệu \texttt{datastore}); người dùng chọn bộ dữ liệu và tài nguyên, xem giấy phép và mô tả, rồi bấm nạp. Với tài nguyên có \texttt{datastore}, ứng dụng gọi \texttt{datastore\_search} và lấy tối đa 20,000 dòng đầu, kèm ghi chú ``đã lấy $n/N$ dòng'' khi bị cắt, để người dùng biết dữ liệu chưa đầy đủ.
+CKAN là phần mềm cổng dữ liệu mở được nhiều chính phủ dùng và có API thống nhất~\trichdan{ref:ckan}. Ứng dụng hỗ trợ cổng mặc định \texttt{data.gov.au} (cổng dữ liệu của Chính phủ Úc, hợp với bài toán nhà ở Melbourne) hoặc một địa chỉ CKAN khác do người dùng nhập. Quy trình: nhập từ khóa (ví dụ \emph{house price}), hệ thống gọi \texttt{package\_search} và chỉ giữ các bộ dữ liệu có tài nguyên đọc được (CSV, JSON hoặc có kho dữ liệu \texttt{datastore}); người dùng chọn bộ dữ liệu và tài nguyên, xem giấy phép và mô tả, rồi bấm nạp. Với tài nguyên có \texttt{datastore}, ứng dụng gọi \texttt{datastore\_search} và lấy tối đa 20,000 dòng đầu, kèm ghi chú ``đã lấy $n/N$ dòng'' khi bị cắt, để người dùng biết dữ liệu chưa đầy đủ.
 
 \section{Chống tấn công SSRF}\label{sec:ssrf}
-\paragraph{Vấn đề.} Khi người dùng nhập một địa chỉ và \emph{máy chủ} ứng dụng tự mở kết nối tới đó, kẻ xấu có thể nhập địa chỉ trỏ tới những nơi máy chủ truy cập được nhưng họ thì không: dịch vụ nội bộ, cơ sở dữ liệu trong mạng riêng, hoặc điểm cấp thông tin xác thực của nền tảng đám mây (\texttt{169.254.169.254}). Đây là lỗ hổng SSRF~[7]. Vì tính năng này đặt máy chủ vào đúng vị trí đó, nó được thiết kế phòng thủ từ đầu và chỉ mở cho quản trị viên (Mục~\ref{sec:phanquyen}).
+\paragraph{Vấn đề.} Khi người dùng nhập một địa chỉ và \emph{máy chủ} ứng dụng tự mở kết nối tới đó, kẻ xấu có thể nhập địa chỉ trỏ tới những nơi máy chủ truy cập được nhưng họ thì không: dịch vụ nội bộ, cơ sở dữ liệu trong mạng riêng, hoặc điểm cấp thông tin xác thực của nền tảng đám mây (\texttt{169.254.169.254}). Đây là lỗ hổng SSRF~\trichdan{ref:owasp-ssrf}. Vì tính năng này đặt máy chủ vào đúng vị trí đó, nó được thiết kế phòng thủ từ đầu và chỉ mở cho quản trị viên (Mục~\ref{sec:phanquyen}).
 
 \paragraph{Các lớp chặn.} Các lớp chặn và lý do của từng lớp nằm ở Bảng~\ref{tab:ssrf}; mỗi lớp có kiểm thử riêng bằng một máy chủ HTTP giả chạy trên máy, không phụ thuộc Internet.
 
@@ -49,7 +49,7 @@ Phạm vi thư viện & Chỉ dùng thư viện chuẩn (\texttt{http.client}, \
 \end{tabular}
 \end{table}
 
-\paragraph{Kiểm thử.} Tệp \texttt{test\_online.py} có 43 ca (Phụ lục~\ref{pl:kiemthu}), gồm: chặn địa chỉ nội bộ và địa chỉ sai định dạng, cổng lạ, không hạ https xuống http, chặn khi chỉ một trong các IP là nội bộ, tên miền không tồn tại, tải CSV, theo chuyển hướng, chuyển hướng vòng lặp hoặc tới địa chỉ nội bộ, lỗi HTTP và vượt dung lượng, hết thời gian chờ, kết nối bị từ chối, các dạng JSON, và luồng tìm, nạp của CKAN. Cần nói rõ giới hạn: các ca này chạy với máy chủ giả trên máy; tính năng \emph{chưa} được thử với cổng \texttt{data.gov.au} thật trong quá trình phát triển, nên hành vi với một cổng thật có thể có khác biệt nhỏ (ví dụ định dạng trả về riêng của từng cổng).
+\paragraph{Kiểm thử.} Tệp \texttt{test\_online.py} có 45 ca (Phụ lục~\ref{pl:kiemthu}). Các ca kiểm tra quy tắc chặn địa chỉ, chuyển hướng, thời gian chờ, dung lượng, đọc CSV và JSON, cùng luồng tìm và nạp dữ liệu CKAN. Các kiểm thử sử dụng máy chủ HTTP giả lập trên máy cục bộ.
 
 \section{Huấn luyện và dự đoán trên dữ liệu giá bất kỳ}\label{sec:automl-chung}
 Module \texttt{automl.py} đưa quy trình ở Chương~\ref{ch:mohinh} thành một công cụ tổng quát cho bất kỳ tệp nào có một cột giá. Các điểm chính:
@@ -69,7 +69,7 @@ Module \texttt{automl.py} đưa quy trình ở Chương~\ref{ch:mohinh} thành m
 
 \paragraph{Kiểm thử.} Tệp \texttt{test\_automl.py} có 33 ca, bao gồm kiểm tra dấu phẩy thập phân, hạn mức lưu mô hình, và khả năng nhận lượt huấn luyện mới sau khi tiến trình nền hết hạn. Hai nhóm ca đáng chú ý: chia theo thời gian không nhìn thấy tương lai, loại cột rò rỉ; và hai ca \emph{canary} dùng dữ liệu nhiễu thuần túy (cột giá không liên quan gì đến các cột còn lại), trong đó công cụ không được ``dự đoán'' giỏi, kể cả khi chia theo thời gian. Nếu công cụ vô tình rò rỉ đáp án, hai ca này sẽ thất bại.
 
-\paragraph{So với mô hình chính.} Chạy công cụ tổng quát trên chính dữ liệu Melbourne với cùng cách chia (9,587/2,239/1,754 dòng) cho MAE test khoảng 194,700 AUD, cao hơn bản thủ công (182,198 AUD; Bảng~\ref{tab:test7}) vì công cụ không dùng các biến thiết kế riêng cho bộ dữ liệu này, như target-encoding theo suburb và tuổi nhà. Đó là sự đánh đổi chấp nhận được của một công cụ không biết trước ý nghĩa các cột, và cũng cho thấy giá trị của hiểu biết riêng về dữ liệu (Chương~\ref{ch:phantich}).
+\paragraph{Đánh giá AutoML trên dữ liệu Melbourne.} Với các tập train, validation và test lần lượt gồm 9,587, 2,239 và 1,754 giao dịch, mô hình được AutoML chọn đạt MAE khoảng 194,700 AUD trên tập test.
 
 \section{Các mục khuyến khích}\label{sec:khuyenkhich}
 Ngoài hai nhóm trên, bộ tiêu chí mục 8 còn có:

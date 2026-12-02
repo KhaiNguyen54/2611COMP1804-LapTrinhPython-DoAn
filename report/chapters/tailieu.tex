@@ -1,15 +1,17 @@
 \chapter*{Tài liệu tham khảo}
 \addcontentsline{toc}{chapter}{Tài liệu tham khảo}
 \markboth{Tài liệu tham khảo}{}
-\begin{enumerate}[label={[\arabic*]},leftmargin=2.6em]
-  \item Tony Pino (tài khoản Kaggle \texttt{dansbecker}), \emph{Melbourne Housing Snapshot}, giấy phép CC BY-NC-SA 4.0. \url{https://www.kaggle.com/datasets/dansbecker/melbourne-housing-snapshot}
+\begin{enumerate}[label={[\arabic*]},ref=\arabic*,leftmargin=2.6em]
+  \item\label{ref:melbourne} Tony Pino (tài khoản Kaggle \texttt{dansbecker}), \emph{Melbourne Housing Snapshot}, giấy phép CC BY-NC-SA 4.0. \url{https://www.kaggle.com/datasets/dansbecker/melbourne-housing-snapshot}
   \item scikit-learn developers, \emph{scikit-learn: Machine Learning in Python} (tài liệu về \texttt{HistGradientBoostingRegressor}, \texttt{TargetEncoder}, \texttt{ColumnTransformer}). \url{https://scikit-learn.org/stable/}
   \item The pandas development team, \emph{pandas documentation}. \url{https://pandas.pydata.org/docs/}
   \item Streamlit Inc., \emph{Streamlit documentation}. \url{https://docs.streamlit.io/}
   \item Oracle, \emph{MySQL 8.0 Reference Manual}. \url{https://dev.mysql.com/doc/refman/8.0/en/}
-  \item OWASP, \emph{Password Storage Cheat Sheet} (khuyến nghị PBKDF2-HMAC-SHA256 từ 600,000 vòng lặp). \url{https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html}
-  \item OWASP, \emph{Server-Side Request Forgery Prevention Cheat Sheet}. \url{https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html}
-  \item CKAN Association, \emph{CKAN API guide}. \url{https://docs.ckan.org/en/latest/api/index.html}
+  \item\label{ref:owasp-password} OWASP, \emph{Password Storage Cheat Sheet} (khuyến nghị PBKDF2-HMAC-SHA256 từ 600,000 vòng lặp). \url{https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html}
+  \item\label{ref:owasp-ssrf} OWASP, \emph{Server-Side Request Forgery Prevention Cheat Sheet}. \url{https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html}
+  \item\label{ref:ckan} CKAN Association, \emph{CKAN API guide}. \url{https://docs.ckan.org/en/latest/api/index.html}
   \item Docker Inc., \emph{Docker Compose documentation}. \url{https://docs.docker.com/compose/}
+  \item\label{ref:ruff-e702} Astral, \emph{Ruff: Multiple statements on one line (E702)}. \href{https://docs.astral.sh/ruff/rules/multiple-statements-on-one-line-semicolon/}{Tài liệu quy tắc E702}.
+  \item\label{ref:ruff-f401} Astral, \emph{Ruff: Unused import (F401)}. \href{https://docs.astral.sh/ruff/rules/unused-import/}{Tài liệu quy tắc F401}.
 \end{enumerate}
 

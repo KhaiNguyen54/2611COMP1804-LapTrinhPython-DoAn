@@ -3,6 +3,7 @@
 Phiên đăng nhập chỉ nằm trong st.session_state của trình duyệt đang mở: tải lại trang (F5) là phải đăng nhập lại.
 Mỗi lần giao diện chạy lại, thông tin người dùng được đọc lại từ MySQL nên đổi vai trò/xóa tài khoản có hiệu lực ngay."""
 import os
+from secrets import token_hex
 from ipaddress import ip_address
 
 import pandas as pd
@@ -63,7 +64,21 @@ def _login_source():
                 return str(ip_address(values[0]))
             except ValueError:
                 pass
-    return None
+        return None
+    if "auth_source_session" not in st.session_state:
+        st.session_state["auth_source_session"] = f"session:{token_hex(16)}"
+    return st.session_state["auth_source_session"]
+
+
+def _allow_auth_attempt():
+    source = _login_source()
+    if source is None:
+        st.error("Không xác định được nguồn kết nối. Hãy kiểm tra cấu hình proxy.")
+        return False
+    if not auth.allow_source_attempt(source):
+        st.error("Nguồn kết nối đã hết lượt đăng nhập hoặc đăng ký. Vui lòng đợi tối đa một phút rồi thử lại.")
+        return False
+    return True
 
 
 def _login_form():
@@ -71,8 +86,7 @@ def _login_form():
         u = st.text_input("Tên đăng nhập", key="login_user", max_chars=30)
         p = st.text_input("Mật khẩu", type="password", key="login_pass", max_chars=auth.PASSWORD_MAX)
         if st.form_submit_button("Đăng nhập"):
-            if not auth.allow_source_attempt(_login_source()):
-                st.error("Nguồn kết nối đã hết lượt thử đăng nhập. Vui lòng đợi tối đa một phút rồi thử lại.")
+            if not _allow_auth_attempt():
                 return
             try:
                 user = auth.login(u, p)
@@ -94,6 +108,8 @@ def _register_form():
                            help=f"Ít nhất {auth.PASSWORD_MIN} ký tự.")
         p2 = st.text_input("Nhập lại mật khẩu", type="password", key="reg_pass2", max_chars=auth.PASSWORD_MAX)
         if st.form_submit_button("Tạo tài khoản"):
+            if not _allow_auth_attempt():
+                return
             if p1 != p2:
                 st.error("Hai lần nhập mật khẩu không khớp.")
                 return

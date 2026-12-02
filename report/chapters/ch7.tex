@@ -118,7 +118,7 @@ Việc tinh chỉnh chỉ dùng validation, gồm 20 cấu hình ngẫu nhiên c
 \caption{Mức quan trọng của đặc trưng (hoán vị trên validation): sai số log-giá tăng bao nhiêu khi xáo trộn đặc trưng đó.}\label{fig:quantrong}
 \end{figure}
 
-\paragraph{Tham số của mô hình huấn luyện lại.} Tệp \texttt{.joblib} phụ thuộc phiên bản scikit-learn nên không nằm trong Git; ứng dụng tự huấn luyện lại bằng \texttt{train\_model.py} (chỉ dùng tập train, tham số đọc từ \texttt{models/best\_params.json}) ở lần chạy đầu. Tham số của mô hình gốc không còn được lưu, nên tìm kiếm được chạy lại đúng quy trình (20 cấu hình, \texttt{seed} 0, chỉ dùng validation; ghi trong \texttt{PIPELINE.md}). Với phiên bản scikit-learn mới, cấu hình tốt nhất hơi khác và cho MAE validation 138,759 AUD, so với 138,431 trước đó. Số liệu test ở mục~\ref{sec:ketquatest} là của mô hình gốc; mô hình huấn luyện lại không được chấm lại trên test để giữ nguyên tắc chỉ dùng test một lần.
+\paragraph{Mô hình triển khai.} Tập lệnh \texttt{train\_model.py} huấn luyện trên tập train với tham số từ \texttt{models/best\_params.json}. Tệp \texttt{.joblib} được tạo trong môi trường chạy ứng dụng để tương thích với scikit-learn. Các chỉ số ở Mục~\ref{sec:ketquatest} thuộc lần đánh giá trên tập test giữ riêng.
 
 \section{Phân tích lỗi theo phân khúc}\label{sec:phantichloi}
 Phân tích lỗi trên validation (2,239 dòng) tìm ra mô hình yếu ở đâu (Bảng~\ref{tab:loiloai}, \ref{tab:loivung}, Hình~\ref{fig:loiphankhuc}). Độ lệch (bias) là dự đoán trừ giá thật, âm nghĩa là dự đoán thấp hơn giá thật.

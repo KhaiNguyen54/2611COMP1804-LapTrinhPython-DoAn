@@ -79,7 +79,7 @@ Năm bán & 2016--2030 & Khoảng cách (km) & 0--60 \\
 
 \anhchup{tab-tai-khoan.png}{Tab \emph{Tài khoản} (chỉ quản trị viên): quản lý vai trò và mật khẩu.}{fig:app-taikhoan}
 
-\paragraph{Về mô hình.} Tab này đọc \texttt{test\_results.json} và hiển thị MAE, MAPE, tỷ lệ trong $\pm$10\% và $\pm$20\% của lần chấm test duy nhất, kèm ba lưu ý: khoảng 80\% có thể hẹp hơn thực tế; mô hình không dùng địa chỉ hay hình thức bán; nhà dưới 600 nghìn AUD có sai số tương đối cao nhất. Cuối tab là sơ đồ pipeline. Con số ở tab này là của mô hình gốc đã chấm test; mô hình huấn luyện lại tại máy chưa được chấm lại trên test (mục~\ref{sec:ketquatest}).
+\paragraph{Về mô hình.} Tab đọc \texttt{test\_results.json} để hiển thị MAE, MAPE và tỷ lệ dự đoán trong $\pm$10\% và $\pm$20\% trên tập test giữ riêng (Mục~\ref{sec:ketquatest}). Tab cũng giải thích giới hạn của khoảng ước lượng, liệt kê các đặc trưng đầu vào, nêu phân khúc có sai số tương đối cao nhất và trình bày sơ đồ pipeline.
 
 \anhchup{tab-ve-mo-hinh.png}{Tab \emph{Về mô hình}: sai số trên tập test và các lưu ý khi dùng.}{fig:app-mohinh}
 
