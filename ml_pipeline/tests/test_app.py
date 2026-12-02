@@ -1,5 +1,7 @@
 """Kiểm thử luồng giao diện Streamlit (AppTest): có MySQL và khi chưa có MySQL."""
+import datetime as dt
 import pathlib
+from collections import OrderedDict
 from concurrent.futures import wait
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -134,6 +136,33 @@ def test_loc_va_phan_trang_tren_giao_dien(app_users):
     at.multiselect[0].set_value([]).run()
     at.text_input[0].set_value("khong-co-dia-chi-nay-xyz").run()
     assert any("Không có nhà nào khớp" in i.value for i in at.info)
+
+
+def test_loc_nha_dung_mot_ngay(app_users):
+    selected = dt.date(2017, 5, 20)
+    at = run("Quản lý nhà")
+    at.date_input[0].set_value((selected,)).run()
+    expected = db.count_houses({"date_from": selected, "date_to": selected})
+    assert expected > 0
+    assert not at.exception and any(f"{expected:,} nhà khớp" in item.value for item in at.caption)
+
+
+def test_han_muc_dang_nhap_doc_lap_giua_hai_phien(monkeypatch):
+    monkeypatch.delenv("TRUST_PROXY_IP", raising=False)
+    monkeypatch.setattr(auth, "_source_windows", OrderedDict())
+    code = "import streamlit as st\nimport ui_auth\nst.write(ui_auth._login_source())\nui_auth._login_form()"
+    first = AppTest.from_string(code).run()
+    other = AppTest.from_string(code).run()
+    source = first.markdown[0].value
+    assert source != other.markdown[0].value
+    for _ in range(30):
+        assert auth.allow_source_attempt(source)
+    login = Mock(return_value=None)
+    monkeypatch.setattr(auth, "login", login)
+    button(first, "Đăng nhập").click().run()
+    assert first.markdown[0].value == source and "hết lượt" in first.error[0].value
+    button(other, "Đăng nhập").click().run()
+    login.assert_called_once()
 
 
 def test_tab_phan_tich_hien_nhan_xet_va_bieu_do(monkeypatch):
