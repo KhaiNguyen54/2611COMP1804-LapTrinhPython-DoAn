@@ -130,16 +130,21 @@ _NUMBER = {
 }
 
 
-def _parse_numeric(s: pd.Series, decimal=None) -> pd.Series:
+def _parse_numeric(s: pd.Series, decimal=None, *, strict=True) -> pd.Series:
     if pd.api.types.is_numeric_dtype(s):
         return s
     clean = (s.astype("string")
              .str.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫٬", "01234567890123456789.,"))
              .str.replace(r"[\s$€£₫%]", "", regex=True)
              .str.replace(r"^\(([0-9.,]+)\)$", r"-\1", regex=True))
-    if decimal is None:
+    if decimal is None or strict:
         dot = clean.str.fullmatch(_NUMBER["."], na=False)
         comma = clean.str.fullmatch(_NUMBER[","], na=False)
+        if strict:
+            malformed = clean.str.fullmatch(r"[+-]?[0-9]+(?:[.,][0-9]+){2,}", na=False) & ~(dot | comma)
+            if malformed.any():
+                raise ValueError(f"Cột '{s.name}' có số sai định dạng: '{clean[malformed].iloc[0]}'.")
+    if decimal is None:
         uses_dot, uses_comma = (dot & ~comma).any(), (comma & ~dot).any()
         ambiguous = (dot & comma & clean.str.contains(r"[.,]")).any()
         if (uses_dot and uses_comma) or (ambiguous and not (uses_dot or uses_comma)):
@@ -157,7 +162,7 @@ def _to_numeric(s: pd.Series, decimal=None):
     """Nhận diện cột số, kể cả chuỗi định dạng tiền, nếu đọc được ít nhất 95%."""
     if pd.api.types.is_numeric_dtype(s):
         return s
-    num = _parse_numeric(s, decimal)
+    num = _parse_numeric(s, decimal, strict=False)
     n = s.notna().sum()
     return num if n and num.notna().sum() >= 0.95 * n else None
 
@@ -228,7 +233,7 @@ def _derive(raw: pd.DataFrame, spec: dict) -> pd.DataFrame:
     """Áp dụng đúng các phép biến đổi đã học: ép số, tách ngày thành tháng/thứ, chọn đúng cột đặc trưng."""
     d = pd.DataFrame(index=raw.index)
     for c in spec["numeric_in"]:
-        d[c] = _parse_numeric(raw[c], spec.get("decimals", {}).get(c, ".")) if c in raw else np.nan
+        d[c] = _parse_numeric(raw[c], spec.get("decimals", {}).get(c, "."), strict=False) if c in raw else np.nan
     for c in spec["category_in"]:
         d[c] = raw[c].astype("string").str.strip() if c in raw else pd.NA
     for c, dayfirst in spec["date_in"].items():
@@ -264,7 +269,7 @@ def _clean_rows(df: pd.DataFrame, target: str, seed: int, rules: list) -> pd.Dat
     if n0 > MAX_ROWS:
         df = df.sample(MAX_ROWS, random_state=seed)
         rules.append((f"Lấy ngẫu nhiên {MAX_ROWS:,} dòng để huấn luyện nhanh", n0 - MAX_ROWS))
-    y_all = _parse_numeric(df[target], df.attrs.get("decimal"))
+    y_all = _parse_numeric(df[target], df.attrs.get("decimal"), strict=False)
     if not y_all.notna().any():
         raise ValueError(f"Cột '{target}' không phải số, không thể làm cột giá cần dự đoán.")
     df[target] = y_all
@@ -373,6 +378,10 @@ def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), s
     spec = {"decimals": decimals, "numeric_in": numeric_in, "category_in": category_in, "date_in": date_in,
             "features": numeric_in + category_in + [f"{c}__{p}" for c in date_in for p in ("thang", "thu")]}
     X = _derive(df, spec)
+    for c in numeric_in:
+        invalid_count = int((df[c].notna() & X[c].isna()).sum())
+        if invalid_count:
+            rules.append((f"Coi số sai định dạng hoặc không hợp lệ ở cột '{c}' là giá trị thiếu", invalid_count))
     log_target = bool(y_train.min() > 0 and abs(y_train.skew()) > 1.0)
     if log_target:
         rules.append(("Huấn luyện trên log(giá) vì giá lệch phải mạnh (kết quả vẫn báo bằng đơn vị gốc)", 0))

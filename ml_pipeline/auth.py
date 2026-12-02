@@ -122,7 +122,9 @@ def _public(row: dict) -> dict:
 
 
 def allow_source_attempt(source: str | None) -> bool:
-    """Giới hạn lượt gửi form theo IP tin cậy hoặc theo nhóm dùng chung."""
+    """Giới hạn lượt gửi form theo IP tin cậy hoặc mã phiên do máy chủ cấp."""
+    if not source:
+        return False
     with _source_lock:
         now = monotonic()
         while _source_windows and next(iter(_source_windows.values()))[0] <= now:

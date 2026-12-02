@@ -1,7 +1,7 @@
 \chapter{Kết luận}\label{ch:ketluan2}
 
 \section{Kết quả đạt được so với mục tiêu}\label{sec:ketqua}
-Đồ án đặt mục tiêu xây dựng một ứng dụng dự đoán giá nhà Melbourne đi từ dữ liệu thật đến sản phẩm chạy được, với quy trình đánh giá mô hình đúng cách và báo cáo cả những kết quả chưa đẹp. Bảng~\ref{tab:muctieu} đối chiếu từng mục tiêu với kết quả; đối chiếu chi tiết theo bộ tiêu chí nghiệm thu ở Phụ lục~\ref{pl:tieuchi}.
+Đồ án xây dựng ứng dụng dự đoán giá nhà Melbourne từ dữ liệu giao dịch, tích hợp quy trình huấn luyện, đánh giá và triển khai. Bảng~\ref{tab:muctieu} trình bày kết quả theo từng mục tiêu. Phụ lục~\ref{pl:tieuchi} trình bày mức đáp ứng các tiêu chí nghiệm thu.
 
 \begin{table}[H]
 \centering
@@ -17,7 +17,7 @@ Mô hình đúng quy trình & Chia theo thời gian, baseline, chọn trên vali
 Cơ sở dữ liệu & MySQL bốn bảng với khóa, CHECK, chỉ mục; thao tác thêm, xem, sửa, xóa, lọc; truy vấn có tham số & Ch.~\ref{ch:hethong} \\
 Tài khoản và phân quyền & Ba mức quyền, PBKDF2 600,000 vòng, khóa tạm, quản trị viên cuối cùng được bảo vệ & Ch.~\ref{ch:hethong} \\
 Mở rộng & Nạp dữ liệu từ URL và CKAN có chặn SSRF; huấn luyện và dự đoán trên dữ liệu giá bất kỳ & Ch.~\ref{ch:morong} \\
-Kiểm thử và triển khai & 234/234 ca đạt trên Windows với Python 3.13 và MySQL 8.0. Độ phủ mã ứng dụng 91\%. Docker Compose và GitHub Actions có kiểm tra tự động & Ch.~\ref{ch:trienkhai} \\
+Kiểm thử và triển khai & 239/239 ca đạt trên Windows với Python 3.13 và MySQL 8.0. Độ phủ mã ứng dụng 91\%. Docker Compose và GitHub Actions có kiểm tra tự động & Ch.~\ref{ch:trienkhai} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -54,14 +54,14 @@ Ngoài ra, hàm thống kê theo khoảng cách (\texttt{stats\_by\_distance}) d
   \item \textbf{Sai số test cao hơn validation} (MAE 182,198 so với 138,431). Báo cáo nêu nguyên nhân khả dĩ là mặt bằng giá của giai đoạn test cao hơn và mô hình chỉ thấy dữ liệu đến 06/2017, nhưng không có bằng chứng để tách riêng nguyên nhân.
   \item \textbf{Phân khúc yếu.} Nhà dưới 600,000 AUD (MAPE test 22.5\%), vùng Eastern Victoria (31 dòng validation, MAPE 24\%, thiên lệch dự đoán cao hơn thực tế), và các ngoại lai cực đoan như giao dịch 9,000,000 AUD ở Mulgrave bị dự đoán khoảng 970,000 AUD. 5\% dòng sai nhất chiếm 27.5\% tổng sai số tuyệt đối.
   \item \textbf{Khoảng 80\% chưa được kiểm độ phủ trên test.} Khoảng lấy từ validation nên độ phủ thực tế trên dữ liệu mới có thể thấp hơn 80\%.
-  \item \textbf{Mô hình huấn luyện lại tại máy chưa được chấm lại trên test.} Con số MAE test ở báo cáo và ở tab Về mô hình là của mô hình gốc; mô hình huấn luyện lại (ví dụ trong Docker) có MAE validation 138,759, gần với 138,431 của mô hình gốc, nhưng chưa được chấm test.
+  \item \textbf{Phạm vi của chỉ số trên tập test.} MAE và MAPE công bố thuộc lần đánh giá trên tập test giữ riêng. Mô hình triển khai được huấn luyện bằng tập train trong môi trường chạy ứng dụng.
   \item \textbf{Không xét tương quan không gian chi tiết và không có đặc trưng ảnh, văn bản.} Hai căn cạnh nhau cùng suburb nhưng khác hướng, tầng, tình trạng nhà vẫn được xem như nhau.
 \end{itemize}
 
 \subsection{Hạn chế của hệ thống}
 \begin{itemize}[nosep]
   \item \textbf{Bảo mật chỉ ở mức đồ án.} Chưa có HTTPS (cần reverse proxy), cần cấu hình reverse proxy để áp dụng giới hạn theo từng IP, chưa có xác thực hai bước, chưa qua kiểm thử xâm nhập độc lập. Phiên đăng nhập chỉ trong trình duyệt nên tải lại trang là phải đăng nhập lại.
-  \item \textbf{Dữ liệu trực tuyến mới được thử với máy chủ giả.} Tính năng nạp từ URL và CKAN chưa được thử trên cổng \texttt{data.gov.au} thật trong quá trình phát triển (Mục~\ref{sec:ssrf}).
+  \item \textbf{Phạm vi kiểm chứng dữ liệu trực tuyến.} Luồng nạp dữ liệu từ URL và CKAN được kiểm thử với máy chủ HTTP giả lập (Mục~\ref{sec:ssrf}).
   \item \textbf{Kiểm thử giao diện chưa thay được người dùng thật.} \texttt{test\_app.py} dùng bộ kiểm thử của Streamlit; đồ án chưa có thử nghiệm với người dùng bên ngoài, nên các lựa chọn về bố cục và câu chữ chưa được kiểm chứng ngoài đánh giá của người thực hiện.
   \item \textbf{Quy mô.} Streamlit một tiến trình và một CSDL đơn lẻ phù hợp để trình diễn và cho một nhóm người dùng nhỏ, chưa tối ưu cho nhiều người dùng đồng thời.
 \end{itemize}

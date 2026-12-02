@@ -42,7 +42,7 @@ Mô hình dự đoán nhà được huấn luyện sẵn lúc build image (chỉ
 - Demo public mặc định đặt `ALLOW_REGISTRATION=0`. Người vận hành cấp tài khoản qua CLI (`docker compose exec app python manage_users.py add TEN`).
 - Đổi mật khẩu quản trị sau này: `docker compose exec app python manage_users.py passwd admin` (thay đổi `ADMIN_PASSWORD` trong `.env` không ghi đè tài khoản đã có).
 - Dùng HTTPS tại reverse proxy để bảo vệ mật khẩu khi truyền qua mạng. Từ lần sai thứ 5, tài khoản vào thời gian chờ bắt đầu từ 2 giây và tăng tối đa đến 30 giây. Mật khẩu đúng có thể kết thúc thời gian chờ nếu nguồn kết nối còn lượt thử.
-- Form đăng nhập nhận tối đa 30 lượt mỗi phút theo nguồn trên mỗi instance. Nếu chạy sau reverse proxy, chặn truy cập trực tiếp vào cổng Streamlit, cấu hình proxy ghi đè `X-Real-IP` từ địa chỉ nguồn đã xác thực rồi đặt `TRUST_PROXY_IP=1`. Khi thiếu IP tin cậy, các lượt dùng chung một bộ đếm trên instance. Nếu chạy nhiều instance, đặt thêm giới hạn tại proxy để áp dụng chung.
+- Form đăng nhập và đăng ký dùng chung hạn mức 30 lượt mỗi phút cho từng nguồn. Chế độ cục bộ tính theo phiên Streamlit. Với triển khai công khai, chặn truy cập trực tiếp vào Streamlit và cấu hình reverse proxy ghi đè `X-Real-IP` bằng địa chỉ kết nối tin cậy trước khi đặt `TRUST_PROXY_IP=1`. Khi bật chế độ này, yêu cầu thiếu IP hợp lệ bị từ chối. Nếu chạy nhiều instance, cấu hình hạn mức tại proxy để áp dụng chung.
 - Chỉ admin được tải URL hoặc tìm dữ liệu trên CKAN. Người dùng có thể tải CSV từ máy.
 
 ## Xử lý sự cố
