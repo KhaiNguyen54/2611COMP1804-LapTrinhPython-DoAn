@@ -77,82 +77,83 @@ def insights(df: pd.DataFrame) -> list:
 
 
 # ------------------------------------------------------------------ biểu đồ
-def _style():
-    sns.set_theme(style="whitegrid")
+def _chart(title, *, grid_axis="y"):
+    f, ax = plt.subplots(figsize=(6.4, 3.8), facecolor="white")
+    ax.set_title(title, x=0, ha="left", fontsize=13, fontweight="semibold", color="#142638", pad=13)
+    ax.xaxis.label.set_color("#40576a")
+    ax.yaxis.label.set_color("#40576a")
+    ax.tick_params(axis="both", labelsize=9, length=0, colors="#40576a")
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    if grid_axis:
+        ax.set_axisbelow(True)
+        ax.grid(axis=grid_axis, color="#e2ebee", linewidth=.8)
+    return f, ax
 
 
 def fig_price_hist(df):
-    _style()
-    f, ax = plt.subplots(figsize=(6, 3.8))
-    sns.histplot(df["Price"] / 1e6, bins=60, ax=ax, color="teal")
+    f, ax = _chart("Phân phối giá giao dịch")
+    sns.histplot(df["Price"] / 1e6, bins=60, ax=ax, color="#08786e", edgecolor="white", linewidth=.35)
     ax.set_xlabel("Giá (triệu AUD)")
     ax.set_ylabel("Số giao dịch")
-    ax.set_title("Phân phối giá (lệch phải)")
     f.tight_layout()
     return f
 
 
 def fig_region_bar(df):
-    _style()
-    f, ax = plt.subplots(figsize=(6, 3.8))
+    f, ax = _chart("Giá trung vị theo vùng", grid_axis="x")
     r = stats_by(df, "Regionname", sort_desc=False)
-    (r["gia_trung_vi"] / 1e6).plot.barh(ax=ax, color="#4f81bd")
+    (r["gia_trung_vi"] / 1e6).plot.barh(ax=ax, color="#2b6580")
     ax.set_xlabel("Giá trung vị (triệu AUD)")
     ax.set_ylabel("")
-    ax.set_title("Giá trung vị theo vùng")
     f.tight_layout()
     return f
 
 
 def fig_trend(df):
-    _style()
-    f, ax = plt.subplots(figsize=(6, 3.8))
+    f, ax = _chart("Giá trung vị theo quý")
     n = df.groupby(df["Date"].dt.to_period("Q")).size()
     q = quarterly(df)[n >= 200]
     x = range(len(q))
-    ax.plot(x, q.values / 1e6, marker="o", color="#c0504d")
+    ax.plot(x, q.values / 1e6, marker="o", markersize=4, linewidth=2.1, color="#08786e")
     for i, v in zip(x, q.values / 1e6):
-        ax.annotate(f"{v:.3f}", (i, v), textcoords="offset points", xytext=(0, 7), ha="center", fontsize=8)
+        ax.annotate(f"{v:.3f}", (i, v), textcoords="offset points", xytext=(0, 7), ha="center",
+                    fontsize=8, color="#40576a")
     ax.set_xticks(list(x))
     ax.set_xticklabels([str(p) for p in q.index])
     ax.set_ylim(0.7, 1.1)
     ax.set_xlabel("Quý bán (chỉ quý có từ 200 giao dịch)")
     ax.set_ylabel("Giá trung vị (triệu AUD)")
-    ax.set_title("Giá trung vị theo quý")
     f.tight_layout()
     return f
 
 
 def fig_distance_scatter(df, n=3000):
-    _style()
-    f, ax = plt.subplots(figsize=(6, 3.8))
+    f, ax = _chart("Giá và khoảng cách đến trung tâm")
     s = df.sample(min(n, len(df)), random_state=0)
-    ax.scatter(s["Distance"], s["Price"] / 1e6, s=6, alpha=.4)
+    ax.scatter(s["Distance"], s["Price"] / 1e6, s=8, alpha=.28, color="#267c8a", linewidths=0)
     ax.set_ylim(0, 5)
     ax.set_xlabel("Khoảng cách đến trung tâm (km)")
     ax.set_ylabel("Giá (triệu AUD)")
-    ax.set_title("Giá và khoảng cách đến trung tâm")
     f.tight_layout()
     return f
 
 
 def fig_type_box(df):
-    _style()
-    f, ax = plt.subplots(figsize=(6, 3.8))
-    sns.boxplot(data=df.assign(Loai=df["Type"].map(TYPE_NAMES), GiaTrieu=df["Price"] / 1e6), x="Loai", y="GiaTrieu", ax=ax, showfliers=False)
+    f, ax = _chart("Giá theo loại nhà")
+    sns.boxplot(data=df.assign(Loai=df["Type"].map(TYPE_NAMES), GiaTrieu=df["Price"] / 1e6),
+                x="Loai", y="GiaTrieu", ax=ax, showfliers=False, color="#6eb9af")
     ax.set_xlabel("")
     ax.set_ylabel("Giá (triệu AUD)")
-    ax.set_title("Giá theo loại nhà")
     f.tight_layout()
     return f
 
 
 def fig_corr(df):
-    _style()
-    f, ax = plt.subplots(figsize=(6, 3.8))
+    f, ax = _chart("Ma trận tương quan", grid_axis=None)
     cols = ["Price", "Rooms", "Bathroom", "Car", "Distance", "Landsize", "BuildingArea", "HouseAge"]
-    sns.heatmap(df[cols].corr(), annot=True, fmt=".2f", cmap="coolwarm", center=0, ax=ax, annot_kws={"size": 7})
-    ax.set_title("Ma trận tương quan")
+    sns.heatmap(df[cols].corr(), annot=True, fmt=".2f", cmap="RdBu", center=0, vmin=-1, vmax=1,
+                linewidths=.4, linecolor="white", ax=ax, annot_kws={"size": 8})
     f.tight_layout()
     return f
 

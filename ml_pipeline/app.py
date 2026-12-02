@@ -18,6 +18,7 @@ from validation import HOUSE_LIMITS, PROPERTY_TYPES
 
 BASE = pathlib.Path(__file__).parent
 st.set_page_config(page_title="Dự đoán giá nhà Melbourne", page_icon="🏠", layout="wide")
+st.html(BASE / ".streamlit" / "dashboard.css")
 
 
 @st.cache_resource(show_spinner="Đang nạp mô hình (nếu phải huấn luyện lại sẽ mất vài chục giây)...")
@@ -36,8 +37,10 @@ db_ok, db_msg = db_status
 user = ui_auth.current_user() if db_ok else None
 ui_auth.render_sidebar(db_ok, user)
 
-st.title("🏠 Dự đoán giá nhà Melbourne")
-st.caption("Mô hình HistGradientBoosting huấn luyện trên giao dịch 01/2016–06/2017. Giá tính bằng AUD, chỉ mang tính tham khảo.")
+with st.container(key="app_banner", gap="small"):
+    st.title("Dự đoán giá nhà Melbourne", anchor=False)
+    st.markdown("Ước tính giá bằng AUD từ dữ liệu giao dịch giai đoạn 01/2016–06/2017. "
+                "Kết quả mang tính tham khảo.")
 
 tab_names = ["Dự đoán", "Phân tích dữ liệu", "Dữ liệu của bạn", "Quản lý nhà", "Lịch sử dự đoán", "Về mô hình"]
 if auth.can(user, "manage_users"):
@@ -59,8 +62,8 @@ def render_prediction(user, db_ok, db_msg):
         st.error(f"Không nạp được mô hình Melbourne ({type(exc).__name__}: {exc}). Kiểm tra tệp và chạy python train_model.py để tạo lại.")
         return
     defaults = meta["defaults"]
-    left, right = st.columns([1, 1], gap="large")
-    with left:
+    left, right = st.columns([1.15, 1], gap="medium")
+    with left.container(key="prediction_form", border=True):
         st.subheader("Thông tin căn nhà")
         names = sub.index.tolist()
         suburb = st.selectbox("Suburb", names, index=names.index("Richmond") if "Richmond" in names else 0, key="pred_suburb")
@@ -72,7 +75,8 @@ def render_prediction(user, db_ok, db_msg):
         c3, c4 = st.columns(2)
         bath = c3.number_input("Phòng tắm", *predictor.PRED_BATHROOM, 1, key="pred_bath")
         car = c4.number_input("Chỗ đậu xe", *predictor.PRED_CAR, 1, key="pred_car")
-        st.markdown("**Diện tích và năm xây** (bỏ chọn nếu không biết)")
+        st.markdown("**Diện tích và năm xây**")
+        st.caption("Bỏ chọn những thông tin chưa biết.")
         c5, c6, c7 = st.columns(3)
         k_land = c5.checkbox("Có diện tích đất", True, key="pred_has_land")
         k_bld = c6.checkbox("Có diện tích xây dựng", True, key="pred_has_area")
@@ -84,6 +88,7 @@ def render_prediction(user, db_ok, db_msg):
         yr = c7.number_input("Năm xây", *predictor.PRED_BUILD_YEAR, int(defaults["YearBuilt"]),
                              disabled=not k_yr, key="pred_year_built",
                              help="Khoảng đầu vào của mô hình. Năm xây phải trước hoặc bằng năm bán.")
+        st.markdown("**Thời điểm bán**")
         c8, c9 = st.columns(2)
         month = c8.selectbox("Tháng bán", list(range(1, 13)), index=8, key="pred_sale_month")
         year = c9.number_input("Năm bán", *predictor.PRED_SALE_YEAR, 2017, key="pred_sale_year")
@@ -92,22 +97,24 @@ def render_prediction(user, db_ok, db_msg):
                                    float(info.Distance), step=0.5, key=f"pred_distance_{suburb}")
             st.write(f"Vùng: **{info.Regionname}** · Hội đồng: **{info.CouncilArea}** · Tọa độ: {info.Lattitude:.4f}, {info.Longtitude:.4f}")
 
+    result_card = right.container(key="prediction_result", border=True)
+    result_card.subheader("Kết quả dự đoán")
     try:
         row = predictor.build_row(meta, suburb=suburb, ptype=ptype, rooms=rooms, bathroom=bath, car=car,
                                   landsize=land if k_land else None, building_area=bld if k_bld else None,
                                   year_built=yr if k_yr else None, sale_month=month, sale_year=year, distance=dist)
     except ValueError as exc:
-        right.error(str(exc))
+        result_card.error(str(exc))
         return
     pred, lo, hi = predictor.predict(pipe, meta, row)
 
-    with right:
-        st.subheader("Kết quả dự đoán")
-        st.metric("Giá dự đoán", f"{pred:,.0f} AUD")
-        st.write(f"Khoảng ước lượng 80%: **{lo:,.0f} – {hi:,.0f} AUD**")
-        st.progress(min(max((pred - lo) / (hi - lo), 0.0), 1.0))
+    with result_card:
+        with st.container(key="prediction_summary", gap="small"):
+            st.metric("Giá dự đoán", f"{pred:,.0f} AUD")
+            st.write(f"Khoảng ước lượng 80%: **{lo:,.0f} – {hi:,.0f} AUD**")
+            st.progress(min(max((pred - lo) / (hi - lo), 0.0), 1.0))
         med = info.median_price
-        st.write(f"Giá trung vị giao dịch tại {suburb} (dữ liệu huấn luyện) là **{med:,.0f} AUD**.")
+        st.write(f"Giá trung vị tại **{suburb}** trong tập huấn luyện là **{med:,.0f} AUD**.")
         st.caption(f"Giá dự đoán chênh {(pred / med - 1) * 100:+.0f}% so với giá trung vị.")
         if info.n_train < 10:
             st.warning(f"{suburb} chỉ có {int(info.n_train)} giao dịch trong dữ liệu huấn luyện, nên dự đoán kém chắc chắn hơn.")
@@ -146,23 +153,25 @@ elif tab == "Phân tích dữ liệu":
     df = load_data()
     ov = analysis.overview(df)
     st.subheader("Tổng quan dữ liệu")
-    a, b, c, d_ = st.columns(4)
-    a.metric("Số giao dịch", f"{ov['rows']:,}")
-    b.metric("Số suburb", f"{ov['suburbs']:,}")
-    c.metric("Giá trung vị", f"{ov['median_price']:,.0f} AUD")
-    d_.metric("Giai đoạn", f"{ov['date_min']:%m/%Y} – {ov['date_max']:%m/%Y}")
-    st.caption("Tỉ lệ thiếu sau làm sạch: " + ", ".join(f"{k} {v}%" for k, v in ov["missing_pct"].items()))
-    st.subheader("Nhận xét từ dữ liệu")
-    for line in analysis.insights(df):
-        st.markdown("- " + line)
+    with st.container(key="analysis_summary"):
+        a, b, c, d_ = st.columns(4)
+        a.metric("Số giao dịch", f"{ov['rows']:,}", border=True)
+        b.metric("Số suburb", f"{ov['suburbs']:,}", border=True)
+        c.metric("Giá trung vị", f"{ov['median_price']:,.0f} AUD", border=True)
+        d_.metric("Giai đoạn", f"{ov['date_min']:%m/%Y} – {ov['date_max']:%m/%Y}", border=True)
+        st.caption("Tỉ lệ thiếu sau làm sạch: " + ", ".join(f"{k} {v}%" for k, v in ov["missing_pct"].items()))
     st.subheader("Biểu đồ")
     cols = st.columns(2)
     for i, (_, fn) in enumerate(analysis.FIGURES):
         fig = fn(df)
         try:
-            cols[i % 2].pyplot(fig)
+            cols[i % 2].container(key=f"analysis_chart_{i}", border=True).pyplot(fig)
         finally:
             plt.close(fig)
+    with st.container(key="analysis_notes", border=True):
+        st.subheader("Nhận xét từ dữ liệu")
+        for line in analysis.insights(df):
+            st.markdown("- " + line)
     st.subheader("Bảng thống kê (groupby)")
     t1, t2, t3 = st.tabs(["Theo loại nhà", "Theo vùng", "Theo khoảng cách"])
     t1.dataframe(analysis.stats_by(df, "Type"))
