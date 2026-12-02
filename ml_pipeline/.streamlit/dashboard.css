@@ -1,0 +1,144 @@
+.stMainBlockContainer {
+    max-width: 90rem;
+    padding-top: 3.65rem;
+}
+
+.st-key-app_banner {
+    padding: clamp(1.4rem, 3vw, 2.6rem);
+    border: 1px solid #28495b;
+    border-radius: 1.25rem;
+    background:
+        radial-gradient(ellipse at 94% 8%, #155a60 0%, transparent 54%),
+        linear-gradient(110deg, #11283a 24%, #14394b 100%);
+    box-shadow: 0 14px 28px #132e4012;
+}
+
+.st-key-app_banner h1 {
+    color: #ffffff;
+    font-family: Inter, "Segoe UI", sans-serif;
+    font-size: clamp(1.9rem, 3.9vw, 3.2rem);
+    font-weight: 750;
+    letter-spacing: -.045em;
+    line-height: 1.1;
+    padding: 0;
+}
+
+.st-key-app_banner p {
+    max-width: 65ch;
+    color: #e0eaf0;
+    font-size: .96rem;
+    line-height: 1.55;
+}
+
+.st-key-main_tab [role="radiogroup"] {
+    flex-wrap: wrap;
+    gap: .32rem;
+    padding: .4rem;
+    border: 1px solid #dbe4e9;
+    border-radius: .9rem;
+    background: #ffffff;
+}
+
+.st-key-main_tab [data-testid="stRadioOption"] {
+    min-height: 2.45rem;
+    margin: 0;
+    padding: .35rem .65rem;
+    border-radius: .55rem;
+}
+
+.st-key-main_tab [data-testid="stRadioOption"]:hover {
+    background: #f1f6f6;
+}
+
+.st-key-main_tab [data-testid="stRadioOption"][data-selected="true"] {
+    background: #e0f3ef;
+    color: #084d47;
+}
+
+.st-key-main_tab [data-testid="stRadioOption"][data-selected="true"] p {
+    font-weight: 650;
+}
+
+.st-key-main_tab [data-testid="stRadioOption"]:has(input:focus-visible) {
+    outline: 2px solid #08786e;
+    outline-offset: 1px;
+}
+
+.st-key-prediction_form,
+.st-key-prediction_result,
+.st-key-analysis_notes,
+[class*="st-key-analysis_chart_"],
+[class*="st-key-custom_panel_"] {
+    border-radius: 1rem;
+    background-color: #ffffff;
+    box-shadow: 0 3px 12px #132e4008;
+}
+
+.st-key-prediction_form,
+.st-key-prediction_result,
+[class*="st-key-custom_panel_"] {
+    padding: clamp(.95rem, 2vw, 1.55rem);
+}
+
+.st-key-prediction_form [data-testid="stCheckbox"] p {
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+@media (min-width: 769px) {
+    .st-key-prediction_form [data-testid="stCheckbox"] {
+        min-height: 2.4rem;
+    }
+}
+
+.st-key-prediction_summary {
+    padding: 1.1rem 1.15rem;
+    border: 1px solid #cae7e1;
+    border-left: .25rem solid #08786e;
+    border-radius: .75rem;
+    background: linear-gradient(120deg, #e7f6f2, #f5fbfb);
+}
+
+.st-key-prediction_summary [data-testid="stMetricValue"] {
+    color: #075a53;
+    font-family: Inter, "Segoe UI", sans-serif;
+    font-size: clamp(1.55rem, 3.5vw, 3rem);
+    font-weight: 760;
+    letter-spacing: -.055em;
+    font-variant-numeric: tabular-nums;
+}
+
+.st-key-prediction_summary [data-testid="stMetricValue"] > div {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.st-key-analysis_summary [data-testid="stMetric"],
+.st-key-custom_panel_results [data-testid="stMetric"] {
+    background: #f6f9fa;
+    border-radius: .75rem;
+}
+
+.st-key-analysis_summary [data-testid="stMetricValue"],
+.st-key-custom_panel_results [data-testid="stMetricValue"] {
+    font-size: clamp(1.12rem, 1.75vw, 1.7rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.st-key-analysis_summary [data-testid="stMetricValue"] > div,
+.st-key-custom_panel_results [data-testid="stMetricValue"] > div {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    .stMainBlockContainer {
+        padding-top: 3.35rem;
+        padding-inline: .95rem;
+    }
+
+    .st-key-main_tab [data-testid="stRadioOption"] {
+        padding-inline: .48rem;
+    }
+}

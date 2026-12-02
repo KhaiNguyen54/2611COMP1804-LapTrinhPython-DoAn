@@ -43,22 +43,26 @@ def render(user=None):
     owner_id = _get("model_owner")
     if owner_id is not None and (user is None or user["user_id"] != owner_id):
         _set_model(None)
-    st.subheader("Huấn luyện và dự đoán trên dữ liệu giá của bạn")
-    st.caption("Tải một tệp CSV bất kỳ có cột giá (nhà, xe, sản phẩm…). Ứng dụng tự làm sạch, chia dữ liệu đúng cách, "
-               "huấn luyện nhiều mô hình, báo sai số trung thực rồi cho bạn dự đoán.")
+    st.subheader("Dữ liệu của bạn")
+    st.caption("Huấn luyện mô hình từ dữ liệu giá và dự đoán cho từng bản ghi hoặc cả tệp.")
     try:
-        _step_data(user)
+        with st.container(key="custom_panel_source", border=True):
+            st.subheader("Nạp dữ liệu")
+            _step_data(user)
         df = _get("df")
         if df is not None:
-            _step_config(df, user)
+            with st.container(key="custom_panel_config", border=True):
+                _step_config(df, user)
     except ValueError as exc:
         st.error(str(exc))
     if error := st.session_state.pop(f"{S}_training_error", None):
         st.error(error)
     m = _get("model")          # đọc lại sau khi có thể vừa huấn luyện xong hoặc vừa nạp mô hình đã lưu
     if m is not None:
-        _step_results(m)
-        _step_predict(m)
+        with st.container(key="custom_panel_results", border=True):
+            _step_results(m)
+        with st.container(key="custom_panel_predict", border=True):
+            _step_predict(m)
     _saved_models(user)
 
 
@@ -194,7 +198,7 @@ def _portal_search():
 
 # ------------------------------------------------------------------ 2. cấu hình và huấn luyện
 def _step_config(df, user):
-    st.markdown("### 1. Chọn cột cần dự đoán")
+    st.subheader("Cấu hình huấn luyện")
     targets = automl.suggest_target(df)
     if not targets:
         st.error("Không tìm thấy cột số nào để làm cột giá. Kiểm tra lại tệp.")
@@ -254,14 +258,14 @@ def _training_status():
 # ------------------------------------------------------------------ 3. kết quả
 def _step_results(m):
     meta = m.meta
-    st.markdown("### 2. Kết quả huấn luyện")
+    st.subheader("Kết quả huấn luyện")
     t, tb = meta["test"]["model"], meta["test"]["baseline"]
     a, b, c, d = st.columns(4)
-    a.metric("Mô hình tốt nhất", meta["best_model"])
+    a.metric("Mô hình tốt nhất", meta["best_model"], border=True)
     delta = f"{(t['MAE'] / tb['MAE'] - 1) * 100:+.0f}% so với baseline" if tb["MAE"] else None
-    b.metric("Sai số trung bình (MAE, test)", _fmt(t["MAE"]), delta=delta, delta_color="inverse")
-    c.metric("Sai số %, (MAPE, test)", f"{t['MAPE']:.1f}%")
-    d.metric("R² (test)", _fmt(t["R2"], "r2"))
+    b.metric("Sai số trung bình (MAE, test)", _fmt(t["MAE"]), delta=delta, delta_color="inverse", border=True)
+    c.metric("Sai số %, (MAPE, test)", f"{t['MAPE']:.1f}%", border=True)
+    d.metric("R² (test)", _fmt(t["R2"], "r2"), border=True)
     st.caption(f"{meta['n_rows']:,} dòng: train {meta['n_train']:,} · validation {meta['n_val']:,} · test {meta['n_test']:,} "
                f"(chia {meta['split']}). Test chỉ chấm một lần cho mô hình đã chọn trên validation.")
     for w in meta["warnings"]:
@@ -322,7 +326,7 @@ def _step_results(m):
 
 # ------------------------------------------------------------------ 4. dự đoán
 def _step_predict(m):
-    st.markdown("### 3. Dự đoán")
+    st.subheader("Dự đoán từ mô hình")
     one, many = st.tabs(["Một dòng", "Cả tệp CSV"])
     with one:
         _predict_one(m)
