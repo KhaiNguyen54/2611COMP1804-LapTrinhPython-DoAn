@@ -359,12 +359,14 @@ def test_history_requires_owner():
 def test_gioi_han_dang_nhap_theo_nguon(monkeypatch):
     from collections import OrderedDict
     monkeypatch.setattr(auth, "_source_windows", OrderedDict())
-    monkeypatch.setattr(auth, "SOURCE_ATTEMPTS", 2)
     monkeypatch.setattr(auth, "monotonic", lambda: 0)
-    assert auth.allow_source_attempt("192.0.2.1")
-    assert auth.allow_source_attempt("192.0.2.1")
+    for _ in range(30):
+        assert auth.allow_source_attempt("192.0.2.1")
     assert not auth.allow_source_attempt("192.0.2.1")
     assert auth.allow_source_attempt("192.0.2.2")
+    assert not auth.allow_source_attempt(None)
+    monkeypatch.setattr(auth, "monotonic", lambda: 59)
+    assert not auth.allow_source_attempt("192.0.2.1")
     monkeypatch.setattr(auth, "monotonic", lambda: 60)
     assert auth.allow_source_attempt("192.0.2.1")
 
