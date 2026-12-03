@@ -1,17 +1,30 @@
 [server]
 maxUploadSize = 20
+enableStaticServing = true
 
 [theme]
-base = "light"
-primaryColor = "#08786E"
-backgroundColor = "#F2F5F7"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#142638"
-borderColor = "#D5DEE5"
 baseRadius = "medium"
 buttonRadius = "medium"
 showWidgetBorder = true
 
-[theme.sidebar]
-backgroundColor = "#E8EEF2"
-secondaryBackgroundColor = "#FFFFFF"
+[theme.light]
+primaryColor = "#285740"
+backgroundColor = "#F5F4EE"
+secondaryBackgroundColor = "#FFFEFA"
+textColor = "#21382F"
+borderColor = "#D6DED5"
+
+[theme.light.sidebar]
+backgroundColor = "#E9EEE5"
+secondaryBackgroundColor = "#FFFEFA"
+
+[theme.dark]
+primaryColor = "#9CC9A8"
+backgroundColor = "#121E1A"
+secondaryBackgroundColor = "#243730"
+textColor = "#E4EEE7"
+borderColor = "#3F574B"
+
+[theme.dark.sidebar]
+backgroundColor = "#172720"
+secondaryBackgroundColor = "#243730"
