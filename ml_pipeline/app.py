@@ -13,6 +13,7 @@ import db
 import predictor
 import ui_auth
 import ui_custom
+import ui_house_scene
 import ui_manage
 from validation import HOUSE_LIMITS, PROPERTY_TYPES
 
@@ -37,17 +38,33 @@ db_ok, db_msg = db_status
 user = ui_auth.current_user() if db_ok else None
 ui_auth.render_sidebar(db_ok, user)
 
-with st.container(key="app_banner", gap="small"):
-    st.title("Dự đoán giá nhà Melbourne", anchor=False)
-    st.markdown("Ước tính giá bằng AUD từ dữ liệu giao dịch giai đoạn 01/2016–06/2017. "
-                "Kết quả mang tính tham khảo.")
-
 tab_names = ["Dự đoán", "Phân tích dữ liệu", "Dữ liệu của bạn", "Quản lý nhà", "Lịch sử dự đoán", "Về mô hình"]
 if auth.can(user, "manage_users"):
     tab_names.append("Tài khoản")
 if st.session_state.get("main_tab") not in tab_names:
     st.session_state["main_tab"] = tab_names[0]
-tab = st.radio("Mục", tab_names, horizontal=True, key="main_tab", label_visibility="collapsed")
+
+if st.session_state["main_tab"] == tab_names[0]:
+    with st.container(key="app_banner", gap=None):
+        copy, visual = st.columns([1, 1.18], gap=None)
+        with copy.container(key="banner_copy", gap="small"):
+            st.caption("Melbourne, Úc")
+            st.title("Dự đoán giá nhà Melbourne", anchor=False)
+            st.markdown("Ước tính giá bán bằng AUD từ đặc điểm căn nhà và khu vực. "
+                        "Kết quả mang tính tham khảo.")
+            st.caption("Dữ liệu giao dịch · 01/2016–06/2017")
+        with visual.container(key="banner_scene", gap=None):
+            ui_house_scene.render(key="melbourne_house_scene")
+else:
+    with st.container(key="app_masthead", gap=None):
+        st.html("""
+            <header class="masthead-content">
+                <h1>Dự đoán giá nhà Melbourne</h1>
+                <p class="masthead-caption">Melbourne, Úc · Dữ liệu giao dịch 01/2016–06/2017</p>
+            </header>
+        """)
+
+tab = st.radio("Mục", tab_names, horizontal=True, key="main_tab", label_visibility="collapsed", width="stretch")
 
 if tab != "Dự đoán":
     for key in st.session_state:
@@ -62,7 +79,7 @@ def render_prediction(user, db_ok, db_msg):
         st.error(f"Không nạp được mô hình Melbourne ({type(exc).__name__}: {exc}). Kiểm tra tệp và chạy python train_model.py để tạo lại.")
         return
     defaults = meta["defaults"]
-    left, right = st.columns([1.15, 1], gap="medium")
+    left, right = st.container(key="prediction_workspace").columns([1.15, 1], gap="medium")
     with left.container(key="prediction_form", border=True):
         st.subheader("Thông tin căn nhà")
         names = sub.index.tolist()
@@ -75,23 +92,25 @@ def render_prediction(user, db_ok, db_msg):
         c3, c4 = st.columns(2)
         bath = c3.number_input("Phòng tắm", *predictor.PRED_BATHROOM, 1, key="pred_bath")
         car = c4.number_input("Chỗ đậu xe", *predictor.PRED_CAR, 1, key="pred_car")
-        st.markdown("**Diện tích và năm xây**")
-        st.caption("Bỏ chọn những thông tin chưa biết.")
-        c5, c6, c7 = st.columns(3)
-        k_land = c5.checkbox("Có diện tích đất", True, key="pred_has_land")
-        k_bld = c6.checkbox("Có diện tích xây dựng", True, key="pred_has_area")
-        k_yr = c7.checkbox("Có năm xây", True, key="pred_has_year")
-        land = c5.number_input("Đất (m²)", 1, HOUSE_LIMITS["landsize"][1], int(defaults["Landsize"]),
-                               disabled=not k_land, key="pred_land")
-        bld = c6.number_input("Xây dựng (m²)", 1, HOUSE_LIMITS["building_area"][1], int(defaults["BuildingArea"]),
-                              disabled=not k_bld, key="pred_area")
-        yr = c7.number_input("Năm xây", *predictor.PRED_BUILD_YEAR, int(defaults["YearBuilt"]),
-                             disabled=not k_yr, key="pred_year_built",
-                             help="Khoảng đầu vào của mô hình. Năm xây phải trước hoặc bằng năm bán.")
-        st.markdown("**Thời điểm bán**")
-        c8, c9 = st.columns(2)
-        month = c8.selectbox("Tháng bán", list(range(1, 13)), index=8, key="pred_sale_month")
-        year = c9.number_input("Năm bán", *predictor.PRED_SALE_YEAR, 2017, key="pred_sale_year")
+        with st.container(key="prediction_property", gap="small"):
+            st.markdown("### Diện tích và năm xây")
+            st.caption("Bỏ chọn những thông tin chưa biết.")
+            c5, c6, c7 = st.columns(3)
+            k_land = c5.checkbox("Có diện tích đất", True, key="pred_has_land")
+            k_bld = c6.checkbox("Có diện tích xây dựng", True, key="pred_has_area")
+            k_yr = c7.checkbox("Có năm xây", True, key="pred_has_year")
+            land = c5.number_input("Đất (m²)", 1, HOUSE_LIMITS["landsize"][1], int(defaults["Landsize"]),
+                                   disabled=not k_land, key="pred_land")
+            bld = c6.number_input("Xây dựng (m²)", 1, HOUSE_LIMITS["building_area"][1], int(defaults["BuildingArea"]),
+                                  disabled=not k_bld, key="pred_area")
+            yr = c7.number_input("Năm xây", *predictor.PRED_BUILD_YEAR, int(defaults["YearBuilt"]),
+                                 disabled=not k_yr, key="pred_year_built",
+                                 help="Khoảng đầu vào của mô hình. Năm xây phải trước hoặc bằng năm bán.")
+        with st.container(key="prediction_sale", gap="small"):
+            st.markdown("### Thời điểm bán")
+            c8, c9 = st.columns(2)
+            month = c8.selectbox("Tháng bán", list(range(1, 13)), index=8, key="pred_sale_month")
+            year = c9.number_input("Năm bán", *predictor.PRED_SALE_YEAR, 2017, key="pred_sale_year")
         with st.expander(f"Thông tin vị trí tự điền theo {suburb} (có thể chỉnh)"):
             dist = st.number_input("Khoảng cách đến trung tâm (km)", *predictor.PRED_DISTANCE,
                                    float(info.Distance), step=0.5, key=f"pred_distance_{suburb}")
@@ -111,11 +130,24 @@ def render_prediction(user, db_ok, db_msg):
     with result_card:
         with st.container(key="prediction_summary", gap="small"):
             st.metric("Giá dự đoán", f"{pred:,.0f} AUD")
-            st.write(f"Khoảng ước lượng 80%: **{lo:,.0f} – {hi:,.0f} AUD**")
-            st.progress(min(max((pred - lo) / (hi - lo), 0.0), 1.0))
-        med = info.median_price
-        st.write(f"Giá trung vị tại **{suburb}** trong tập huấn luyện là **{med:,.0f} AUD**.")
-        st.caption(f"Giá dự đoán chênh {(pred / med - 1) * 100:+.0f}% so với giá trung vị.")
+            position = min(max((pred - lo) / (hi - lo), 0.0), 1.0) if hi > lo else 0.5
+            st.html(f"""
+                <div class="valuation-range">
+                    <div class="valuation-range-title">Khoảng ước lượng 80%</div>
+                    <div class="valuation-range-track" aria-hidden="true">
+                        <span style="left: {position:.2%}"></span>
+                    </div>
+                    <dl class="valuation-range-bounds">
+                        <div><dt>Cận dưới</dt><dd>{lo:,.0f} AUD</dd></div>
+                        <div><dt>Cận trên</dt><dd>{hi:,.0f} AUD</dd></div>
+                    </dl>
+                </div>
+            """)
+        with st.container(key="prediction_context", gap="small"):
+            med = info.median_price
+            st.markdown(f"### Giá trung vị tại {suburb}")
+            st.markdown(f"**{med:,.0f} AUD** · {int(info.n_train):,} giao dịch trong tập huấn luyện")
+            st.caption(f"Giá dự đoán chênh {(pred / med - 1) * 100:+.0f}% so với giá trung vị.")
         if info.n_train < 10:
             st.warning(f"{suburb} chỉ có {int(info.n_train)} giao dịch trong dữ liệu huấn luyện, nên dự đoán kém chắc chắn hơn.")
         if pred > 1_500_000:
@@ -124,7 +156,7 @@ def render_prediction(user, db_ok, db_msg):
             st.info("Mô hình được huấn luyện trên dữ liệu 2016–2017, giá thị trường sau đó có thể đã thay đổi.")
 
         can_save = db_ok and auth.can(user, "save_prediction")
-        if st.button("Lưu vào lịch sử dự đoán", disabled=not can_save,
+        if st.button("Lưu vào lịch sử dự đoán", type="primary", disabled=not can_save,
                      help=None if can_save else (db_msg or "Đăng nhập để lưu lịch sử dự đoán.")):
             try:
                 pid = db.add_prediction({
@@ -161,13 +193,15 @@ elif tab == "Phân tích dữ liệu":
         d_.metric("Giai đoạn", f"{ov['date_min']:%m/%Y} – {ov['date_max']:%m/%Y}", border=True)
         st.caption("Tỉ lệ thiếu sau làm sạch: " + ", ".join(f"{k} {v}%" for k, v in ov["missing_pct"].items()))
     st.subheader("Biểu đồ")
-    cols = st.columns(2)
-    for i, (_, fn) in enumerate(analysis.FIGURES):
-        fig = fn(df)
-        try:
-            cols[i % 2].container(key=f"analysis_chart_{i}", border=True).pyplot(fig)
-        finally:
-            plt.close(fig)
+    with st.container(key="analysis_figures"):
+        for start in range(0, len(analysis.FIGURES), 2):
+            figures = analysis.FIGURES[start:start + 2]
+            for i, (column, (_, fn)) in enumerate(zip(st.columns(len(figures)), figures), start):
+                fig = fn(df)
+                try:
+                    column.container(key=f"analysis_chart_{i}", border=True).pyplot(fig)
+                finally:
+                    plt.close(fig)
     with st.container(key="analysis_notes", border=True):
         st.subheader("Nhận xét từ dữ liệu")
         for line in analysis.insights(df):
@@ -184,13 +218,16 @@ elif tab == "Dữ liệu của bạn":
 
 # ------------------------------------------------------------------ cơ sở dữ liệu
 elif tab == "Quản lý nhà":
-    ui_manage.render_houses(user, db_status)
+    with st.container(key="workspace_houses", border=True):
+        ui_manage.render_houses(user, db_status)
 elif tab == "Lịch sử dự đoán":
-    ui_manage.render_history(user, db_status)
+    with st.container(key="workspace_history", border=True):
+        ui_manage.render_history(user, db_status)
 
 # ------------------------------------------------------------------ tài khoản (chỉ quản trị)
 elif tab == "Tài khoản":
-    ui_auth.render_accounts(user)
+    with st.container(key="workspace_accounts", border=True):
+        ui_auth.render_accounts(user)
 
 # ------------------------------------------------------------------ thông tin mô hình
 elif tab == "Về mô hình":
@@ -199,11 +236,12 @@ elif tab == "Về mô hình":
     st.subheader("Độ chính xác")
     if test:
         m = test["model"]
-        a, b, c, e = st.columns(4)
-        a.metric("MAE (test)", f"{m['MAE']:,.0f} AUD")
-        b.metric("MAPE (test)", f"{m['MAPE']:.1f}%")
-        c.metric("Trong ±10%", f"{test['within_10pct']:.0f}%")
-        e.metric("Trong ±20%", f"{test['within_20pct']:.0f}%")
+        with st.container(key="model_summary"):
+            a, b, c, e = st.columns(4)
+            a.metric("MAE (test)", f"{m['MAE']:,.0f} AUD", border=True)
+            b.metric("MAPE (test)", f"{m['MAPE']:.1f}%", border=True)
+            c.metric("Trong ±10%", f"{test['within_10pct']:.0f}%", border=True)
+            e.metric("Trong ±20%", f"{test['within_20pct']:.0f}%", border=True)
         st.caption(f"Đánh giá một lần trên {test['n_test']:,} giao dịch {test['period'][0]} → {test['period'][1]} (mô hình gốc).")
     st.markdown("""
 - Khoảng ước lượng 80% lấy từ sai số trên tập validation, thực tế có thể rộng hơn (sai số test cao hơn validation).
