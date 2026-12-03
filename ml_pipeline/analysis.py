@@ -78,22 +78,23 @@ def insights(df: pd.DataFrame) -> list:
 
 # ------------------------------------------------------------------ biểu đồ
 def _chart(title, *, grid_axis="y"):
-    f, ax = plt.subplots(figsize=(6.4, 3.8), facecolor="white")
-    ax.set_title(title, x=0, ha="left", fontsize=13, fontweight="semibold", color="#142638", pad=13)
-    ax.xaxis.label.set_color("#40576a")
-    ax.yaxis.label.set_color("#40576a")
-    ax.tick_params(axis="both", labelsize=9, length=0, colors="#40576a")
+    f, ax = plt.subplots(figsize=(6.4, 3.8), facecolor="#fffefa")
+    ax.set_facecolor("#fffefa")
+    ax.set_title(title, x=0, ha="left", fontsize=13, fontweight="semibold", color="#21382f", pad=13)
+    ax.xaxis.label.set_color("#536259")
+    ax.yaxis.label.set_color("#536259")
+    ax.tick_params(axis="both", labelsize=9, length=0, colors="#536259")
     for spine in ax.spines.values():
         spine.set_visible(False)
     if grid_axis:
         ax.set_axisbelow(True)
-        ax.grid(axis=grid_axis, color="#e2ebee", linewidth=.8)
+        ax.grid(axis=grid_axis, color="#e2e7df", linewidth=.8)
     return f, ax
 
 
 def fig_price_hist(df):
     f, ax = _chart("Phân phối giá giao dịch")
-    sns.histplot(df["Price"] / 1e6, bins=60, ax=ax, color="#08786e", edgecolor="white", linewidth=.35)
+    sns.histplot(df["Price"] / 1e6, bins=60, ax=ax, color="#38654f", edgecolor="#fffefa", linewidth=.35)
     ax.set_xlabel("Giá (triệu AUD)")
     ax.set_ylabel("Số giao dịch")
     f.tight_layout()
@@ -103,7 +104,7 @@ def fig_price_hist(df):
 def fig_region_bar(df):
     f, ax = _chart("Giá trung vị theo vùng", grid_axis="x")
     r = stats_by(df, "Regionname", sort_desc=False)
-    (r["gia_trung_vi"] / 1e6).plot.barh(ax=ax, color="#2b6580")
+    (r["gia_trung_vi"] / 1e6).plot.barh(ax=ax, color="#38654f")
     ax.set_xlabel("Giá trung vị (triệu AUD)")
     ax.set_ylabel("")
     f.tight_layout()
@@ -115,10 +116,10 @@ def fig_trend(df):
     n = df.groupby(df["Date"].dt.to_period("Q")).size()
     q = quarterly(df)[n >= 200]
     x = range(len(q))
-    ax.plot(x, q.values / 1e6, marker="o", markersize=4, linewidth=2.1, color="#08786e")
+    ax.plot(x, q.values / 1e6, marker="o", markersize=4, linewidth=2.1, color="#38654f")
     for i, v in zip(x, q.values / 1e6):
         ax.annotate(f"{v:.3f}", (i, v), textcoords="offset points", xytext=(0, 7), ha="center",
-                    fontsize=8, color="#40576a")
+                    fontsize=8, color="#536259")
     ax.set_xticks(list(x))
     ax.set_xticklabels([str(p) for p in q.index])
     ax.set_ylim(0.7, 1.1)
@@ -131,7 +132,7 @@ def fig_trend(df):
 def fig_distance_scatter(df, n=3000):
     f, ax = _chart("Giá và khoảng cách đến trung tâm")
     s = df.sample(min(n, len(df)), random_state=0)
-    ax.scatter(s["Distance"], s["Price"] / 1e6, s=8, alpha=.28, color="#267c8a", linewidths=0)
+    ax.scatter(s["Distance"], s["Price"] / 1e6, s=8, alpha=.3, color="#38654f", linewidths=0)
     ax.set_ylim(0, 5)
     ax.set_xlabel("Khoảng cách đến trung tâm (km)")
     ax.set_ylabel("Giá (triệu AUD)")
@@ -142,7 +143,7 @@ def fig_distance_scatter(df, n=3000):
 def fig_type_box(df):
     f, ax = _chart("Giá theo loại nhà")
     sns.boxplot(data=df.assign(Loai=df["Type"].map(TYPE_NAMES), GiaTrieu=df["Price"] / 1e6),
-                x="Loai", y="GiaTrieu", ax=ax, showfliers=False, color="#6eb9af")
+                x="Loai", y="GiaTrieu", ax=ax, showfliers=False, color="#92b49d")
     ax.set_xlabel("")
     ax.set_ylabel("Giá (triệu AUD)")
     f.tight_layout()
@@ -152,8 +153,8 @@ def fig_type_box(df):
 def fig_corr(df):
     f, ax = _chart("Ma trận tương quan", grid_axis=None)
     cols = ["Price", "Rooms", "Bathroom", "Car", "Distance", "Landsize", "BuildingArea", "HouseAge"]
-    sns.heatmap(df[cols].corr(), annot=True, fmt=".2f", cmap="RdBu", center=0, vmin=-1, vmax=1,
-                linewidths=.4, linecolor="white", ax=ax, annot_kws={"size": 8})
+    sns.heatmap(df[cols].corr(), annot=True, fmt=".2f", cmap=sns.diverging_palette(45, 140, as_cmap=True),
+                center=0, vmin=-1, vmax=1, linewidths=.4, linecolor="#fffefa", ax=ax, annot_kws={"size": 8})
     f.tight_layout()
     return f
 
