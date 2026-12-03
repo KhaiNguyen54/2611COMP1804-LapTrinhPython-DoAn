@@ -51,6 +51,8 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 cover/
+playwright-report/
+test-results/
 
 # Translations
 *.mo
@@ -151,8 +153,10 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
-.venv
+.venv/
 env/
 venv/
 ENV/
@@ -217,16 +221,11 @@ marimo/_lsp/
 __marimo__/
 
 # Streamlit
-.streamlit/secrets.toml
+**/.streamlit/secrets.toml
 
 # Mô hình đã huấn luyện (phụ thuộc phiên bản scikit-learn, app tự huấn luyện lại)
 ml_pipeline/models/*.joblib
 ml_pipeline/models/user/
-
-# Cấu hình kết nối MySQL và cache kiểm thử
-ml_pipeline/.env
-.pytest_cache/
-.env
 
 # Ghi nhận kiểm thử cục bộ
 /test.md
