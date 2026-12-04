@@ -1,4 +1,6 @@
 :root {
+    /* The Streamlit toolbar is overlaid above the page (60 px at the default font size). */
+    --studio-top-clearance: max(4.5rem, 72px);
     --estate-forest: #1d392f;
     --estate-ink: light-dark(#21382f, #e4eee7);
     --estate-muted: light-dark(#536259, #b7cbbd);
@@ -12,7 +14,7 @@
 
 .stMainBlockContainer {
     max-width: 88rem;
-    padding-top: 3.35rem;
+    padding-top: var(--studio-top-clearance);
     container: estate-content / inline-size;
 }
 

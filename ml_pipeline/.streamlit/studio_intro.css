@@ -1,4 +1,4 @@
-/* Opening chapter only; the valuation workspace uses studio.css unchanged. */
+/* Opening chapter only; the valuation workspace uses dashboard.css. */
 [data-testid="stAppViewContainer"]:has(.st-key-intro_shell) {
   background:
     radial-gradient(ellipse at 80% 22%, #253e2e 0%, transparent 47%),
@@ -8,7 +8,7 @@
 }
 .stMainBlockContainer:has(.st-key-intro_shell) {
   max-width: 88rem;
-  padding: 3.4rem clamp(1.1rem,6vw,5.7rem) 2rem;
+  padding: var(--studio-top-clearance) clamp(1.1rem,6vw,5.7rem) 2rem;
 }
 .st-key-intro_shell {
   --cover-cream: #f5eee0;
@@ -90,7 +90,7 @@
   .mel-cover-copy h1 { font-size: clamp(2.6rem,10vw,4.25rem); }
 }
 @media (max-width: 480px) {
-  .stMainBlockContainer:has(.st-key-intro_shell) { padding: .95rem 1rem 1.3rem; }
+  .stMainBlockContainer:has(.st-key-intro_shell) { padding-inline: 1rem; padding-bottom: 1.3rem; }
   .st-key-intro_shell [data-testid="stVerticalBlock"] { row-gap: .86rem; }
   .st-key-intro_visual [data-testid="stVerticalBlock"] { row-gap: .52rem; }
   .mel-cover-brand { padding-bottom:.7rem; gap:.45rem; }
@@ -112,6 +112,3 @@
 [data-testid="stAppViewContainer"]:has(.st-key-intro_shell) [data-testid="stHeader"] { background: #0f1d17; color: #f5eee0; }
 .st-key-intro_visual .architecture-status:empty { display: none; }
 .st-key-intro_visual .architecture-stage { background: #d2c7b8; }
-@media (max-width: 480px) {
-  .stMainBlockContainer:has(.st-key-intro_shell) { padding-top: 3.4rem; }
-}
