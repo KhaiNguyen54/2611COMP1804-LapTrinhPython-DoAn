@@ -4,7 +4,7 @@ import {ACESFilmicToneMapping, Box3, Color, DirectionalLight, Group, HemisphereL
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 const SETS = {
-    courtyard: [0xc5c2ac,0xe7e9d2,0xffe0b0,2.9,1.55,[-1.14,1.33,.24]],
+    courtyard: [0xd7cbb7,0xe6ece2,0xffe4bb,2.84,1.61,[-1.36,1.75,.68]],
     victorian: [0x93a397,0xe2ebe3,0xffdfb3,2.92,1.49,[-.85,1.25,1.14]],
     weatherboard: [0xd9bf8e,0xefead9,0xffebc7,2.75,1.66,[-.75,1.79,.93]],
     midcentury: [0xc7a18d,0xf1e4e0,0xffd1a3,3.25,1.40,[-1.50,1.05,1.04]],
@@ -30,13 +30,18 @@ export default function({parentElement, data}) {
     const controls = [...parentElement.querySelectorAll("[data-action]")];
     if (!data || !/^[a-z-]+$/.test(data.model)) return;
     stage.dataset.model=data.model;
+    if (data.hero) stage.dataset.hero="true";
     const sampleStyle=SETS[data.model] || SETS.courtyard;
     stage.style.backgroundColor="#"+sampleStyle[0].toString(16).padStart(6,"0");
     const address = new URL("./app/static/architecture/", document.baseURI);
     image.src = new URL(data.model + ".webp", address).href;
     image.alt = "Ảnh render: " + data.name;
     canvas.setAttribute("aria-label", "Mô hình " + data.name + ". Dùng mũi tên để xoay.");
-    let renderer, scene, camera, center, radius, frame, loaded, mixer, animation, hemi, sun, ground;
+    let renderer, scene, camera, center, radius, loaded, mixer, animation, hemi, sun, ground;
+    const outline = [];
+    const cameraView = new Vector3(), viewRight = new Vector3(), viewUp = new Vector3();
+    const anchor = new Vector3(), lightingFocus = new Vector3(), vertical = new Vector3(0,1,0);
+    let aspect=1.28, previousPose="", halfFrame=1;
     const glow=new Set();
     let sizeWatcher, raf = 0, disposed = false, pointer = null;
     const initial = {azimuth: -.64, elevation: .56, zoom: 1};
@@ -46,12 +51,32 @@ export default function({parentElement, data}) {
 
     function redraw() {
         if (!renderer || !center || disposed) return;
+        const pose=[azimuth,elevation,aspect].join("/");
+        if (pose!==previousPose) {
+            cameraView.set(Math.sin(azimuth)*Math.cos(elevation), Math.sin(elevation),
+                Math.cos(azimuth)*Math.cos(elevation));
+            viewRight.crossVectors(vertical,cameraView).normalize();
+            viewUp.crossVectors(cameraView,viewRight).normalize();
+            let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+            for (const point of outline) {
+                const x=point.dot(viewRight), y=point.dot(viewUp);
+                minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+                minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+            }
+            // Fit to the current orbit rather than the opening angle. Deliberate zoom
+            // remains relative to this fit, and animation frames reuse the bounds.
+            halfFrame=1.20*Math.max((maxY-minY)/2,(maxX-minX)/(2*aspect));
+            anchor.copy(center).addScaledVector(viewRight,(maxX+minX)/2)
+                .addScaledVector(viewUp,(maxY+minY)/2);
+            Object.assign(camera,{left:-halfFrame*aspect,right:halfFrame*aspect,top:halfFrame,bottom:-halfFrame});
+            previousPose=pose;
+        }
         camera.position.set(
-            center.x + 4*radius*Math.sin(azimuth)*Math.cos(elevation),
-            center.y + 4*radius*Math.sin(elevation),
-            center.z + 4*radius*Math.cos(azimuth)*Math.cos(elevation)
+            anchor.x + 4*radius*Math.sin(azimuth)*Math.cos(elevation),
+            anchor.y + 4*radius*Math.sin(elevation),
+            anchor.z + 4*radius*Math.cos(azimuth)*Math.cos(elevation)
         );
-        camera.lookAt(center);
+        camera.lookAt(anchor);
         camera.zoom = zoom; camera.updateProjectionMatrix();
         renderer.render(scene, camera);
     }
@@ -60,7 +85,7 @@ export default function({parentElement, data}) {
         const [bg,sky,key,power,fill,direction]=EFFECTS[mode] || sampleStyle;
         scene.background.setHex(bg);ground.material.color.setHex(bg);
         hemi.color.setHex(sky);hemi.intensity=fill;sun.color.setHex(key);sun.intensity=power;
-        sun.position.copy(center).addScaledVector(new Vector3(...direction),radius);
+        sun.position.copy(lightingFocus).addScaledVector(new Vector3(...direction),radius);
         for (const m of glow) {
             m.emissive.setHex(mode==="dusk"?0xffbd7f:0x000000);
             m.emissiveIntensity=mode==="dusk"?.58:0;
@@ -73,8 +98,7 @@ export default function({parentElement, data}) {
         if (!renderer || !center) return;
         const width = Math.max(2, stage.clientWidth), height = Math.max(2, stage.clientHeight);
         renderer.setSize(width, height, false);
-        const ar = width/height, h = 1.21*Math.max(frame.halfY,frame.halfX/ar);
-        Object.assign(camera, {left:-h*ar, right:h*ar, top:h, bottom:-h});
+        aspect = width/height;
         redraw();
     }
     function act(name) {
@@ -125,34 +149,24 @@ export default function({parentElement, data}) {
             loaded=result;scene=new Scene();scene.background=new Color(0xd6cdbd);
             const shell=new Group();shell.add(result.scene);scene.add(shell);
             const bounds=new Box3().setFromObject(result.scene);
-            const dims=bounds.getSize(new Vector3());
             center=bounds.getCenter(new Vector3());
+            lightingFocus.copy(center);
             radius=Math.max(1,bounds.getSize(new Vector3()).length()*.55);
-            // Fit the corners of each mesh once. A single tall box overfits the
-            // empty corners above tower podiums and leaves small houses too small.
-            const view=new Vector3(Math.sin(initial.azimuth)*Math.cos(initial.elevation),
-                Math.sin(initial.elevation),Math.cos(initial.azimuth)*Math.cos(initial.elevation));
-            const right=new Vector3().crossVectors(new Vector3(0,1,0),view).normalize();
-            const up=new Vector3().crossVectors(view,right).normalize();
-            let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
-            const point=new Vector3();
+            // Cache the world-space corners of each mesh; a single scene-wide bounding
+            // box leaves too much empty area around narrow towers and asymmetric lots.
             result.scene.traverse(o=>{
                 if(!o.isMesh)return;
                 if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
                 const bb=o.geometry.boundingBox;
                 for (const x of [bb.min.x,bb.max.x]) for (const y of [bb.min.y,bb.max.y]) for (const z of [bb.min.z,bb.max.z]) {
-                    point.set(x,y,z).applyMatrix4(o.matrixWorld).sub(center);
-                    const px=point.dot(right),py=point.dot(up);
-                    minX=Math.min(minX,px);maxX=Math.max(maxX,px);
-                    minY=Math.min(minY,py);maxY=Math.max(maxY,py);
+                    outline.push(new Vector3(x,y,z).applyMatrix4(o.matrixWorld).sub(center));
                 }
             });
-            frame={halfX:(maxX-minX)/2, halfY:(maxY-minY)/2};
-            center.addScaledVector(right,(maxX+minX)/2).addScaledVector(up,(maxY+minY)/2);
+            if (!outline.length) throw Error("Empty model");
             hemi=new HemisphereLight(0xf0f1ff,0xb4a086,1.94);scene.add(hemi);
             sun=new DirectionalLight(0xffe5c7,2.84);
             sun.position.set(center.x-radius,center.y+2.3*radius,center.z+1.5*radius);
-            sun.target.position.copy(center);sun.castShadow=true;sun.shadow.mapSize.set(768,768);
+            sun.target.position.copy(center);sun.castShadow=true;sun.shadow.mapSize.set(data.hero?1024:768,data.hero?1024:768);
             Object.assign(sun.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius,near:.1,far:radius*5});
             sun.shadow.bias=-.0004;sun.shadow.normalBias=.022;
             scene.add(sun,sun.target);

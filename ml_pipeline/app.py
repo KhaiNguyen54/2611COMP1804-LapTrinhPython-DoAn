@@ -14,13 +14,18 @@ import predictor
 import ui_architecture
 import ui_auth
 import ui_custom
-import ui_house_scene
+import ui_studio
 import ui_manage
 from validation import HOUSE_LIMITS, PROPERTY_TYPES
 
 BASE = pathlib.Path(__file__).parent
-st.set_page_config(page_title="Dự đoán giá nhà Melbourne", page_icon="🏠", layout="wide")
+st.set_page_config(page_title="Melbourne Studio · Dự đoán giá nhà", page_icon="🏠", layout="wide")
 st.html(BASE / ".streamlit" / "dashboard.css")
+
+if not st.session_state.get("studio_workspace_open", False):
+    ui_studio.keep_workspace_state()
+    ui_studio.render_intro()
+    st.stop()
 
 
 @st.cache_resource(show_spinner="Đang nạp mô hình (nếu phải huấn luyện lại sẽ mất vài chục giây)...")
@@ -45,25 +50,7 @@ if auth.can(user, "manage_users"):
 if st.session_state.get("main_tab") not in tab_names:
     st.session_state["main_tab"] = tab_names[0]
 
-if st.session_state["main_tab"] == tab_names[0]:
-    with st.container(key="app_banner", gap=None):
-        copy, visual = st.columns([1, 1.18], gap=None)
-        with copy.container(key="banner_copy", gap="small"):
-            st.caption("Melbourne, Úc")
-            st.title("Dự đoán giá nhà Melbourne", anchor=False)
-            st.markdown("Ước tính giá bán bằng AUD từ đặc điểm căn nhà và khu vực. "
-                        "Kết quả mang tính tham khảo.")
-            st.caption("Dữ liệu giao dịch · 01/2016–06/2017")
-        with visual.container(key="banner_scene", gap=None):
-            ui_house_scene.render(key="melbourne_house_scene")
-else:
-    with st.container(key="app_masthead", gap=None):
-        st.html("""
-            <header class="masthead-content">
-                <h1>Dự đoán giá nhà Melbourne</h1>
-                <p class="masthead-caption">Melbourne, Úc · Dữ liệu giao dịch 01/2016–06/2017</p>
-            </header>
-        """)
+ui_studio.render_masthead()
 
 tab = st.radio("Mục", tab_names, horizontal=True, key="main_tab", label_visibility="collapsed", width="stretch")
 
@@ -80,8 +67,9 @@ def render_prediction(user, db_ok, db_msg):
         st.error(f"Không nạp được mô hình Melbourne ({type(exc).__name__}: {exc}). Kiểm tra tệp và chạy python train_model.py để tạo lại.")
         return
     defaults = meta["defaults"]
-    left, right = st.container(key="prediction_workspace").columns([1.15, 1], gap="medium")
+    left, right = st.container(key="prediction_workspace").columns([1, 1.18], gap="medium")
     with left.container(key="prediction_form", border=True):
+        st.html('<p class="studio-eyebrow">01 / ĐẦU VÀO</p>')
         st.subheader("Thông tin căn nhà")
         names = sub.index.tolist()
         suburb = st.selectbox("Suburb", names, index=names.index("Richmond") if "Richmond" in names else 0, key="pred_suburb")
@@ -93,8 +81,7 @@ def render_prediction(user, db_ok, db_msg):
         c3, c4 = st.columns(2)
         bath = c3.number_input("Phòng tắm", *predictor.PRED_BATHROOM, 1, key="pred_bath")
         car = c4.number_input("Chỗ đậu xe", *predictor.PRED_CAR, 1, key="pred_car")
-        with st.container(key="prediction_property", gap="small"):
-            st.markdown("### Diện tích và năm xây")
+        with st.expander("Diện tích và năm xây"):
             st.caption("Bỏ chọn những thông tin chưa biết.")
             c5, c6, c7 = st.columns(3)
             k_land = c5.checkbox("Có diện tích đất", True, key="pred_has_land")
@@ -107,8 +94,7 @@ def render_prediction(user, db_ok, db_msg):
             yr = c7.number_input("Năm xây", *predictor.PRED_BUILD_YEAR, int(defaults["YearBuilt"]),
                                  disabled=not k_yr, key="pred_year_built",
                                  help="Khoảng đầu vào của mô hình. Năm xây phải trước hoặc bằng năm bán.")
-        with st.container(key="prediction_sale", gap="small"):
-            st.markdown("### Thời điểm bán")
+        with st.expander("Thời điểm bán"):
             c8, c9 = st.columns(2)
             month = c8.selectbox("Tháng bán", list(range(1, 13)), index=8, key="pred_sale_month")
             year = c9.number_input("Năm bán", *predictor.PRED_SALE_YEAR, 2017, key="pred_sale_year")
@@ -118,6 +104,7 @@ def render_prediction(user, db_ok, db_msg):
             st.write(f"Vùng: **{info.Regionname}** · Hội đồng: **{info.CouncilArea}** · Tọa độ: {info.Lattitude:.4f}, {info.Longtitude:.4f}")
 
     result_card = right.container(key="prediction_result", border=True)
+    result_card.html('<p class="studio-eyebrow">02 / ƯỚC TÍNH</p>')
     result_card.subheader("Kết quả dự đoán")
     try:
         row = predictor.build_row(meta, suburb=suburb, ptype=ptype, rooms=rooms, bathroom=bath, car=car,
@@ -177,10 +164,11 @@ def render_prediction(user, db_ok, db_msg):
             st.dataframe(row.T.rename(columns={0: "Giá trị"}).astype(str))
 
 if tab == "Dự đoán":
+    ui_studio.render_prediction_heading()
+    render_prediction(user, db_ok, db_msg)
     with st.expander("Mẫu 3D", key="architecture_gallery", on_change="rerun") as gallery:
         if gallery.open:
             ui_architecture.render()
-    render_prediction(user, db_ok, db_msg)
 
 # ------------------------------------------------------------------ phân tích
 elif tab == "Phân tích dữ liệu":

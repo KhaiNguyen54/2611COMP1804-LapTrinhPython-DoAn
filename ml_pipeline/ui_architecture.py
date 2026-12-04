@@ -5,7 +5,7 @@ import streamlit as st
 
 
 SCENES = {
-    "courtyard": ("Nhà sân trong", "Biệt thự", "Mái chữ L, hồ phản chiếu và 15 lam gỗ chuyển động."),
+    "courtyard": ("Nhà sân trong", "Biệt thự", "Mái chữ L có dãy cửa lấy sáng, kính cao, sân lát đá và 15 lam gỗ chuyển động."),
     "victorian": ("Nhà phố Victorian", "Nhà phố", "Cặp nhà hẹp với gờ phào, ban công sắt và ống khói."),
     "weatherboard": ("Nhà gỗ có hiên", "Nhà riêng", "Ván ngang, mái đầu hồi và hiên có cột trang trí."),
     "midcentury": ("Bungalow mái cánh bướm", "Nhà riêng", "Mái thấp dốc vào giữa, tường gạch và hiên đậu xe."),
@@ -16,7 +16,7 @@ SCENES = {
     "mixed-use": ("Tòa nhà hỗn hợp", "Tòa nhà", "Tầng trệt thương mại, khối văn phòng giật cấp và vườn tầng."),
 }
 LIGHT_NOTES = {
-    "courtyard": "Nắng xiên qua lam, đèn lối đi sát hồ và ghế nằm ngoài sân.",
+    "courtyard": "Nắng lọc qua cây, tường ốp đá sáng, bồn cây ven bậc và nội thất nhìn qua kính.",
     "victorian": "Bóng hàng rào sắt đổ trên vỉa hè, nền xanh rêu.",
     "weatherboard": "Nắng ấm trên hiên, hàng rào trắng và hộp thư đúc.",
     "midcentury": "Nắng muộn trên nền đất nung, thấy hai giếng trời trên mái.",
@@ -59,6 +59,7 @@ _view = st.components.v2.component(
         .architecture-stage { position:relative; width:100%; aspect-ratio:1.28;
             max-height:33rem; overflow:hidden; background:#d6ccbb; border-radius:.7rem; }
         .architecture-image, canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+        .architecture-stage[data-hero="true"] { aspect-ratio:1.28; max-height:none; }
         canvas { touch-action:pan-y; cursor:grab; }
         canvas:active { cursor:grabbing; }
         .architecture-controls { display:flex; gap:.4rem; flex-wrap:wrap; margin:.75rem 0 0; }
@@ -77,14 +78,19 @@ _view = st.components.v2.component(
 )
 
 
+def render_model(model, name, *, key, hero=False):
+    """Show the render first; the mesh downloads only on explicit interaction."""
+    return _view(data={"model": model, "name": name, "hero": hero}, key=key)
+
+
 def render():
     st.header("Thư viện kiến trúc 3D", anchor=False)
     st.caption("Các công trình minh họa tự dựng, không đại diện cho căn nhà trong dữ liệu và không làm thay đổi kết quả định giá.")
-    model = st.selectbox("Chọn mẫu kiến trúc", list(SCENES), format_func=lambda item: SCENES[item][0], key="architecture_selection")
+    model = st.radio("Chọn mẫu kiến trúc", list(SCENES), format_func=lambda item: SCENES[item][0], horizontal=True, key="architecture_selection")
     name, kind, description = SCENES[model]
     main, aside = st.columns([2.15, 1], gap="large")
     with main:
-        _view(data={"model": model, "name": name}, key=f"architecture_{model}")
+        render_model(model, name, key=f"architecture_{model}")
     with aside:
         st.caption(kind)
         st.subheader(name, anchor=False)

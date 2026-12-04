@@ -37,3 +37,9 @@ blender -b 'Melbourne-Nha-san-trong.blend' --python-exit-code 2 -P upgrade_court
 python prepare_courtyard.py models/courtyard.glb models/courtyard-clip.glb
 gltf-transform join models/courtyard-clip.glb courtyard.glb
 ```
+
+## Melbourne Studio
+
+Cảnh giới thiệu dùng chung biệt thự sân trong bản mới với mục Mẫu 3D. Xem
+[ghi chú nguồn và cách dựng lại](STUDIO-COURTYARD.md). Trình xem tính lại khung
+ở từng góc xoay; nút phóng to vẫn cho phép cắt khung có chủ đích.

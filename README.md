@@ -33,6 +33,8 @@ docker compose ps
 
 Mở [http://localhost:8501](http://localhost:8501) hoặc cổng đã đặt trong `APP_PORT`. Compose khởi động MySQL 8.0 và ứng dụng Streamlit. Lần đầu, ứng dụng tạo bảng, nạp dữ liệu Melbourne và tạo tài khoản quản trị. Mô hình Melbourne được huấn luyện trong quá trình build image.
 
+Ở màn giới thiệu **Melbourne Studio**, chọn **Vào công cụ định giá** để mở bản Streamlit thật. Trong **Dự đoán → Mẫu 3D** có thư viện kiến trúc minh họa. Trang giới thiệu và thư viện hiện ảnh trước; nút **Xem mô hình 3D** tải mô hình tương tác nếu trình duyệt hỗ trợ WebGL. Phối cảnh không lấy từ dữ liệu giao dịch và không ảnh hưởng giá dự đoán.
+
 | Tác vụ | Lệnh hoặc cấu hình |
 | --- | --- |
 | Theo dõi quá trình khởi động | `docker compose logs -f app` |
