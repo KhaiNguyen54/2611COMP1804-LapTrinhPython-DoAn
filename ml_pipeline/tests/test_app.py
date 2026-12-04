@@ -25,6 +25,7 @@ def run_as(user=None, tab="Dự đoán"):
     from ui_manage import check_database
     check_database.clear()
     at = AppTest.from_file(APP, default_timeout=300)
+    at.session_state["studio_workspace_open"] = True
     at.session_state["main_tab"] = tab
     if user:
         at.session_state["auth_user_id"] = user["user_id"]
@@ -46,6 +47,23 @@ def finish_training(at):
 
 def open_tab(at, tab):
     return at.radio(key="main_tab").set_value(tab).run()
+
+
+def test_melbourne_studio_cover_and_return(monkeypatch):
+    monkeypatch.setenv("MYSQL_PORT", "1")
+    at = AppTest.from_file(APP, default_timeout=300).run()
+    assert not at.exception and not at.metric
+    button(at, "Vào công cụ định giá").click().run()
+    assert not at.exception and "AUD" in at.metric[0].value
+    at.number_input(key="pred_rooms").set_value(4).run()
+    price = at.metric[0].value
+    button(at, "Giới thiệu").click().run()
+    assert not at.exception and not at.metric
+    at.run()
+    button(at, "Vào công cụ định giá").click().run()
+    assert not at.exception
+    assert at.number_input(key="pred_rooms").value == 4
+    assert at.metric[0].value == price
 
 
 def test_chay_duoc_khi_chua_co_mysql(monkeypatch):
