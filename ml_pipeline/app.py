@@ -11,6 +11,7 @@ import analysis
 import auth
 import db
 import predictor
+import ui_architecture
 import ui_auth
 import ui_custom
 import ui_house_scene
@@ -176,6 +177,9 @@ def render_prediction(user, db_ok, db_msg):
             st.dataframe(row.T.rename(columns={0: "Giá trị"}).astype(str))
 
 if tab == "Dự đoán":
+    with st.expander("Mẫu 3D", key="architecture_gallery", on_change="rerun") as gallery:
+        if gallery.open:
+            ui_architecture.render()
     render_prediction(user, db_ok, db_msg)
 
 # ------------------------------------------------------------------ phân tích
