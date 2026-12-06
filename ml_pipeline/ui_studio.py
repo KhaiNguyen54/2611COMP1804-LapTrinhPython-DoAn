@@ -4,6 +4,7 @@ from pathlib import Path
 import streamlit as st
 
 import ui_architecture
+import ui_tour
 
 _STYLES = Path(__file__).parent / ".streamlit"
 _BRAND = """
@@ -23,7 +24,7 @@ def keep_workspace_state():
     # Widget keys are normally deleted once their widgets are not rendered.
     # Keep the current view and form values when visiting the cover.
     for key in list(st.session_state):
-        if key.startswith("pred_") or key in ("main_tab", "architecture_selection"):
+        if key.startswith("pred_") or key in ("main_tab", "architecture_selection", "studio_tour_house"):
             st.session_state[key] = st.session_state[key]
 
 
@@ -47,6 +48,9 @@ def render_intro():
                 """)
                 st.button("Vào công cụ định giá", key="intro_enter", type="primary",
                           on_click=enter_workspace, width="content")
+                if ui_tour.available_houses():
+                    st.button("Tham quan nhà 3D", key="intro_tour", on_click=ui_tour.open_tour,
+                              width="content")
                 st.html('<p class="mel-cover-disclaimer">Dữ liệu lịch sử 2016–2017 · Kết quả chỉ để tham khảo</p>')
 
             with right.container(key="intro_visual"):
