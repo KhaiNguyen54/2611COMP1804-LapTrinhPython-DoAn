@@ -13,6 +13,7 @@ import db
 import predictor
 import ui_auth
 import ui_custom
+import ui_villa
 import ui_house_scene
 import ui_manage
 from validation import HOUSE_LIMITS, PROPERTY_TYPES
@@ -38,7 +39,7 @@ db_ok, db_msg = db_status
 user = ui_auth.current_user() if db_ok else None
 ui_auth.render_sidebar(db_ok, user)
 
-tab_names = ["Dự đoán", "Phân tích dữ liệu", "Dữ liệu của bạn", "Quản lý nhà", "Lịch sử dự đoán", "Về mô hình"]
+tab_names = ["Dự đoán", "Phân tích dữ liệu", "Dữ liệu của bạn", "Quản lý nhà", "Lịch sử dự đoán", "Về mô hình", "Tham quan 3D"]
 if auth.can(user, "manage_users"):
     tab_names.append("Tài khoản")
 if st.session_state.get("main_tab") not in tab_names:
@@ -230,6 +231,8 @@ elif tab == "Tài khoản":
         ui_auth.render_accounts(user)
 
 # ------------------------------------------------------------------ thông tin mô hình
+elif tab == "Tham quan 3D":
+    ui_villa.render()
 elif tab == "Về mô hình":
     test_file = BASE / "test_results.json"
     test = json.loads(test_file.read_text(encoding="utf-8")) if test_file.exists() else None
