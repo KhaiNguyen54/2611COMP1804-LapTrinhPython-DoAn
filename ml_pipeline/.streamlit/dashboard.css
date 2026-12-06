@@ -7,7 +7,6 @@
     --estate-line: light-dark(#dce2d9, #3f574b);
     --estate-paper: light-dark(#fffefa, #1c2e26);
     --estate-ivory: #fffaed;
-    --estate-brass: #e6c78e;
     --estate-newsprint: Georgia, "Times New Roman", serif;
     --estate-panel-shadow: 0 2px 0 light-dark(#21382f12, #0a120f80), 0 10px 28px light-dark(#21382f0d, #090f0c50);
 }
@@ -20,126 +19,6 @@
 
 [data-testid="stHeader"] {
     background: light-dark(#f5f4ee, #121e1a);
-}
-
-/* Front page and the compact masthead shown on the other sections. */
-.st-key-app_banner {
-    overflow: hidden;
-    isolation: isolate;
-    border: 1px solid #355449;
-    border-radius: 1.2rem;
-    background: radial-gradient(ellipse at 74% 34%, #3b5742, transparent 50%),
-                linear-gradient(118deg, #142923 16%, #1b362d 72%);
-    box-shadow: 0 4px 0 #12271f, 0 14px 32px #243b2733;
-    margin-bottom: .25rem;
-}
-
-.st-key-app_banner [data-testid="stHorizontalBlock"] {
-    align-items: center;
-    gap: 0;
-}
-
-.st-key-app_banner [data-testid="stColumn"] {
-    min-width: 0;
-}
-
-.st-key-banner_copy {
-    padding: clamp(1.25rem, 4.2cqi, 3.35rem) clamp(1.25rem, 4.4cqi, 3.6rem);
-}
-
-.st-key-banner_copy > [data-testid="stElementContainer"] {
-    min-block-size: max-content;
-}
-
-.st-key-banner_copy [data-testid="stCaptionContainer"] p {
-    color: var(--estate-brass);
-    font-size: .77rem;
-    font-weight: 650;
-    letter-spacing: .095em;
-    text-transform: uppercase;
-}
-
-.st-key-app_banner [data-testid="stCaptionContainer"] {
-    opacity: 1;
-}
-
-.st-key-banner_copy h1,
-.st-key-app_masthead h1 {
-    font-family: var(--estate-newsprint);
-    font-weight: 500;
-    letter-spacing: -.04em;
-    line-height: 1.13;
-    padding: 0;
-    text-wrap: balance;
-    overflow-wrap: anywhere;
-}
-
-.st-key-banner_copy h1 {
-    max-width: 12em;
-    color: var(--estate-ivory);
-    font-size: clamp(1.95rem, 5.6cqi, 3.9rem);
-}
-
-.st-key-banner_copy [data-testid="stMarkdownContainer"] > p {
-    max-width: 43ch;
-    color: #e4ebe2;
-    font-size: clamp(.92rem, 1.24vw, 1.04rem);
-    line-height: 1.6;
-}
-
-.st-key-banner_copy > :last-child {
-    margin-top: .45rem;
-    padding-top: .7rem;
-    border-top: 1px solid #b8c6ac49;
-}
-
-.st-key-banner_scene {
-    position: relative;
-    isolation: isolate;
-    perspective: 56rem;
-    padding: 1rem clamp(.6rem, 2.5cqi, 2rem) 1rem;
-}
-
-/* The drafting grid is the only tilted plane. Image, text and controls stay in flow. */
-.st-key-banner_scene::before {
-    position: absolute;
-    z-index: -1;
-    inset: 32% 0 -15%;
-    content: "";
-    pointer-events: none;
-    transform: rotateX(58deg) rotateZ(-16deg);
-    background-image: linear-gradient(#dec69c35 1px, transparent 1px),
-                      linear-gradient(90deg, #dec69c35 1px, transparent 1px);
-    background-size: 1.65rem 1.65rem;
-    mask-image: radial-gradient(ellipse, #000 12%, transparent 69%);
-}
-
-.st-key-app_masthead {
-    padding: .4rem .1rem 1rem;
-    border-bottom: 1px solid var(--estate-line);
-}
-
-.st-key-app_masthead h1 {
-    font-size: clamp(1.65rem, 3.1vw, 2.55rem);
-    color: var(--estate-ink);
-    text-wrap: initial;
-}
-
-.masthead-content {
-    display: grid;
-    gap: .7rem;
-}
-
-.masthead-content h1,
-.masthead-content .masthead-caption {
-    margin: 0;
-}
-
-.masthead-content .masthead-caption {
-    color: var(--estate-muted);
-    font-size: .87rem;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
 }
 
 /* Place Streamlit's typing counter below its field, outside the editable area. */
@@ -431,20 +310,14 @@
 }
 
 @container estate-content (width <= 44rem) {
-    .st-key-app_banner [data-testid="stHorizontalBlock"],
     .st-key-prediction_workspace [data-testid="stHorizontalBlock"]:has(.st-key-prediction_form),
     .st-key-analysis_figures [data-testid="stHorizontalBlock"] {
         flex-direction: column;
     }
 
-    .st-key-app_banner [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
     .st-key-prediction_workspace [data-testid="stHorizontalBlock"]:has(.st-key-prediction_form) > [data-testid="stColumn"],
     .st-key-analysis_figures [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
         width: 100%;
-    }
-
-    .st-key-banner_scene {
-        padding-top: 0;
     }
 
     .st-key-analysis_summary [data-testid="stHorizontalBlock"],

@@ -33,7 +33,9 @@ docker compose ps
 
 Mở [http://localhost:8501](http://localhost:8501) hoặc cổng đã đặt trong `APP_PORT`. Compose khởi động MySQL 8.0 và ứng dụng Streamlit. Lần đầu, ứng dụng tạo bảng, nạp dữ liệu Melbourne và tạo tài khoản quản trị. Mô hình Melbourne được huấn luyện trong quá trình build image.
 
-Ở màn giới thiệu **Melbourne Studio**, chọn **Vào công cụ định giá** để mở bản Streamlit thật. Trong **Dự đoán → Mẫu 3D** có thư viện kiến trúc minh họa. Trang giới thiệu và thư viện hiện ảnh trước; nút **Xem mô hình 3D** tải mô hình tương tác nếu trình duyệt hỗ trợ WebGL. Phối cảnh không lấy từ dữ liệu giao dịch và không ảnh hưởng giá dự đoán.
+Ở màn giới thiệu **Melbourne Studio**, chọn **Vào công cụ định giá → Dự đoán → Mẫu 3D** để mở thư viện chín mẫu kiến trúc. Chọn mẫu rồi bấm **Xem mô hình 3D** để xoay và thu phóng. Nút **Tham quan nhà 3D** mở chế độ xem nội thất. Các mẫu kiến trúc dùng để minh họa và độc lập với dữ liệu định giá.
+
+Xem [nguồn Blender và quy trình cập nhật tài nguyên 3D](tools/architecture/README.md), cùng [ảnh chụp và kết quả kiểm tra tám mẫu](tools/architecture/review/gallery/README.md).
 
 | Tác vụ | Lệnh hoặc cấu hình |
 | --- | --- |
@@ -112,6 +114,7 @@ Nguồn trực tuyến có thể là liên kết trực tiếp đến CSV hoặc
 | [`ml_pipeline/`](ml_pipeline/) | Mã ứng dụng, pipeline huấn luyện, dữ liệu đã chia, cấu hình và kiểm thử. |
 | [`docs/`](docs/) | Tài liệu yêu cầu, kiến trúc, cơ sở dữ liệu, nguồn dữ liệu và triển khai. |
 | [`report/`](report/) | Báo cáo LaTeX, hình minh họa, sơ đồ và ảnh giao diện. |
+| [`tools/architecture/`](tools/architecture/) | Nguồn Blender, mã trình xem Three.js và kết quả kiểm tra mô hình. |
 | [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml) | Định nghĩa image ứng dụng, dịch vụ Streamlit và MySQL, cổng và volume. |
 | [`docker/entrypoint.sh`](docker/entrypoint.sh) | Chờ MySQL, khởi tạo dữ liệu và chạy Streamlit khi container khởi động. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Chạy pytest với MySQL và kiểm tra ứng dụng khởi động bằng Docker Compose. |
@@ -173,5 +176,5 @@ Bộ kiểm thử bao gồm xử lý dữ liệu, AutoML, xác thực, truy cậ
 - [Lược đồ và thao tác MySQL](docs/03_CoSoDuLieu.md)
 - [Nguồn và mô tả dữ liệu](docs/04_NguonDuLieu.md)
 - [Triển khai và vận hành](docs/05_TrienKhai.md)
-- [Nhật ký pipeline Machine Learning](ml_pipeline/PIPELINE.md)
+- [Notebook phân tích và huấn luyện](ml_pipeline/Housing_Price_Analysis.ipynb)
 - [Giấy phép MIT](LICENSE)
