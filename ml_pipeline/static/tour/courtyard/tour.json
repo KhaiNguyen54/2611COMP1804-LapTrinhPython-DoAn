@@ -1,0 +1,452 @@
+{
+  "title": "Nhà sân trong · M01",
+  "subtitle": "Căn mẫu một tầng · Melbourne",
+  "bounds": [
+    -7.1,
+    -8,
+    7.1,
+    8.65
+  ],
+  "rooms": [
+    {
+      "id": "front",
+      "label": "Sân trước",
+      "bounds": [
+        -6.2,
+        6.45,
+        6.2,
+        8.5
+      ]
+    },
+    {
+      "id": "foyer",
+      "label": "Sảnh",
+      "bounds": [
+        -5.67,
+        3.0,
+        -3.21,
+        6.32
+      ]
+    },
+    {
+      "id": "hall",
+      "label": "Hành lang kính",
+      "bounds": [
+        -5.67,
+        -6.35,
+        -2.7,
+        3.0
+      ]
+    },
+    {
+      "id": "court",
+      "label": "Sân trong",
+      "bounds": [
+        -2.7,
+        -3.25,
+        3.3,
+        3.0
+      ]
+    },
+    {
+      "id": "living",
+      "label": "Phòng khách",
+      "bounds": [
+        -3.2,
+        3.0,
+        0.65,
+        6.32
+      ]
+    },
+    {
+      "id": "dining",
+      "label": "Phòng ăn",
+      "bounds": [
+        0.65,
+        3.0,
+        5.75,
+        6.32
+      ]
+    },
+    {
+      "id": "kitchen",
+      "label": "Bếp",
+      "bounds": [
+        3.3,
+        -3.25,
+        5.75,
+        3.0
+      ]
+    },
+    {
+      "id": "bed",
+      "label": "Phòng ngủ",
+      "bounds": [
+        -2.7,
+        -6.35,
+        2.3,
+        -3.25
+      ]
+    },
+    {
+      "id": "bath",
+      "label": "Phòng tắm",
+      "bounds": [
+        2.3,
+        -6.35,
+        5.75,
+        -3.25
+      ]
+    }
+  ],
+  "stations": [
+    {
+      "id": "exterior",
+      "label": "Sân trước",
+      "room": "front",
+      "position": [
+        -4.35,
+        1.62,
+        8.22
+      ],
+      "lookAt": [
+        0,
+        1.5,
+        5.3
+      ],
+      "description": "Gạch xếp mạch, kính lùi sau lam gỗ và lối vào lát đá."
+    },
+    {
+      "id": "porch",
+      "label": "Bậc cửa",
+      "room": "front",
+      "position": [
+        -4.35,
+        1.67,
+        6.65
+      ],
+      "lookAt": [
+        -4.35,
+        1.6,
+        4.55
+      ],
+      "description": "Từ sân trước bước qua cửa gỗ vào sảnh.",
+      "hidden": true
+    },
+    {
+      "id": "entry",
+      "label": "Sảnh",
+      "room": "foyer",
+      "position": [
+        -4.35,
+        1.67,
+        5.27
+      ],
+      "lookAt": [
+        -2.6,
+        1.32,
+        3.32
+      ],
+      "description": "Tủ đựng áo và ghế băng sát tường, nhìn xuyên sang vườn giữa."
+    },
+    {
+      "id": "hall",
+      "label": "Hành lang kính",
+      "room": "hall",
+      "position": [
+        -4.35,
+        1.67,
+        0.82
+      ],
+      "lookAt": [
+        0.7,
+        1.22,
+        -0.64
+      ],
+      "description": "Lối đi dọc sân trong, nối sảnh với phòng ngủ."
+    },
+    {
+      "id": "court",
+      "label": "Sân trong",
+      "room": "court",
+      "position": [
+        -1.73,
+        1.62,
+        0.82
+      ],
+      "lookAt": [
+        1.1,
+        1.4,
+        -1.37
+      ],
+      "description": "Vườn lộ thiên với một cây tán mảnh và ghế ngồi dưới mái đua."
+    },
+    {
+      "id": "courtdoor",
+      "label": "Cửa trượt",
+      "room": "court",
+      "position": [
+        -1.73,
+        1.65,
+        2.74
+      ],
+      "lookAt": [
+        -1.1,
+        1.3,
+        5.32
+      ],
+      "description": "Ngưỡng cửa thông vào phòng khách.",
+      "hidden": true
+    },
+    {
+      "id": "living",
+      "label": "Phòng khách",
+      "room": "living",
+      "position": [
+        -1.73,
+        1.67,
+        3.69
+      ],
+      "lookAt": [
+        -0.35,
+        1.15,
+        5.58
+      ],
+      "description": "Sofa vải, bàn trà và tường gạch sáng hướng về sân trong.",
+      "image": true
+    },
+    {
+      "id": "dining",
+      "label": "Phòng ăn",
+      "room": "dining",
+      "position": [
+        2.87,
+        1.67,
+        3.68
+      ],
+      "lookAt": [
+        1.85,
+        1.17,
+        5.26
+      ],
+      "description": "Bàn ăn sáu chỗ, đèn thả và cửa kính nhìn ra sân trước."
+    },
+    {
+      "id": "kitchenturn",
+      "label": "Lối bếp",
+      "room": "dining",
+      "position": [
+        4.64,
+        1.67,
+        3.66
+      ],
+      "lookAt": [
+        4.91,
+        1.32,
+        0.0
+      ],
+      "description": "Lối giữa phòng ăn và bếp.",
+      "hidden": true
+    },
+    {
+      "id": "kitchen",
+      "label": "Bếp",
+      "room": "kitchen",
+      "position": [
+        4.62,
+        1.67,
+        1.93
+      ],
+      "lookAt": [
+        5.01,
+        1.17,
+        -0.89
+      ],
+      "description": "Bếp chữ L với đảo đá, hệ tủ veneer và cửa sổ bên bồn rửa."
+    },
+    {
+      "id": "pantryA",
+      "label": "Lối tránh tủ bếp",
+      "room": "kitchen",
+      "position": [
+        4.62,
+        1.67,
+        -0.79
+      ],
+      "lookAt": [
+        4.62,
+        1.32,
+        -3.42
+      ],
+      "description": "Lối quanh tủ bếp.",
+      "hidden": true
+    },
+    {
+      "id": "pantryB",
+      "label": "Lối tránh tủ bếp",
+      "room": "kitchen",
+      "position": [
+        3.96,
+        1.67,
+        -1.39
+      ],
+      "lookAt": [
+        4.62,
+        1.32,
+        -3.42
+      ],
+      "description": "Lối quanh tủ bếp.",
+      "hidden": true
+    },
+    {
+      "id": "pantryC",
+      "label": "Lối tránh tủ bếp",
+      "room": "kitchen",
+      "position": [
+        3.96,
+        1.67,
+        -2.5
+      ],
+      "lookAt": [
+        4.62,
+        1.32,
+        -3.42
+      ],
+      "description": "Lối quanh tủ bếp.",
+      "hidden": true
+    },
+    {
+      "id": "bathturn",
+      "label": "Sảnh phòng tắm",
+      "room": "kitchen",
+      "position": [
+        4.62,
+        1.67,
+        -2.46
+      ],
+      "lookAt": [
+        4.62,
+        1.32,
+        -4.7
+      ],
+      "description": "Ngưỡng cửa phòng tắm.",
+      "hidden": true
+    },
+    {
+      "id": "bath",
+      "label": "Phòng tắm",
+      "room": "bath",
+      "position": [
+        4.62,
+        1.67,
+        -4.13
+      ],
+      "lookAt": [
+        3.45,
+        1.28,
+        -5.65
+      ],
+      "description": "Lavabo treo, gạch chống trượt, vách kính phòng tắm đứng."
+    },
+    {
+      "id": "nightturn",
+      "label": "Hành lang phía phòng ngủ",
+      "room": "hall",
+      "position": [
+        -4.35,
+        1.67,
+        -4.71
+      ],
+      "lookAt": [
+        -1.5,
+        1.32,
+        -4.71
+      ],
+      "description": "Lối vào phòng ngủ.",
+      "hidden": true
+    },
+    {
+      "id": "bed",
+      "label": "Phòng ngủ",
+      "room": "bed",
+      "position": [
+        -1.6,
+        1.67,
+        -4.71
+      ],
+      "lookAt": [
+        0.23,
+        1.14,
+        -5.61
+      ],
+      "description": "Giường đôi, tủ âm và kính cao lấy sáng từ vườn sau.",
+      "image": true
+    }
+  ],
+  "links": [
+    [
+      "exterior",
+      "porch"
+    ],
+    [
+      "porch",
+      "entry"
+    ],
+    [
+      "entry",
+      "hall"
+    ],
+    [
+      "hall",
+      "court"
+    ],
+    [
+      "court",
+      "courtdoor"
+    ],
+    [
+      "courtdoor",
+      "living"
+    ],
+    [
+      "living",
+      "dining"
+    ],
+    [
+      "dining",
+      "kitchenturn"
+    ],
+    [
+      "kitchenturn",
+      "kitchen"
+    ],
+    [
+      "kitchen",
+      "pantryA"
+    ],
+    [
+      "pantryA",
+      "pantryB"
+    ],
+    [
+      "pantryB",
+      "pantryC"
+    ],
+    [
+      "pantryC",
+      "bathturn"
+    ],
+    [
+      "bathturn",
+      "bath"
+    ],
+    [
+      "hall",
+      "nightturn"
+    ],
+    [
+      "nightturn",
+      "bed"
+    ]
+  ]
+}

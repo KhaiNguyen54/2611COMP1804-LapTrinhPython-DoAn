@@ -15,12 +15,18 @@ import ui_architecture
 import ui_auth
 import ui_custom
 import ui_studio
+import ui_tour
 import ui_manage
 from validation import HOUSE_LIMITS, PROPERTY_TYPES
 
 BASE = pathlib.Path(__file__).parent
 st.set_page_config(page_title="Melbourne Studio · Dự đoán giá nhà", page_icon="🏠", layout="wide")
 st.html(BASE / ".streamlit" / "dashboard.css")
+
+if st.session_state.get("studio_tour_open", False):
+    ui_studio.keep_workspace_state()
+    ui_tour.render()
+    st.stop()
 
 if not st.session_state.get("studio_workspace_open", False):
     ui_studio.keep_workspace_state()
@@ -168,6 +174,8 @@ if tab == "Dự đoán":
     render_prediction(user, db_ok, db_msg)
     with st.expander("Mẫu 3D", key="architecture_gallery", on_change="rerun") as gallery:
         if gallery.open:
+            if ui_tour.available_houses():
+                st.button("Tham quan nhà 3D", key="gallery_open_tour", on_click=ui_tour.open_tour)
             ui_architecture.render()
 
 # ------------------------------------------------------------------ phân tích

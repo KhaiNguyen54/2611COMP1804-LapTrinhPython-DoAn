@@ -1,0 +1,432 @@
+{
+  "id": "arden-terrace",
+  "title": "Arden Terrace",
+  "stations": [
+    {
+      "id": "street",
+      "label": "Mặt tiền",
+      "position": [
+        -3.65,
+        1.7,
+        13.42
+      ],
+      "lookAt": [
+        -0.11,
+        2.22,
+        8.97
+      ],
+      "description": "Mặt tiền Victorian một tầng: gạch hai tông, lan can sắt đúc, mái hiên kẽm cong.",
+      "show": true
+    },
+    {
+      "id": "gate",
+      "label": "Cổng Arden",
+      "position": [
+        2.02,
+        1.7,
+        11.35
+      ],
+      "lookAt": [
+        1.96,
+        1.55,
+        8.73
+      ],
+      "description": "Cổng mở dẫn qua bậc đá xanh và hiên gạch tessellated.",
+      "show": true
+    },
+    {
+      "id": "veranda",
+      "label": "Hiên trước",
+      "position": [
+        2.03,
+        1.81,
+        9.53
+      ],
+      "lookAt": [
+        2.04,
+        1.55,
+        7.27
+      ],
+      "description": "Hiên giữ nhịp cột sắt, cửa sổ sash và lối vào bên hông.",
+      "show": true
+    },
+    {
+      "id": "hall",
+      "label": "Sảnh / hành lang",
+      "position": [
+        2.045,
+        1.81,
+        7.33
+      ],
+      "lookAt": [
+        2.048,
+        1.55,
+        -0.72
+      ],
+      "description": "Hành lang rộng khoảng 1,1 m chạy bên ba phòng riêng.",
+      "show": true
+    },
+    {
+      "id": "primary-door",
+      "label": "Cửa phòng ngủ",
+      "position": [
+        2.04,
+        1.81,
+        5.34
+      ],
+      "lookAt": [
+        0.15,
+        1.55,
+        5.34
+      ],
+      "description": "Lối rẽ từ hành lang vào phòng ngủ chính.",
+      "show": false
+    },
+    {
+      "id": "primary",
+      "label": "Phòng ngủ chính",
+      "position": [
+        0.614,
+        1.81,
+        5.34
+      ],
+      "lookAt": [
+        -0.86,
+        1.55,
+        7.4
+      ],
+      "description": "Giường đôi, hai tủ đầu giường, lò sưởi cũ và cửa sổ sash ra hiên.",
+      "show": true
+    },
+    {
+      "id": "study-door",
+      "label": "Cửa phòng làm việc",
+      "position": [
+        2.04,
+        1.81,
+        2.9
+      ],
+      "lookAt": [
+        0,
+        1.55,
+        2.9
+      ],
+      "description": "Lối rẽ vào phòng làm việc kiêm phòng khách ngủ lại.",
+      "show": false
+    },
+    {
+      "id": "study",
+      "label": "Phòng làm việc",
+      "position": [
+        0.566,
+        1.81,
+        2.9
+      ],
+      "lookAt": [
+        -1.19,
+        1.55,
+        2.5
+      ],
+      "description": "Bàn viết gỗ tần bì, tủ sách mở và giường ghế cho khách.",
+      "show": true
+    },
+    {
+      "id": "bath-door",
+      "label": "Cửa phòng tắm",
+      "position": [
+        2.04,
+        1.81,
+        -0.88
+      ],
+      "lookAt": [
+        0.38,
+        1.55,
+        -0.88
+      ],
+      "description": "Lối rẽ vào phòng tắm.",
+      "show": false
+    },
+    {
+      "id": "bath",
+      "label": "Phòng tắm",
+      "position": [
+        0.612,
+        1.81,
+        -0.88
+      ],
+      "lookAt": [
+        -1.39,
+        1.55,
+        -1.18
+      ],
+      "description": "Sàn gạch, bồn tắm oval, vòi mưa, lavabo đặt bàn và tủ khăn.",
+      "show": true
+    },
+    {
+      "id": "extension",
+      "label": "Ngưỡng nhà sau",
+      "position": [
+        2.04,
+        1.81,
+        -3.19
+      ],
+      "lookAt": [
+        -0.7,
+        1.55,
+        -4.73
+      ],
+      "description": "Qua khung cửa tới phần nhà mới: bếp, bàn ăn và phòng khách nối liền.",
+      "show": true
+    },
+    {
+      "id": "kitchen",
+      "label": "Bếp",
+      "position": [
+        0.416,
+        1.81,
+        -3.2
+      ],
+      "lookAt": [
+        -1.62,
+        1.55,
+        -4.15
+      ],
+      "description": "Bếp chạy một vế, có đảo đá, tay nắm đồng và kệ mở.",
+      "show": true
+    },
+    {
+      "id": "dining",
+      "label": "Bàn ăn",
+      "position": [
+        2.12,
+        1.81,
+        -5.5
+      ],
+      "lookAt": [
+        0.83,
+        1.55,
+        -4.77
+      ],
+      "description": "Bàn bốn ghế dưới chụp đèn giấy, chừa lối đi bên phải.",
+      "show": true
+    },
+    {
+      "id": "living",
+      "label": "Phòng khách",
+      "position": [
+        1.37,
+        1.81,
+        -7.41
+      ],
+      "lookAt": [
+        -1.64,
+        1.55,
+        -7.23
+      ],
+      "description": "Sofa linen, bàn đá và cửa kính cao mở ra sân sau.",
+      "show": true
+    },
+    {
+      "id": "rear-door",
+      "label": "Cửa ra sân",
+      "position": [
+        1.986,
+        1.81,
+        -8.47
+      ],
+      "lookAt": [
+        1.984,
+        1.55,
+        -11.8
+      ],
+      "description": "Qua cửa kính trượt thật, ngưỡng thấp nối sàn gỗ với hiên.",
+      "show": false
+    },
+    {
+      "id": "garden",
+      "label": "Vườn sau",
+      "position": [
+        1.96,
+        1.67,
+        -11.45
+      ],
+      "lookAt": [
+        -1.46,
+        1.55,
+        -11.93
+      ],
+      "description": "Sàn gỗ ngoài trời, bồn rau đá xanh và vườn nhỏ có hàng rào.",
+      "show": true
+    }
+  ],
+  "rooms": [
+    {
+      "id": "street",
+      "label": "Lối vào",
+      "bounds": [
+        -2.7,
+        10.48,
+        2.69,
+        11.51
+      ]
+    },
+    {
+      "id": "veranda",
+      "label": "Hiên",
+      "bounds": [
+        -2.67,
+        8.77,
+        2.65,
+        10.45
+      ]
+    },
+    {
+      "id": "primary",
+      "label": "Phòng ngủ",
+      "bounds": [
+        -2.57,
+        4.24,
+        1.33,
+        8.62
+      ]
+    },
+    {
+      "id": "study",
+      "label": "Phòng làm việc",
+      "bounds": [
+        -2.57,
+        0.62,
+        1.33,
+        4.09
+      ]
+    },
+    {
+      "id": "bath",
+      "label": "Phòng tắm",
+      "bounds": [
+        -2.57,
+        -2.48,
+        1.33,
+        0.46
+      ]
+    },
+    {
+      "id": "hall",
+      "label": "Hành lang",
+      "bounds": [
+        1.5,
+        -2.57,
+        2.58,
+        8.62
+      ]
+    },
+    {
+      "id": "kitchen",
+      "label": "Bếp",
+      "bounds": [
+        -2.57,
+        -5.65,
+        0.42,
+        -2.67
+      ]
+    },
+    {
+      "id": "dining",
+      "label": "Bàn ăn",
+      "bounds": [
+        0.46,
+        -5.65,
+        2.57,
+        -2.67
+      ]
+    },
+    {
+      "id": "living",
+      "label": "Phòng khách",
+      "bounds": [
+        -2.57,
+        -8.77,
+        2.57,
+        -5.7
+      ]
+    },
+    {
+      "id": "garden",
+      "label": "Hiên và vườn sau",
+      "bounds": [
+        -2.69,
+        -13.11,
+        2.68,
+        -8.92
+      ]
+    }
+  ],
+  "links": [
+    [
+      "street",
+      "gate"
+    ],
+    [
+      "gate",
+      "veranda"
+    ],
+    [
+      "veranda",
+      "hall"
+    ],
+    [
+      "hall",
+      "primary-door"
+    ],
+    [
+      "primary-door",
+      "study-door"
+    ],
+    [
+      "study-door",
+      "bath-door"
+    ],
+    [
+      "bath-door",
+      "extension"
+    ],
+    [
+      "extension",
+      "dining"
+    ],
+    [
+      "dining",
+      "living"
+    ],
+    [
+      "living",
+      "rear-door"
+    ],
+    [
+      "rear-door",
+      "garden"
+    ],
+    [
+      "primary-door",
+      "primary"
+    ],
+    [
+      "study-door",
+      "study"
+    ],
+    [
+      "bath-door",
+      "bath"
+    ],
+    [
+      "extension",
+      "kitchen"
+    ]
+  ],
+  "bounds": [
+    -4.85,
+    -13.22,
+    4.85,
+    13.9
+  ]
+}
