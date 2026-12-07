@@ -1,7 +1,7 @@
 % Báo cáo đồ án (bản chính thức duy nhất).
 % Biên dịch bằng XeLaTeX (ít nhất hai lượt để mục lục, danh mục hình/bảng và tham chiếu chéo khớp):
 %   cd report && xelatex main.tex && xelatex main.tex
-% Hình phân tích sinh bằng: python make_figures.py; hình mô hình ở ../ml_pipeline/figures/; sơ đồ ở figures/ (xem figures/ve-so-do.sh).
+% Hình phân tích và sơ đồ ở figures/. Hình đánh giá mô hình ở ../ml_pipeline/figures/.
 \documentclass[12pt,a4paper]{report}
 
 \usepackage{fontspec}
@@ -84,7 +84,7 @@
 % ---------- hình, bảng, mã ----------
 \captionsetup{font=small,labelfont=bf,labelsep=period,justification=centering,singlelinecheck=false,width=0.92\linewidth}
 \captionsetup[table]{skip=6pt}
-% Ảnh mã trong figures/code/, tạo bằng make_code_images.py.
+% Ảnh mã nguồn ở figures/code/.
 \newcommand{\codeimage}[1]{%
   \par\noindent\makebox[\linewidth][c]{%
     \includegraphics[width=0.96\linewidth]{figures/code/#1.png}}%
