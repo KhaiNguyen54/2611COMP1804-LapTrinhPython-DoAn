@@ -33,7 +33,7 @@ docker compose ps
 
 Mở [http://localhost:8501](http://localhost:8501) hoặc cổng đã đặt trong `APP_PORT`. Compose khởi động MySQL 8.0 và ứng dụng Streamlit. Lần đầu, ứng dụng tạo bảng, nạp dữ liệu Melbourne và tạo tài khoản quản trị. Mô hình Melbourne được huấn luyện trong quá trình build image.
 
-Ở màn giới thiệu **Melbourne Studio**, chọn **Vào công cụ định giá → Dự đoán → Mẫu 3D** để mở thư viện chín mẫu kiến trúc. Chọn mẫu rồi bấm **Xem mô hình 3D** để xoay và thu phóng. Nút **Tham quan nhà 3D** mở chế độ xem nội thất. Các mẫu kiến trúc dùng để minh họa và độc lập với dữ liệu định giá.
+Ở màn giới thiệu **Melbourne Studio**, chọn **Vào công cụ định giá → Mẫu 3D** để mở thư viện chín mẫu kiến trúc. Chọn mẫu rồi bấm **Xem mô hình 3D** để xoay và thu phóng. Nút **Tham quan nhà 3D** mở chế độ xem nội thất. Các mẫu kiến trúc dùng để minh họa và độc lập với dữ liệu định giá.
 
 Xem [nguồn Blender và quy trình cập nhật tài nguyên 3D](tools/architecture/README.md), cùng [ảnh chụp và kết quả kiểm tra tám mẫu](tools/architecture/review/gallery/README.md).
 

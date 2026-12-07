@@ -1,5 +1,4 @@
 :root {
-    /* The Streamlit toolbar is overlaid above the page (60 px at the default font size). */
     --studio-top-clearance: max(4.5rem, 72px);
     --estate-forest: #1d392f;
     --estate-ink: light-dark(#21382f, #e4eee7);
@@ -340,7 +339,6 @@
     }
 }
 
-/* Melbourne Studio uses the real workspace without the old decorative banner. */
 .st-key-studio_header {
     padding: .25rem 0 .95rem;
     border-bottom: 1px solid var(--estate-line);
@@ -352,7 +350,7 @@
 .st-key-studio_header [data-testid="stColumn"] { min-width: 0; }
 .mel-studio-brand .mel-cover-lockup { display: flex; align-items: center; gap: .75rem; }
 .mel-studio-brand strong { display: block; font: 700 clamp(1.08rem, 2.5vw, 1.65rem)/1.15 Georgia,serif; }
-.mel-studio-brand small,.studio-eyebrow,.studio-workspace-intro > p {
+.mel-studio-brand small {
     font: 700 .7rem/1.4 system-ui,sans-serif;
     letter-spacing: .13em;
     color: var(--estate-muted);
@@ -385,58 +383,8 @@
     border-left: 1px solid currentColor;
     border-top: 1px solid currentColor;
 }
-.studio-workspace-intro { padding: clamp(.75rem, 2.7cqi, 2.2rem) 0 .14rem; }
-.studio-workspace-intro > p,.studio-eyebrow { margin: 0; }
-.studio-workspace-intro > p > span {
-    display: inline-block;
-    width: 1.7rem;
-    margin: 0 .5rem .22em;
-    border-top: 1px solid var(--estate-muted);
-}
-.studio-workspace-intro h1 {
-    color: var(--estate-ink);
-    font: 700 clamp(2.1rem, 5.1cqi, 4.15rem)/1.05 var(--estate-newsprint);
-    letter-spacing: -.045em;
-    padding: 0;
-    margin: .34rem 0 .55rem;
-    text-wrap: balance;
-}
-.studio-workspace-intro > div { color: var(--estate-muted); max-width: 54ch; }
-.st-key-prediction_result .stMetricValue { font-variant-numeric: tabular-nums; }
-.st-key-architecture_gallery { margin-top: .42rem; }
 @media (max-width: 640px) {
     .st-key-studio_header [data-testid="stHorizontalBlock"] { gap: .4rem; }
     .st-key-studio_header [data-testid="stColumn"]:last-child { flex: 0 0 6.25rem; width: 6.25rem; }
     .mel-studio-brand .mel-cover-lockup { gap: .4rem; }
-}
-
-/* The architecture choices stay visible, including on touch screens. */
-.st-key-architecture_selection [role="radiogroup"] {
-    display: grid;
-    grid-template-columns: repeat(3,minmax(0,1fr));
-    gap: .35rem;
-}
-.st-key-architecture_selection [data-testid="stRadioOption"] {
-    margin: 0;
-    min-width: 0;
-    min-height: 2.75rem;
-    padding: .42rem .55rem;
-    border: 1px solid var(--estate-line);
-    border-radius: .48rem;
-    background: var(--estate-paper);
-}
-.st-key-architecture_selection [data-testid="stRadioOption"] > div:first-child { flex-shrink: 0; }
-.st-key-architecture_selection [data-testid="stRadioOption"] p {
-    font-size: .86rem;
-    white-space: normal;
-    line-height: 1.25;
-}
-.st-key-architecture_selection [data-testid="stRadioOption"][data-selected="true"] {
-    border-color: light-dark(#537768,#81aa91);
-    background: light-dark(#eaf2e7,#2e493b);
-}
-@media (max-width: 600px) {
-    .st-key-architecture_selection [role="radiogroup"] {
-        grid-template-columns: repeat(2,minmax(0,1fr));
-    }
 }

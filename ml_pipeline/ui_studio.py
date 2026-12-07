@@ -49,23 +49,11 @@ def render_intro():
                 st.button("Vào công cụ định giá", key="intro_enter", type="primary",
                           on_click=enter_workspace, width="content")
                 if ui_tour.available_houses():
-                    st.button("Tham quan nhà 3D", key="intro_tour", on_click=ui_tour.open_tour,
-                              width="content")
+                    st.button("Tham quan nhà 3D", key="intro_tour", on_click=ui_tour.open_tour, width="content")
                 st.html('<p class="mel-cover-disclaimer">Dữ liệu lịch sử 2016–2017 · Kết quả chỉ để tham khảo</p>')
 
             with right.container(key="intro_visual"):
-                st.html("""
-                <div class="mel-plate-top">
-                  <div><small>HỒ SƠ KIẾN TRÚC</small><strong>Biệt thự sân trong</strong></div>
-                  <span>MEL · 01</span>
-                </div>
-                """)
-                ui_architecture.render_model("courtyard", "Biệt thự sân trong", key="intro_house", hero=True)
-                st.html("""
-                <div class="mel-plate-bottom">
-                  <span><i></i> PHỐI CẢNH 3D</span><span>MINH HỌA KIẾN TRÚC</span>
-                </div>
-                """)
+                ui_architecture.render_model("courtyard", "Nhà sân trong", key="intro_house")
         st.html("""
         <footer class="mel-cover-footer">
           <span>01 / GIỚI THIỆU</span>
@@ -79,13 +67,3 @@ def render_masthead():
         left, right = st.columns([4, 1.6], vertical_alignment="center")
         left.html(f'<header class="mel-studio-brand">{_BRAND}</header>')
         right.button("Giới thiệu", key="studio_return", on_click=return_intro, width="stretch")
-
-
-def render_prediction_heading():
-    st.html("""
-    <section class="studio-workspace-intro">
-      <p>MELBOURNE, ÚC <span></span> 02 / DỰ ĐOÁN</p>
-      <h1>Ước tính giá nhà</h1>
-      <div>Thay đổi thông tin căn nhà để cập nhật giá và khoảng ước lượng.</div>
-    </section>
-    """)

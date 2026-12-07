@@ -13,7 +13,9 @@
 | 8. Tháp căn hộ | [.blend](../../sources/gallery/tower.blend) | [.glb](../../../../ml_pipeline/static/architecture/tower.glb) | [.webp](../../../../ml_pipeline/static/architecture/tower.webp) | [PNG](tower.png) | 1404104 | 0.80 |
 | 9. Tòa nhà hỗn hợp | [.blend](../../sources/gallery/mixed-use.blend) | [.glb](../../../../ml_pipeline/static/architecture/mixed-use.glb) | [.webp](../../../../ml_pipeline/static/architecture/mixed-use.webp) | [PNG](mixed-use.png) | 947804 | 0.66 |
 
-## Đối chiếu Nhà sân trong
+## Tài nguyên Nhà sân trong
 
-- `courtyard.glb` trùng bản gốc, SHA-256 `58e33e8c25b3b7288a20461785bcb283cd2ae4261dd5c85cafee78a140835cb5`.
-- `courtyard.webp` trùng bản gốc, SHA-256 `a393ed2ebf8d78f1c64c5b16def89301db87bd31ced6e0f356462acfad902a57`.
+Mẫu số 1 dùng bộ tài nguyên từ tour Nhà sân trong.
+
+- `courtyard.glb`: SHA-256 `d95fe602ef68976a162cb1b2900944d9b4a6859f3e5d769015894ded22b67a66`.
+- `courtyard.webp`: SHA-256 `5d5098226fde097176fe6a482f42d391f5840b7ea8a09a7f53115fb0d24aac26`.
