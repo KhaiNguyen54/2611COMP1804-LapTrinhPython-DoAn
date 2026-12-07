@@ -97,7 +97,7 @@ Tiêu chí đạt:
 
 ### Dữ liệu trực tuyến
 Tab "Dữ liệu của bạn" có thể lấy dữ liệu từ Internet: dán đường dẫn trực tiếp tới CSV/JSON, hoặc tìm và nạp bộ dữ liệu từ cổng CKAN (mặc định data.gov.au, hoặc nhập địa chỉ CKAN khác).
-- Chỉ người dùng đã đăng nhập mới dùng được, vì máy chủ ứng dụng tự gọi địa chỉ do người dùng nhập.
+- Chỉ quản trị viên được lấy dữ liệu từ URL hoặc CKAN vì máy chủ ứng dụng tự kết nối tới địa chỉ được nhập. Quyền này không áp dụng cho việc tải tệp CSV từ máy: khách và người dùng thường vẫn có thể tải CSV lên để huấn luyện thử.
 - Chống SSRF: chỉ http/https và cổng 80/443/8080/8443; không user:pass@; mọi IP của tên miền phải là IP công cộng (chặn localhost, mạng nội bộ, 169.254.169.254…); kết nối thẳng tới IP đã kiểm tra; kiểm tra lại từng chặng chuyển hướng (tối đa 3, không hạ https xuống http).
 - Giới hạn 20 MB, 15 giây mỗi thao tác mạng, 40 giây tổng; trang web (HTML) và JSON không có danh sách bản ghi bị từ chối với thông điệp dễ hiểu.
 - Hiển thị nguồn, giấy phép (nếu cổng cung cấp) và thời điểm lấy; kết quả được lưu đệm 10 phút để không gọi lặp.
