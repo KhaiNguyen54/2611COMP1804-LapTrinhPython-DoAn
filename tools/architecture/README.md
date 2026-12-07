@@ -1,12 +1,12 @@
 # Thư viện kiến trúc 3D Melbourne Studio
 
-Thư viện có chín mẫu kiến trúc. Tại trang giới thiệu, chọn **Vào công cụ định giá → Dự đoán → Mẫu 3D**. Chọn mẫu rồi bấm **Xem mô hình 3D** để tải GLB, xoay và thu phóng. Trình xem hiển thị ảnh WebP ban đầu và dùng lại ảnh khi WebGL không khả dụng. Các mẫu kiến trúc dùng để minh họa và độc lập với dữ liệu định giá.
+Thư viện có chín mẫu kiến trúc. Tại trang giới thiệu, chọn **Vào công cụ định giá → Mẫu 3D**. Chọn mẫu rồi bấm **Xem mô hình 3D** để tải GLB, xoay và thu phóng. Trình xem hiển thị ảnh WebP ban đầu và dùng lại ảnh khi WebGL không khả dụng. Các mẫu kiến trúc dùng để minh họa và độc lập với dữ liệu định giá.
 
 ## Nguồn mô hình
 
 | Phạm vi | Tệp nguồn và tài nguyên |
 | --- | --- |
-| Mẫu 1, Nhà sân trong | Trang giới thiệu và thư viện dùng chung [courtyard.glb](../../ml_pipeline/static/architecture/courtyard.glb) và [courtyard.webp](../../ml_pipeline/static/architecture/courtyard.webp). Xem [ghi chú nguồn và quy trình dựng lại](STUDIO-COURTYARD.md). |
+| Mẫu 1, Nhà sân trong | Trang giới thiệu và thư viện dùng chung [courtyard.glb](../../ml_pipeline/static/architecture/courtyard.glb) và [courtyard.webp](../../ml_pipeline/static/architecture/courtyard.webp). Cặp tài nguyên này dùng cùng mô hình và ảnh ngoại thất của tour Nhà sân trong. Xem [nguồn Blender và hướng dẫn xuất tệp](sources/tour/courtyard/README.md). |
 | Mẫu 2–9 | Chỉnh trực tiếp tám tệp Blender trong [sources/gallery/](sources/gallery/). Mỗi tên tệp tương ứng một cặp GLB và WebP trong [thư mục tài nguyên của ứng dụng](../../ml_pipeline/static/architecture/). |
 | Tour nội thất | Nguồn Blender, ảnh và dữ liệu di chuyển có quy trình riêng trong [hướng dẫn tour](TOUR.md). |
 
@@ -34,4 +34,4 @@ npm ci
 npx --no-install esbuild viewer.js --bundle --format=esm --minify --legal-comments=inline --outfile=../../ml_pipeline/static/architecture/viewer.bundle.js
 ```
 
-Khi cập nhật mã trình xem, đưa cả `viewer.js` và `viewer.bundle.js` vào cùng thay đổi. [Component Streamlit](../../ml_pipeline/ui_architecture.py) đọc bundle này khi chạy. Tour dùng bundle riêng theo [hướng dẫn tour](TOUR.md).
+Khi cập nhật mã trình xem, đưa cả `viewer.js` và `viewer.bundle.js` vào cùng thay đổi. [Component Streamlit](../../ml_pipeline/ui_architecture.py) đọc bundle này khi chạy. Trình xem dùng [MeshoptDecoder](../../ml_pipeline/static/tour/MESHOPTIMIZER-LICENSE.txt) để đọc mẫu Nhà sân trong. Tour dùng bundle riêng theo [hướng dẫn tour](TOUR.md).

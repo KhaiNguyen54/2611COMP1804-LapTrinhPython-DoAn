@@ -64,6 +64,9 @@ def test_melbourne_studio_cover_and_return(monkeypatch):
     assert not at.exception
     assert at.number_input(key="pred_rooms").value == 4
     assert at.metric[0].value == price
+    open_tab(at, "Mẫu 3D")
+    assert not at.exception
+    assert len(at.selectbox(key="architecture_selection").options) == 9
 
 
 def test_chay_duoc_khi_chua_co_mysql(monkeypatch):

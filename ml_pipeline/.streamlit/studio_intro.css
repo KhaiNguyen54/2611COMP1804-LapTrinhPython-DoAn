@@ -38,7 +38,7 @@
   top: .67rem; border-top: 1.4px solid currentColor; border-left: 1.4px solid currentColor;
 }
 .mel-cover-mark::after { content: ""; position: absolute; width: .22rem; height: .42rem; bottom: .7rem; border: 1px solid currentColor; border-bottom: 0; }
-.mel-cover-edition, .mel-cover-lockup small, .mel-cover-kicker, .mel-plate-top small, .mel-plate-top > span, .mel-plate-bottom, .mel-cover-footer {
+.mel-cover-edition, .mel-cover-lockup small, .mel-cover-kicker, .mel-cover-footer {
   font: 710 .68rem/1.5 system-ui, sans-serif; letter-spacing: .15em; color: var(--cover-mute);
 }
 .mel-cover-edition {
@@ -47,7 +47,7 @@
 }
 .st-key-intro_hero { padding: clamp(1.45rem,5.35vh,4.2rem) 0 clamp(1.5rem,4.8vh,4rem); }
 .mel-cover-kicker { color: var(--cover-gold); margin: 0 0 .8rem; }
-.mel-cover-kicker i, .mel-plate-bottom i { display: inline-block; width: .42rem; height: .42rem; border-radius: 50%; margin: 0 .48rem .11rem 0; background: var(--cover-gold); }
+.mel-cover-kicker i { display: inline-block; width: .42rem; height: .42rem; border-radius: 50%; margin: 0 .48rem .11rem 0; background: var(--cover-gold); }
 .mel-cover-copy h1 {
   margin: 0; padding: 0; color: var(--cover-ink); font: 700 clamp(3rem,5.9vw,5.65rem)/.97 Georgia,serif;
   letter-spacing: -.058em;
@@ -83,13 +83,6 @@
   box-shadow: 0 1.25rem 4rem light-dark(#21382f20, #07110b70);
 }
 .st-key-intro_visual [data-testid="stVerticalBlock"] { row-gap: .7rem; }
-.mel-plate-top, .mel-plate-bottom { display:flex; justify-content:space-between; gap:.6rem; align-items:center; }
-.mel-plate-top { padding: .13rem .2rem .6rem; border-bottom: 1px solid var(--cover-line); }
-.mel-plate-top small, .mel-plate-top strong { display:block; }
-.mel-plate-top strong { color:var(--cover-ink); font: 650 1.18rem/1.15 Georgia,serif; margin-top:.12rem; }
-.mel-plate-top > span, .mel-plate-bottom > span:last-child { color:var(--cover-gold); white-space:nowrap; }
-.mel-plate-bottom { border-top: 1px solid var(--cover-line); padding:.6rem .2rem .03rem; letter-spacing:.11em; }
-.mel-plate-bottom i { width:.31rem; height:.31rem; margin-right:.35rem; }
 .mel-cover-footer {
   display:flex; justify-content:space-between; gap:1rem; border-top: 1px solid var(--cover-line); padding: .9rem 0 .25rem;
 }
