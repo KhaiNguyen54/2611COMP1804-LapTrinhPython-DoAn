@@ -229,6 +229,11 @@ def detect_time_columns(df: pd.DataFrame) -> list:
 
 
 # ------------------------------------------------------------------ biến đổi dùng chung cho huấn luyện và dự đoán
+def _date_feature_names(spec: dict, column: str) -> tuple:
+    # Mô hình đã lưu trước đây dùng tên mặc định.
+    return spec.get("date_features", {}).get(column, (f"{column}__thang", f"{column}__thu"))
+
+
 def _derive(raw: pd.DataFrame, spec: dict) -> pd.DataFrame:
     """Áp dụng đúng các phép biến đổi đã học: ép số, tách ngày thành tháng/thứ, chọn đúng cột đặc trưng."""
     d = pd.DataFrame(index=raw.index)
@@ -238,8 +243,9 @@ def _derive(raw: pd.DataFrame, spec: dict) -> pd.DataFrame:
         d[c] = raw[c].astype("string").str.strip() if c in raw else pd.NA
     for c, dayfirst in spec["date_in"].items():
         dates = _date_values(raw[c], dayfirst) if c in raw else pd.Series(pd.NaT, index=raw.index)
-        d[f"{c}__thang"] = dates.dt.month
-        d[f"{c}__thu"] = dates.dt.dayofweek
+        month, weekday = _date_feature_names(spec, c)
+        d[month] = dates.dt.month
+        d[weekday] = dates.dt.dayofweek
     return d[spec["features"]]
 
 
@@ -375,8 +381,20 @@ def prepare(df: pd.DataFrame, target: str, time_col: str = None, drop_cols=(), s
     if not (numeric_in or category_in or date_in):
         raise ValueError("Không còn cột đặc trưng nào dùng được sau khi làm sạch.")
 
+    features = numeric_in + category_in
+    used = set(features)
+    date_features = {}
+    for c in date_in:
+        names = []
+        for name in _date_feature_names({}, c):
+            while name in used:
+                name += "_"
+            used.add(name)
+            names.append(name)
+        date_features[c] = tuple(names)
+        features.extend(names)
     spec = {"decimals": decimals, "numeric_in": numeric_in, "category_in": category_in, "date_in": date_in,
-            "features": numeric_in + category_in + [f"{c}__{p}" for c in date_in for p in ("thang", "thu")]}
+            "date_features": date_features, "features": features}
     X = _derive(df, spec)
     for c in numeric_in:
         invalid_count = int((df[c].notna() & X[c].isna()).sum())
@@ -599,7 +617,8 @@ def _prediction_input_checks(m, raw, X):
     for c in m.spec["date_in"]:
         if c in raw:
             present = raw[c].astype("string").str.strip().fillna("").ne("")
-            report(present & X[f"{c}__thang"].isna(), f"Lỗi ở cột '{c}': ngày không hợp lệ.", blocked=True)
+            month, _ = _date_feature_names(m.spec, c)
+            report(present & X[month].isna(), f"Lỗi ở cột '{c}': ngày không hợp lệ.", blocked=True)
 
     pre = getattr(m.pipeline, "named_steps", {}).get("pre")
     for name, transformer, columns in getattr(pre, "transformers_", ()):

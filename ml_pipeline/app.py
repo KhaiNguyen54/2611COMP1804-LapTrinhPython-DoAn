@@ -45,6 +45,9 @@ def load_data():
 db_status = ui_manage.check_database()
 db_ok, db_msg = db_status
 user = ui_auth.current_user() if db_ok else None
+session_unverified = user is None and ui_auth.KEY in st.session_state
+if not session_unverified:
+    ui_custom.sync_owner(user)
 ui_auth.render_sidebar(db_ok, user)
 
 tab_names = ["Dự đoán", "Mẫu 3D", "Phân tích dữ liệu", "Dữ liệu của bạn", "Quản lý nhà", "Lịch sử dự đoán", "Về mô hình"]
@@ -207,19 +210,22 @@ elif tab == "Phân tích dữ liệu":
 
 # ------------------------------------------------------------------ dữ liệu giá bất kỳ do người dùng tải lên
 elif tab == "Dữ liệu của bạn":
-    ui_custom.render(user)
+    if session_unverified:
+        ui_manage.db_gate((False, "Chưa xác minh được phiên đăng nhập qua MySQL."), "retry_custom_session")
+    else:
+        ui_custom.render(user)
 
 # ------------------------------------------------------------------ cơ sở dữ liệu
 elif tab == "Quản lý nhà":
-    with st.container(key="workspace_houses", border=True):
+    with st.container(key="workspace_houses", border=True), ui_manage.database_view():
         ui_manage.render_houses(user, db_status)
 elif tab == "Lịch sử dự đoán":
-    with st.container(key="workspace_history", border=True):
+    with st.container(key="workspace_history", border=True), ui_manage.database_view():
         ui_manage.render_history(user, db_status)
 
 # ------------------------------------------------------------------ tài khoản (chỉ quản trị)
 elif tab == "Tài khoản":
-    with st.container(key="workspace_accounts", border=True):
+    with st.container(key="workspace_accounts", border=True), ui_manage.database_view():
         ui_auth.render_accounts(user)
 
 # ------------------------------------------------------------------ thông tin mô hình

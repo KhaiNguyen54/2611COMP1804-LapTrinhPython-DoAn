@@ -29,6 +29,22 @@ def _set(k, v):
     st.session_state[f"{S}_{k}"] = v
 
 
+def sync_owner(user):
+    owner = user["user_id"] if user else None
+    previous_owner = _get("workspace_owner", object())
+    if previous_owner == owner:
+        return
+    # Khách có thể đăng nhập để lưu kết quả đã làm trong tab hiện tại.
+    if previous_owner is not None:
+        upload_generation = _get("upload_generation", -1) + 1
+        _discard_job()
+        for key in list(st.session_state):
+            if key.startswith(f"{S}_"):
+                del st.session_state[key]
+        _set("upload_generation", upload_generation)
+    _set("workspace_owner", owner)
+
+
 def _set_model(model, owner=None):
     _set("model", model)
     _set("model_owner", owner)
@@ -85,7 +101,7 @@ def _set_dataset(df, name, source=None):
 
 def _on_upload():
     _set("upload_error", None)
-    up = _get("upload")
+    up = _get(f"upload_{_get('upload_generation', 0)}")
     if up is not None:
         try:
             df = automl.read_csv_bytes(up.getvalue(), encoding=_get("encoding"), sep=_get("separator"),
@@ -98,7 +114,7 @@ def _on_upload():
 
 def _step_data(user=None):
     c1, c2 = st.columns([3, 1])
-    c1.file_uploader("Tệp CSV", type=["csv", "txt"], key=f"{S}_upload", on_change=_on_upload)
+    c1.file_uploader("Tệp CSV", type=["csv", "txt"], key=f"{S}_upload_{_get('upload_generation', 0)}", on_change=_on_upload)
     with c1.expander("Tùy chọn CSV"):
         a, b, c = st.columns(3)
         a.selectbox("Mã hóa tệp CSV", list(automl.CSV_ENCODINGS), format_func=automl.CSV_ENCODINGS.get,
@@ -385,7 +401,8 @@ def _predict_batch(m):
     separator = c2.selectbox("Dấu tách cột tệp dự đoán", list(automl.CSV_SEPARATORS), format_func=automl.CSV_SEPARATORS.get,
                              key=f"{S}_batch_separator")
     up = st.file_uploader("Tệp CSV cần dự đoán (cùng tên cột; không cần cột giá)", type=["csv", "txt"],
-                          key=f"{S}_batch", help="Dùng dấu thập phân giống lúc huấn luyện. Ô để trống được coi là chưa biết.")
+                          key=f"{S}_batch_{_get('upload_generation', 0)}",
+                          help="Dùng dấu thập phân giống lúc huấn luyện. Ô để trống được coi là chưa biết.")
     if up is None:
         _set("batch_result", None)
         return

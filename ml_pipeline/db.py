@@ -443,9 +443,10 @@ def get_user_by_name(username: str):
 
 
 def get_user(user_id: int):
-    """Thông tin công khai (không có mật khẩu) hoặc None."""
+    """Thông tin tài khoản và dấu vết xác thực phiên, không trả bản băm mật khẩu."""
     with connect() as c, c.cursor() as cur:
-        cur.execute(f"SELECT {_USER_PUBLIC} FROM users WHERE user_id = %s", (user_id,))
+        cur.execute(f"SELECT {_USER_PUBLIC}, LOWER(SHA2(password_hash, 256)) AS session_token "
+                    "FROM users WHERE user_id = %s", (user_id,))
         return cur.fetchone()
 
 
@@ -473,11 +474,15 @@ def record_login_success(user_id: int):
                     (user_id,))
 
 
-def set_password_hash(user_id: int, password_hash: str) -> bool:
+def set_password_hash(user_id: int, password_hash: str, *, expected_hash: str | None = None) -> bool:
     """Đặt mật khẩu mới và mở khóa tài khoản."""
+    sql = "UPDATE users SET password_hash = %s, failed_logins = 0, locked_until = NULL WHERE user_id = %s"
+    args: tuple = (password_hash, user_id)
+    if expected_hash is not None:
+        sql += " AND password_hash = %s"
+        args += (expected_hash,)
     with connect() as c, c.cursor() as cur:
-        cur.execute("UPDATE users SET password_hash = %s, failed_logins = 0, locked_until = NULL WHERE user_id = %s",
-                    (password_hash, user_id))
+        cur.execute(sql, args)
         return cur.rowcount > 0
 
 
