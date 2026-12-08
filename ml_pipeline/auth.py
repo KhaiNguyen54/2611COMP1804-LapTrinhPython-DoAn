@@ -140,8 +140,8 @@ def allow_source_attempt(source: str | None) -> bool:
         return True
 
 
-def login(username: str, password: str):
-    """Trả về dict {user_id, username, role} nếu đúng, ngược lại None (không phân biệt lý do)."""
+def login(username: str, password: str, *, with_session: bool = False):
+    """Xác thực mật khẩu. Giao diện có thể lấy thêm dấu vết của mật khẩu vừa được xác thực."""
     u = normalize_username(username)
     row = db.get_user_by_name(u) if _USERNAME_RE.fullmatch(u) and isinstance(password, str) and len(password) <= PASSWORD_MAX else None
     if row is None:
@@ -153,7 +153,10 @@ def login(username: str, password: str):
             db.record_login_failure(row["user_id"], MAX_ATTEMPTS, MAX_WAIT_SECONDS)
         return None
     db.record_login_success(row["user_id"])
-    return _public(row)
+    user = _public(row)
+    if with_session:
+        user["session_token"] = hashlib.sha256(row["password_hash"].encode("utf-8")).hexdigest()
+    return user
 
 
 def change_password(user_id: int, old_password: str, new_password: str) -> None:
@@ -162,10 +165,11 @@ def change_password(user_id: int, old_password: str, new_password: str) -> None:
     if row is None:
         raise ValueError("Tài khoản không còn tồn tại.")
     full = db.get_user_by_name(row["username"])
-    if not verify_password(old_password or "", full["password_hash"]):
+    if full is None or full["user_id"] != user_id or not verify_password(old_password or "", full["password_hash"]):
         raise ValueError("Mật khẩu hiện tại không đúng.")
     validate_password(new_password, row["username"])
-    db.set_password_hash(user_id, hash_password(new_password))
+    if not db.set_password_hash(user_id, hash_password(new_password), expected_hash=full["password_hash"]):
+        raise ValueError("Mật khẩu đã thay đổi. Hãy đăng nhập lại.")
 
 
 def admin_set_password(user_id: int, new_password: str) -> None:
@@ -174,7 +178,8 @@ def admin_set_password(user_id: int, new_password: str) -> None:
     if row is None:
         raise ValueError("Tài khoản không tồn tại.")
     validate_password(new_password, row["username"])
-    db.set_password_hash(user_id, hash_password(new_password))
+    if not db.set_password_hash(user_id, hash_password(new_password)):
+        raise ValueError("Tài khoản không còn tồn tại.")
 
 
 def ensure_admin(username: str, password: str) -> str:

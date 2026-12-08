@@ -191,10 +191,13 @@ def test_doi_mat_khau(clean_db):
 
 def test_quan_tri_dat_lai_mat_khau_va_mo_khoa(clean_db):
     u = make_user()
+    before = auth.login(u["username"], u["password"], with_session=True)["session_token"]
+    assert db.get_user(u["user_id"])["session_token"] == before
     for _ in range(auth.MAX_ATTEMPTS):
         auth.login(u["username"], "sai-mat-khau")
     auth.admin_set_password(u["user_id"], "mat-khau-moi-2")
-    assert auth.login(u["username"], "mat-khau-moi-2") is not None
+    after = auth.login(u["username"], "mat-khau-moi-2", with_session=True)["session_token"]
+    assert after != before and db.get_user(u["user_id"])["session_token"] == after
     with pytest.raises(ValueError):
         auth.admin_set_password(999_999, "mat-khau-moi-2")
 

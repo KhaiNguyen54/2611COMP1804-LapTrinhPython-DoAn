@@ -1,5 +1,6 @@
 """Kiểm thử luồng giao diện Streamlit (AppTest): có MySQL và khi chưa có MySQL."""
 import datetime as dt
+import hashlib
 import pathlib
 from collections import OrderedDict
 from concurrent.futures import wait
@@ -29,6 +30,7 @@ def run_as(user=None, tab="Dự đoán"):
     at.session_state["main_tab"] = tab
     if user:
         at.session_state["auth_user_id"] = user["user_id"]
+        at.session_state["auth_session_token"] = db.get_user(user["user_id"])["session_token"]
     return at.run()
 
 
@@ -77,6 +79,18 @@ def test_chay_duoc_khi_chua_co_mysql(monkeypatch):
     assert button(at, "Lưu vào lịch sử dự đoán").disabled     # nhưng không lưu được
     open_tab(at, "Quản lý nhà")
     assert any("MySQL" in w.value for w in at.warning)         # và có hướng dẫn rõ ràng
+
+
+def test_quan_ly_nha_cho_thu_lai_khi_mat_mysql_giua_chung(monkeypatch):
+    monkeypatch.setattr(db, "check", lambda: (True, ""))
+    suburbs = Mock(side_effect=[db.DBError(2013, "Mất kết nối"), []])
+    monkeypatch.setattr(db, "list_suburbs", suburbs)
+    monkeypatch.setattr(db, "count_houses", lambda *_: 0)
+    monkeypatch.setattr(db, "search_houses", lambda *_, **__: ([], 0))
+    at = run("Quản lý nhà")
+    assert not at.exception and any("MySQL" in w.value for w in at.warning)
+    at.button(key="retry_database_view").click().run()
+    assert not at.exception and any("Không có nhà nào" in i.value for i in at.info)
 
 
 def test_doi_dau_vao_thay_doi_ket_qua(monkeypatch):
@@ -216,7 +230,7 @@ def test_tai_csv_trung_ten_va_giu_nguon_mau(monkeypatch):
     at = run("Dữ liệu của bạn")
     for price in (100, 200):
         csv = f"rooms,price\n1,{price}\n".encode()
-        at.file_uploader(key="custom_upload").set_value(("data.csv", csv, "text/csv")).run()
+        at.file_uploader[0].set_value(("data.csv", csv, "text/csv")).run()
         assert at.session_state["custom_df"]["price"].iloc[0] == price
     button(at, "Dùng dữ liệu mẫu").click().run()
     at.run()
@@ -228,7 +242,7 @@ def test_chon_dau_thap_phan_csv_mo_khoa_huan_luyen(monkeypatch):
     at = run("Dữ liệu của bạn")
     rows = "\n".join(f"{i}|2.{i:03}" for i in range(1, 8))
     data = ("rooms|price\n" + rows).encode()
-    at.file_uploader(key="custom_upload").set_value(("data.csv", data, "text/csv")).run()
+    at.file_uploader[0].set_value(("data.csv", data, "text/csv")).run()
     assert any("dấu phân cách số chưa rõ" in error.value for error in at.error)
     at.selectbox(key="custom_separator").set_value("|").run()
     at.selectbox(key="custom_decimal").set_value(",").run()
@@ -292,12 +306,14 @@ def test_luong_du_lieu_cua_ban_huan_luyen_va_du_doan(app_users, monkeypatch, tmp
 def test_luu_mo_hinh_can_dang_nhap(monkeypatch, tmp_path):
     import automl
     monkeypatch.setattr(automl, "MODEL_DIR", tmp_path)
-    user = {"user_id": 1, "username": "nguoi_dung", "role": "user"}
+    user = {"user_id": 1, "username": "nguoi_dung", "role": "user", "session_token": "test-session"}
     monkeypatch.setattr(db, "check", lambda: (True, ""))
     monkeypatch.setattr(db, "get_user", lambda uid: user if uid == user["user_id"] else None)
-    at = run_as(user, "Dữ liệu của bạn")
+    monkeypatch.setattr(auth, "login", lambda *_, **__: user)
+    at = run("Dữ liệu của bạn")
     button(at, "Dùng dữ liệu mẫu").click().run()
     finish_training(at)
+    login(at, user["username"], "mat-khau-tot-1")
     assert not at.exception
     at.text_input(key="custom_savename").set_value("thu nghiem").run()
     button(at, "Lưu mô hình").click().run()
@@ -306,7 +322,7 @@ def test_luu_mo_hinh_can_dang_nhap(monkeypatch, tmp_path):
     button(at, "Nạp để dự đoán").click().run()
     assert not at.exception and at.session_state["custom_model_owner"] == user["user_id"]
     button(at, "Đăng xuất").click().run()
-    assert not at.exception and at.session_state["custom_model"] is None
+    assert not at.exception and "custom_model" not in at.session_state
 
 
 @pytest.mark.parametrize("corrupt", [True, False])
@@ -530,7 +546,7 @@ def online_tab(monkeypatch):
     monkeypatch.setattr(db, "check", lambda: (True, ""))
 
     def open_as(role=None):
-        user = {"user_id": 1, "username": "nguoi_thu", "role": role} if role else None
+        user = {"user_id": 1, "username": "nguoi_thu", "role": role, "session_token": "test-session"} if role else None
         monkeypatch.setattr(db, "get_user", lambda uid: user)
         return run_as(user, "Dữ liệu của bạn")
 
@@ -566,6 +582,50 @@ def test_nap_du_lieu_tu_duong_dan_va_bao_loi(online_tab, monkeypatch):
     assert not at.exception and any("Đã nạp **gia-nha.csv**: 60 dòng × 3 cột" in s.value for s in at.success)
     assert any("Nguồn trực tuyến: https://vi-du.org/gia-nha.csv" in c.value for c in at.caption)
     assert at.selectbox(key="custom_target").value == "Price"                      # chuyển tiếp được sang bước chọn cột và huấn luyện
+
+
+def test_dang_xuat_o_tab_khac_xoa_du_lieu_da_nap(online_tab, monkeypatch):
+    import online
+
+    monkeypatch.setattr(online, "load_url", lambda _: _csv_df())
+    at = online_tab("admin")
+    upload_key = at.file_uploader[0].key
+    at.text_input(key="custom_url").set_value("https://vi-du.org/data-rieng.csv")
+    at.button(key="custom_fetch").click().run()
+    assert "custom_df" in at.session_state and "custom_source" in at.session_state
+
+    open_tab(at, "Về mô hình")
+    at.button(key="logout").click().run()
+    open_tab(at, "Dữ liệu của bạn")
+    assert not at.exception and all(key not in at.session_state for key in ("custom_df", "custom_source", "custom_job"))
+    assert at.file_uploader[0].key != upload_key and not at.dataframe
+
+
+def test_dat_lai_mat_khau_thu_hoi_phien_dang_mo(monkeypatch):
+    old_password = "mat-khau-cu-123"
+    new_password = "mat-khau-moi-456"
+    row = {"user_id": 1, "username": "nguoi_thu", "role": "user", "locked": False,
+           "password_hash": auth.hash_password(old_password)}
+
+    def current_row(_):
+        return dict(row, session_token=hashlib.sha256(row["password_hash"].encode("utf-8")).hexdigest())
+
+    def write_password(_, password_hash):
+        row["password_hash"] = password_hash
+        return True
+
+    monkeypatch.setattr(db, "check", lambda: (True, ""))
+    monkeypatch.setattr(db, "get_user", current_row)
+    monkeypatch.setattr(db, "get_user_by_name", lambda _: row)
+    monkeypatch.setattr(db, "set_password_hash", write_password)
+    monkeypatch.setattr(db, "record_login_success", lambda _: None)
+    at = login(run("Về mô hình"), row["username"], old_password)
+    assert at.session_state["auth_user_id"] == row["user_id"]
+    auth.admin_set_password(row["user_id"], new_password)
+    at.run()
+    assert not at.exception and "auth_user_id" not in at.session_state and "auth_session_token" not in at.session_state
+    login(at, row["username"], new_password)
+    assert at.session_state["auth_user_id"] == row["user_id"]
 
 
 def test_tim_va_nap_tu_cong_du_lieu_mo(online_tab, monkeypatch):

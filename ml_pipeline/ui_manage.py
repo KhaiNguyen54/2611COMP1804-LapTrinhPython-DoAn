@@ -1,5 +1,6 @@
 """Giao diện Streamlit cho cơ sở dữ liệu: quản lý nhà (thêm/xem/sửa/xóa, tìm kiếm, lọc) và lịch sử dự đoán."""
 import datetime as dt
+from contextlib import contextmanager
 
 import pandas as pd
 import streamlit as st
@@ -32,6 +33,14 @@ def db_gate(status: tuple, key: str) -> bool:
             check_database.clear()
             st.rerun()
     return ok
+
+
+@contextmanager
+def database_view():
+    try:
+        yield
+    except db.DBError:
+        db_gate((False, "MySQL không hoàn tất yêu cầu. Hãy thử kết nối lại."), "retry_database_view")
 
 
 def _notify(done: bool, ok_msg: str, miss_msg: str) -> None:

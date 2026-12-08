@@ -13,11 +13,12 @@ import auth
 import db
 
 KEY = "auth_user_id"
+TOKEN_KEY = "auth_session_token"
 ROLE_LABEL = {"admin": "Quản trị", "user": "Người dùng"}
 
 
 def current_user():
-    """Người dùng đang đăng nhập (dict) hoặc None. Tự đăng xuất nếu tài khoản đã bị xóa hoặc MySQL không dùng được."""
+    """Chỉ trả tài khoản khi phiên vẫn khớp với mật khẩu hiện tại."""
     uid = st.session_state.get(KEY)
     if uid is None:
         return None
@@ -25,10 +26,28 @@ def current_user():
         row = db.get_user(uid)
     except db.DBError:
         return None
-    if row is None:
-        st.session_state.pop(KEY, None)
+    token = st.session_state.get(TOKEN_KEY)
+    if row is None or not token or token != row["session_token"]:
+        _end_session()
         return None
     return {"user_id": row["user_id"], "username": row["username"], "role": row["role"]}
+
+
+def _start_session(user):
+    st.session_state[KEY] = user["user_id"]
+    st.session_state[TOKEN_KEY] = user["session_token"]
+    st.rerun()
+
+
+def _end_session():
+    st.session_state.pop(KEY, None)
+    st.session_state.pop(TOKEN_KEY, None)
+
+
+def _password_changed():
+    _end_session()
+    st.session_state["auth_password_changed"] = True
+    st.rerun()
 
 
 def need_login(action_text: str) -> None:
@@ -41,11 +60,13 @@ def render_sidebar(db_ok: bool, user) -> None:
         if not db_ok:
             st.caption("Cần kết nối MySQL để đăng nhập. Hiện chỉ dùng được các chức năng không cần tài khoản.")
             return
+        if st.session_state.pop("auth_password_changed", False):
+            st.success("Đã đổi mật khẩu. Hãy đăng nhập lại.")
         if user:
             st.write(f"Đang đăng nhập: **{user['username']}** ({ROLE_LABEL[user['role']]})")
             _change_password_form(user)
             if st.button("Đăng xuất", key="logout"):
-                st.session_state.pop(KEY, None)
+                _end_session()
                 st.rerun()
             return
         tabs = st.tabs(["Đăng nhập", "Đăng ký"] if auth.registration_open() else ["Đăng nhập"])
@@ -89,15 +110,14 @@ def _login_form():
             if not _allow_auth_attempt():
                 return
             try:
-                user = auth.login(u, p)
+                user = auth.login(u, p, with_session=True)
             except db.DBError as e:
                 st.error(f"Lỗi CSDL: {e}")
                 return
             if user is None:
                 st.error(auth.BAD_LOGIN)
             else:
-                st.session_state[KEY] = user["user_id"]
-                st.rerun()
+                _start_session(user)
 
 
 def _register_form():
@@ -114,15 +134,21 @@ def _register_form():
                 st.error("Hai lần nhập mật khẩu không khớp.")
                 return
             try:
-                new_id = auth.register(u, p1)
+                auth.register(u, p1)
             except ValueError as e:
                 st.error(str(e))
                 return
             except db.DBError as e:
                 st.error(f"Lỗi CSDL: {e}")
                 return
-            st.session_state[KEY] = new_id          # đăng nhập luôn sau khi đăng ký
-            st.rerun()
+            try:
+                user = auth.login(u, p1, with_session=True)
+            except db.DBError:
+                user = None
+            if user is None:
+                st.info("Đã tạo tài khoản. Hãy đăng nhập ở tab Đăng nhập.")
+            else:
+                _start_session(user)
 
 
 def _change_password_form(user):
@@ -137,7 +163,7 @@ def _change_password_form(user):
                     return
                 try:
                     auth.change_password(user["user_id"], old, new)
-                    st.success("Đã đổi mật khẩu.")
+                    _password_changed()
                 except ValueError as e:
                     st.error(str(e))
                 except db.DBError as e:
@@ -176,6 +202,8 @@ def render_accounts(user) -> None:
         if st.form_submit_button("Đặt lại mật khẩu"):
             try:
                 auth.admin_set_password(uid, pw)
+                if uid == user["user_id"]:
+                    _password_changed()
                 st.success("Đã đặt lại mật khẩu.")
             except ValueError as e:
                 st.error(str(e))
@@ -187,7 +215,7 @@ def render_accounts(user) -> None:
             else:
                 st.warning("Tài khoản không còn tồn tại.")
             if uid == user["user_id"]:
-                st.session_state.pop(KEY, None)
+                _end_session()
                 st.rerun()
         except ValueError as e:
             st.error(str(e))

@@ -291,6 +291,28 @@ def test_du_doan_khong_can_cot_gia(model, df):
 
 
 # ---------------------------------------------------------------- lưu / nạp
+def test_ten_cot_ngay_khong_ghi_de_len_cot_goc(tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "MODEL_DIR", tmp_path)
+    df = pd.DataFrame({"price": range(60), "sale": pd.date_range("2024-01-01", periods=60),
+                       "sale__thang": [10, 20, 30] * 20, "sale__thang_": [40, 50] * 30})
+    model = A.train(df, "price", "sale")
+    month, _ = model.spec["date_features"]["sale"]
+    assert month not in df.columns and len(set(model.spec["features"])) == len(model.spec["features"])
+
+    row = df.drop(columns="price").iloc[[0]].copy()
+    features = A._derive(row, model.spec)
+    assert features.iloc[0][["sale__thang", "sale__thang_", month]].tolist() == [10, 40, 1]
+    before = A.predict_df(model, row)
+    assert before["du_doan"].notna().all()
+    key = A.save(model, "date-overlap", owner_id=1)
+    loaded = A.load(key, owner_id=1)
+    pd.testing.assert_frame_equal(A.predict_df(loaded, row), before)
+
+    row["sale"] = "bad-date"
+    invalid = A.predict_df(loaded, row)
+    assert invalid["du_doan"].isna().all() and "ngày không hợp lệ" in invalid.attrs["input_notes"][0][0]
+
+
 def test_luu_nap_cho_ket_qua_giong_het(model, df, tmp_path, monkeypatch):
     monkeypatch.setattr(A, "MODEL_DIR", tmp_path)
     slug = A.save(model, "Mô Hình Thử 1", owner_id=1)
@@ -302,9 +324,13 @@ def test_luu_nap_cho_ket_qua_giong_het(model, df, tmp_path, monkeypatch):
     assert A.list_saved(owner_id=2) == []
     with pytest.raises(FileNotFoundError):
         A.load(slug, owner_id=2)
-    other = A.TrainedModel(model.pipeline, model.spec, dict(model.meta, target="other"), {})
+    legacy_spec = dict(model.spec)
+    legacy_spec.pop("date_features")
+    other = A.TrainedModel(model.pipeline, legacy_spec, dict(model.meta, target="other"), {})
     A.save(other, slug, owner_id=2)
-    assert A.load(slug, owner_id=2).meta["target"] == "other"
+    legacy = A.load(slug, owner_id=2)
+    assert legacy.meta["target"] == "other"
+    pd.testing.assert_frame_equal(A.predict_df(model, df.head(20)), A.predict_df(legacy, df.head(20)))
     assert A.load(slug, owner_id=1).meta["target"] == model.meta["target"]
 
     def fail_dump(_, artifact):
