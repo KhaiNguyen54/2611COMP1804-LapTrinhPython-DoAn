@@ -16,7 +16,7 @@ Về cài đặt, ứng dụng chạy từ máy sạch chỉ bằng \texttt{requ
 
 \section{Kiểm thử tự động}\label{sec:kiemthu}
 \subsection{Phạm vi}
-Bộ kiểm thử dùng \texttt{pytest} với 240 ca, chia theo thành phần (Bảng~\ref{tab:kiemthu}). Danh sách tên ca ở Phụ lục~\ref{pl:kiemthu}.
+Bộ kiểm thử dùng \texttt{pytest} với 244 ca, chia theo thành phần (Bảng~\ref{tab:kiemthu}). Danh sách tên ca ở Phụ lục~\ref{pl:kiemthu}.
 
 \begin{table}[H]
 \centering
@@ -29,13 +29,13 @@ Tệp & Số ca & Nội dung chính \\
 \texttt{test\_features.py} & 7 & Làm sạch, tuổi nhà không âm, chia theo thời gian không chồng lấn, bộ tiền xử lý chỉ học từ train \\
 \texttt{test\_validation.py} & 9 & Chuẩn hóa NaN và chuỗi rỗng, thiếu trường, ngoài khoảng, sai kiểu, chuỗi quá dài \\
 \texttt{test\_predictor\_analysis.py} & 18 & Dòng đầu vào đúng cột, khoảng 80\% hợp lý, mọi suburb dự đoán được, nhận xét và bảng thống kê nhất quán, sáu biểu đồ khác nhau \\
-\texttt{test\_automl.py} & 51 & Đọc CSV, nhận cột, làm sạch, chia thời gian và ngẫu nhiên, canary chống rò rỉ, dấu thập phân, hạn mức mô hình và thời hạn huấn luyện nền \\
+\texttt{test\_automl.py} & 52 & Đọc CSV, nhận cột, làm sạch, chia thời gian và ngẫu nhiên, canary chống rò rỉ, dấu thập phân, hạn mức mô hình và thời hạn huấn luyện nền \\
 \texttt{test\_online.py} & 45 & Chặn SSRF từng lớp, chuyển hướng, giới hạn, JSON, CKAN (máy chủ HTTP giả) \\
 \texttt{test\_db.py}, \texttt{test\_db\_offline.py} & 18 + 5 & Lược đồ chạy lặp, thêm sửa xóa, ràng buộc, khóa ngoại, chống chèn SQL, lọc và phân trang, lịch sử; mất kết nối, tên CSDL không hợp lệ và tính toàn vẹn khi lỗi nạp dữ liệu \\
 \texttt{test\_auth.py} & 51 & Băm mật khẩu, kiểm tra đầu vào, đăng nhập, giới hạn theo tài khoản và nguồn, phân quyền, quản trị viên cuối cùng, tách lịch sử theo người dùng, nâng cấp CSDL cũ, dòng lệnh \\
-\texttt{test\_app.py} & 36 & Kiểm thử ứng dụng Streamlit gồm trang giới thiệu, các luồng dự đoán, lưu lịch sử, thêm sửa xóa nhà, phân tích, dữ liệu nạp vào, đăng nhập, đăng ký, phân quyền tải URL và CKAN \\
+\texttt{test\_app.py} & 39 & Kiểm thử ứng dụng Streamlit gồm trang giới thiệu, các luồng dự đoán, lưu lịch sử, thêm sửa xóa nhà, phân tích, dữ liệu nạp vào, đăng nhập, đăng ký, phân quyền tải URL và CKAN \\
 \midrule
-Tổng & 240 & \\
+Tổng & 244 & \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -49,7 +49,7 @@ Tổng & 240 & \\
 \end{itemize}
 
 \subsection{Kết quả và giới hạn}
-Lệnh \texttt{pytest -{}-collect-only} xác nhận bộ kiểm thử có 240 ca. Lần đo độ phủ trên Windows với Python 3.13 và MySQL 8.0 ghi nhận 239 ca đạt, thời gian 241{,}55 giây và độ phủ mã ứng dụng 91\%. Thử nghiệm riêng phát hiện 8/8 thay đổi mô phỏng tại các quy tắc về độ dài suburb, lượt đăng nhập, phân trang, giới hạn dữ liệu, thời hạn huấn luyện và cảnh báo dữ liệu nhà. Kết quả đánh giá mô hình trên tập test được trình bày ở Chương~\ref{ch:mohinh}.
+Lệnh \texttt{pytest -{}-collect-only} xác nhận bộ kiểm thử có 244 ca. Lần chạy sau khi bổ sung các ca hồi quy ghi nhận 187 ca đạt và 57 ca tích hợp bị bỏ qua vì MySQL chưa chạy. Lần đo độ phủ trước đó trên Windows với Python 3.13 và MySQL 8.0 ghi nhận 239 ca đạt, thời gian 241{,}55 giây và độ phủ mã ứng dụng 91\%. Thử nghiệm riêng phát hiện 8/8 thay đổi mô phỏng tại các quy tắc về độ dài suburb, lượt đăng nhập, phân trang, giới hạn dữ liệu, thời hạn huấn luyện và cảnh báo dữ liệu nhà. Kết quả đánh giá mô hình trên tập test được trình bày ở Chương~\ref{ch:mohinh}.
 
 \section{Đóng gói bằng Docker Compose}\label{sec:docker}
 Docker Compose chạy ứng dụng và MySQL cùng nhau bằng một lệnh: \texttt{docker compose up -d -{}-build}. Hướng dẫn đầy đủ nằm ở \texttt{docs/05\_TrienKhai.md}; Phụ lục~\ref{pl:taile} tóm tắt. Các thành phần:
