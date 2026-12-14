@@ -19,7 +19,7 @@ import ui_tour
 from validation import HOUSE_LIMITS, PROPERTY_TYPES
 
 BASE = pathlib.Path(__file__).parent
-st.set_page_config(page_title="Dự đoán giá nhà Melbourne", page_icon="🏠", layout="wide")
+st.set_page_config(page_title="Dự đoán giá nhà Melbourne", page_icon=":material/home:", layout="wide", initial_sidebar_state="collapsed")
 st.html(BASE / ".streamlit" / "dashboard.css")
 ui_studio.keep_workspace_state()
 if st.session_state.get("studio_tour_open", False):
@@ -70,12 +70,13 @@ def render_prediction(user, db_ok, db_msg):
     defaults = meta["defaults"]
     left, right = st.container(key="prediction_workspace").columns([1.15, 1], gap="medium")
     with left.container(key="prediction_form", border=True):
-        st.subheader("Thông tin căn nhà")
+        st.subheader("Thông tin căn nhà", anchor=False)
+        st.caption("Giá dự đoán tự cập nhật khi bạn thay đổi thông tin.")
         names = sub.index.tolist()
-        suburb = st.selectbox("Suburb", names, index=names.index("Richmond") if "Richmond" in names else 0, key="pred_suburb")
+        suburb = st.selectbox("Khu vực", names, index=names.index("Richmond") if "Richmond" in names else 0, key="pred_suburb")
         info = sub.loc[suburb]
         c1, c2 = st.columns(2)
-        ptype = c1.selectbox("Loại nhà", list(PROPERTY_TYPES), format_func=PROPERTY_TYPES.get, key="pred_type")
+        ptype = c1.selectbox("Loại nhà", list(PROPERTY_TYPES), format_func={"h": "Nhà riêng", "t": "Nhà liền kề", "u": "Căn hộ"}.get, key="pred_type")
         rooms = c2.number_input("Số phòng", *predictor.PRED_ROOMS, 3, key="pred_rooms",
                                 help="Khoảng đầu vào của mô hình dự đoán Melbourne.")
         c3, c4 = st.columns(2)
@@ -106,7 +107,7 @@ def render_prediction(user, db_ok, db_msg):
             st.write(f"Vùng: **{info.Regionname}** · Hội đồng: **{info.CouncilArea}** · Tọa độ: {info.Lattitude:.4f}, {info.Longtitude:.4f}")
 
     result_card = right.container(key="prediction_result", border=True)
-    result_card.subheader("Kết quả dự đoán")
+    result_card.subheader("Kết quả dự đoán", anchor=False)
     try:
         row = predictor.build_row(meta, suburb=suburb, ptype=ptype, rooms=rooms, bathroom=bath, car=car,
                                   landsize=land if k_land else None, building_area=bld if k_bld else None,
@@ -118,7 +119,7 @@ def render_prediction(user, db_ok, db_msg):
 
     with result_card:
         with st.container(key="prediction_summary", gap="small"):
-            st.metric("Giá dự đoán", f"{pred:,.0f} AUD")
+            st.metric(f"{suburb} · {rooms} phòng · {month:02d}/{year}", f"{pred:,.0f} AUD")
             position = min(max((pred - lo) / (hi - lo), 0.0), 1.0) if hi > lo else 0.5
             st.html(f"""
                 <div class="valuation-range">
@@ -135,7 +136,8 @@ def render_prediction(user, db_ok, db_msg):
         with st.container(key="prediction_context", gap="small"):
             med = info.median_price
             st.markdown(f"### Giá trung vị tại {suburb}")
-            st.markdown(f"**{med:,.0f} AUD** · {int(info.n_train):,} giao dịch trong tập huấn luyện")
+            st.markdown(f"**{med:,.0f} AUD**")
+            st.caption(f"Dựa trên {int(info.n_train):,} giao dịch trong tập huấn luyện.")
             st.caption(f"Giá dự đoán chênh {(pred / med - 1) * 100:+.0f}% so với giá trung vị.")
         if info.n_train < 10:
             st.warning(f"{suburb} chỉ có {int(info.n_train)} giao dịch trong dữ liệu huấn luyện, nên dự đoán kém chắc chắn hơn.")
@@ -145,7 +147,7 @@ def render_prediction(user, db_ok, db_msg):
             st.info("Mô hình được huấn luyện trên dữ liệu 2016–2017, giá thị trường sau đó có thể đã thay đổi.")
 
         can_save = db_ok and auth.can(user, "save_prediction")
-        if st.button("Lưu vào lịch sử dự đoán", type="primary", disabled=not can_save,
+        if st.button("Lưu vào lịch sử dự đoán", type="primary", disabled=not can_save, width="stretch", icon=":material/bookmark:",
                      help=None if can_save else (db_msg or "Đăng nhập để lưu lịch sử dự đoán.")):
             try:
                 pid = db.add_prediction({
@@ -158,7 +160,7 @@ def render_prediction(user, db_ok, db_msg):
             except db.DBError as e:
                 st.error(f"Lỗi CSDL: {e}")
         if not db_ok:
-            st.caption("Chưa kết nối MySQL nên chưa lưu được lịch sử: " + db_msg)
+            st.caption("Chưa kết nối MySQL. Bạn vẫn có thể định giá nhưng chưa thể lưu lịch sử.")
         elif user is None:
             st.caption("Đăng nhập hoặc đăng ký ở thanh bên trái để lưu lịch sử dự đoán.")
         with st.expander("Dữ liệu đầu vào gửi vào mô hình"):
@@ -184,7 +186,7 @@ elif tab == "Phân tích dữ liệu":
     with st.container(key="analysis_summary"):
         a, b, c, d_ = st.columns(4)
         a.metric("Số giao dịch", f"{ov['rows']:,}", border=True)
-        b.metric("Số suburb", f"{ov['suburbs']:,}", border=True)
+        b.metric("Số khu vực", f"{ov['suburbs']:,}", border=True)
         c.metric("Giá trung vị", f"{ov['median_price']:,.0f} AUD", border=True)
         d_.metric("Giai đoạn", f"{ov['date_min']:%m/%Y} – {ov['date_max']:%m/%Y}", border=True)
         st.caption("Tỉ lệ thiếu sau làm sạch: " + ", ".join(f"{k} {v}%" for k, v in ov["missing_pct"].items()))

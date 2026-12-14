@@ -658,3 +658,15 @@ def test_public_sidebar_va_tai_url(monkeypatch):
     assert any("Chỉ quản trị viên" in c.value for c in at.caption)
     assert at.file_uploader[0].label == "Tệp CSV"
     assert not any(t.key == "custom_url" for t in at.text_input)
+
+
+def test_intro_analysis_without_metadata(monkeypatch):
+    import predictor
+
+    monkeypatch.setenv("MYSQL_PORT", "1")
+    monkeypatch.setattr(predictor, "load_meta", Mock(side_effect=FileNotFoundError))
+    at = AppTest.from_file(APP, default_timeout=300).run()
+    assert not at.exception
+    at.button(key="intro_analysis").click().run()
+    assert not at.exception and at.radio(key="main_tab").value == "Phân tích dữ liệu"
+    assert at.metric[0].label == "Số giao dịch"
