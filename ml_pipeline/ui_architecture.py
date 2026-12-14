@@ -50,6 +50,7 @@ _view = st.components.v2.component(
         button:hover { background:#e9e9dc; }
         button:disabled { cursor:progress; opacity:.63; }
         button:focus-visible, canvas:focus-visible { outline:3px solid #b28143; outline-offset:2px; }
+        .architecture-status:empty { display:none; }
         .architecture-status { margin:.4rem 0 0; font-size:.85rem; min-height:1.15rem; }
     """,
     js=(ASSETS / "viewer.bundle.js").read_text(encoding="utf-8"),

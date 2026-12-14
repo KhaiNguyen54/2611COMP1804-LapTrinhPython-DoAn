@@ -87,9 +87,13 @@ Git theo dõi hai tệp mẫu. Giữ các tệp `.env` chứa mật khẩu trên
 
 ## Sử dụng ứng dụng
 
+[Xem ảnh giao diện trên máy tính và điện thoại](docs/studio/README.md)
+
+Từ trang giới thiệu, chọn **Vào công cụ định giá** hoặc **Phân tích dữ liệu**. Mở thanh bên bằng nút ở góc trên bên trái để đăng nhập khi đã kết nối MySQL.
+
 | Mục | Chức năng |
 | --- | --- |
-| **Dự đoán** | Chọn suburb, loại nhà và thông tin căn nhà để xem giá dự đoán và khoảng ước lượng. Người dùng đăng nhập có thể lưu lượt dự đoán khi MySQL sẵn sàng. |
+| **Dự đoán** | Chọn khu vực, loại nhà và thông tin căn nhà để xem giá dự đoán và khoảng ước lượng. Người dùng đăng nhập có thể lưu lượt dự đoán khi MySQL sẵn sàng. |
 | **Phân tích dữ liệu** | Xem phân phối giá, xu hướng theo thời gian, so sánh vùng, loại nhà và khoảng cách đến trung tâm. |
 | **Dữ liệu của bạn** | Tải CSV, dùng dữ liệu mẫu hoặc lấy dữ liệu trực tuyến sau khi đăng nhập. Huấn luyện, so sánh sai số và dự đoán một dòng hoặc cả tệp. |
 | **Quản lý nhà** | Tìm kiếm, lọc và phân trang dữ liệu từ MySQL. Người dùng có thể thêm nhà và sửa hoặc xóa nhà do mình thêm. Quản trị viên có thể quản lý mọi bản ghi nhà. |
