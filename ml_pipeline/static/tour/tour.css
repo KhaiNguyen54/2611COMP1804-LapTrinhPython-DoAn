@@ -11,7 +11,7 @@
 .tour-shell.tour-dark{--paper:#1b2a24;--card:#21322a;--ink:#f5f0e6;--detail:#d6ddd0;--fine:#526054;--soft:#304238;--dark:#14221b;--button:#355d49;--accent:#cf9a63;color-scheme:dark}
 .tour-shell [hidden]{display:none!important}
 .tour-shell :is(h2,h3,p){margin:0; padding:0;color:inherit}
-.tour-shell h2,.tour-shell h3{font-family:Georgia,"Times New Roman",serif;letter-spacing:-.038em;font-weight:400;line-height:1.02}
+.tour-shell h2,.tour-shell h3{font-family:"Times New Roman",Times,serif;letter-spacing:-.038em;font-weight:400;line-height:1.02}
 .tour-shell button{font:inherit;line-height:1.2;cursor:pointer;color:inherit;touch-action:manipulation}
 .tour-shell button:focus-visible,.tour-canvas:focus-visible{outline:3px solid #d39b5e!important;outline-offset:3px}
 .tour-shell button:disabled{cursor:wait;opacity:.7}
