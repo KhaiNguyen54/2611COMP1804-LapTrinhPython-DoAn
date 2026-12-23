@@ -245,3 +245,6 @@ report/**/*.fls
 report/**/*.fdb_latexmk
 report/**/*.synctex.gz
 report/**/*.pdf
+
+# Báo cáo lưu riêng, không đưa lên GitHub
+/report/

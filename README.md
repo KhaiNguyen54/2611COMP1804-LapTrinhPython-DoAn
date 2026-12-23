@@ -117,7 +117,6 @@ Nguồn trực tuyến có thể là liên kết trực tiếp đến CSV hoặc
 | [`data/melb_data.csv`](data/melb_data.csv) | Dữ liệu nguồn gồm 13.580 giao dịch và 21 cột, dùng cho phân tích, huấn luyện và khởi tạo MySQL. |
 | [`ml_pipeline/`](ml_pipeline/) | Mã ứng dụng, pipeline huấn luyện, dữ liệu đã chia, cấu hình và kiểm thử. |
 | [`docs/`](docs/) | Tài liệu yêu cầu, kiến trúc, cơ sở dữ liệu, nguồn dữ liệu và triển khai. |
-| [`report/`](report/) | Báo cáo LaTeX, hình minh họa, sơ đồ và ảnh giao diện. |
 | [`tools/architecture/`](tools/architecture/) | Nguồn Blender, mã trình xem Three.js và kết quả kiểm tra mô hình. |
 | [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml) | Định nghĩa image ứng dụng, dịch vụ Streamlit và MySQL, cổng và volume. |
 | [`docker/entrypoint.sh`](docker/entrypoint.sh) | Chờ MySQL, khởi tạo dữ liệu và chạy Streamlit khi container khởi động. |
@@ -140,8 +139,6 @@ Nguồn trực tuyến có thể là liên kết trực tiếp đến CSV hoặc
 | [`figures/`](ml_pipeline/figures/), [`Housing_Price_Analysis.ipynb`](ml_pipeline/Housing_Price_Analysis.ipynb) | Biểu đồ pipeline và notebook tổng hợp phân tích, huấn luyện, đánh giá. |
 | [`requirements.txt`](ml_pipeline/requirements.txt), [`requirements-deploy.txt`](ml_pipeline/requirements-deploy.txt) | Phụ thuộc cho phát triển, phân tích và kiểm thử, cùng danh sách gọn hơn dùng trong Docker. |
 | [`tests/`](ml_pipeline/tests/), [`pytest.ini`](ml_pipeline/pytest.ini) | Ca kiểm thử và cấu hình pytest. |
-
-Báo cáo bắt đầu từ [`report/main.tex`](report/main.tex), nội dung nằm trong [`chapters/`](report/chapters/). [`make_figures.py`](report/make_figures.py) tạo hình minh họa và [`tinh_so_lieu.py`](report/tinh_so_lieu.py) tính số liệu sử dụng trong báo cáo.
 
 ## Huấn luyện và kiểm thử
 
